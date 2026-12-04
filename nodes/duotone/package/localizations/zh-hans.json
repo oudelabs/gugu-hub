@@ -1,0 +1,9 @@
+{
+  "amount.title": "强度",
+  "contrast.description": "调节暗部与高光色调之间的影调层次。",
+  "contrast.title": "对比度",
+  "highlight_color.title": "高光色调",
+  "node.description": "将画面亮度映射到自定义的暗部与高光双色。",
+  "node.title": "双色调",
+  "shadow_color.title": "暗部色调"
+}

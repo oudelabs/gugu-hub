@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MIT
+name: Public Redline & G4 Audit
+
+# PR 工具来自默认分支。候选合并树的文件只作为数据读取。
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify PR commits and extract the candidate merge tree
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/prepare_audit.py
+      - name: Run redline, privacy, cover, and link audit
+        run: python3 .github/scripts/audit_repo.py --repo "${AUDIT_TARGET:-.}"
+      - name: Verify recipe draft manifests are valid JSON
+        run: |
+          python3 -I - "${AUDIT_TARGET:-.}" <<'PY'
+          import json, pathlib, sys
+          recipes = pathlib.Path(sys.argv[1], "recipes")
+          for p in sorted([*recipes.glob("*/manifest.json"), *recipes.glob("*/package/manifest.json")]):
+              d = json.loads(p.read_text(encoding="utf-8"))
+              if d.get("type") != "ai.oude.recipe":
+                  raise SystemExit(f"无效的配方类型 {p}")
+              print("OK:", p)
+          PY

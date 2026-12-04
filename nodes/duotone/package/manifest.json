@@ -1,0 +1,105 @@
+{
+  "type": "ai.oude.node",
+  "abi": 1,
+  "id": "ai.oudelabs.node.duotone",
+  "version": "1.0.0",
+  "category": "adjust",
+  "author": {
+    "name": "OUDE"
+  },
+  "defaultLanguage": "en",
+  "title": "node.title",
+  "description": "node.description",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "parameters": [
+    {
+      "id": "amount",
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "control": {
+        "type": "slider",
+        "title": "amount.title"
+      }
+    },
+    {
+      "id": "contrast",
+      "type": "number",
+      "default": 0.12,
+      "min": -0.5,
+      "max": 0.5,
+      "step": 0.01,
+      "control": {
+        "type": "slider",
+        "title": "contrast.title",
+        "description": "contrast.description"
+      }
+    },
+    {
+      "id": "shadow_color",
+      "type": "color",
+      "default": [0.016, 0.036, 0.095, 1],
+      "control": {
+        "type": "color",
+        "title": "shadow_color.title",
+        "presets": ["#1a2b56", "#2b1d14", "#0f332e", "#3d1635"]
+      }
+    },
+    {
+      "id": "highlight_color",
+      "type": "color",
+      "default": [0.92, 0.72, 0.42, 1],
+      "control": {
+        "type": "color",
+        "title": "highlight_color.title",
+        "presets": ["#f5d092", "#f4e6d2", "#a8f0e0", "#f7b2c4"]
+      }
+    }
+  ],
+  "passthroughWhenZero": ["amount"],
+  "programs": {
+    "duotone": {
+      "type": "wgsl",
+      "entry": "duotone",
+      "parameters": ["amount", "contrast", "shadow_color", "highlight_color"]
+    }
+  },
+  "execution": {
+    "main": {
+      "steps": [
+        {
+          "program": "duotone",
+          "inputs": ["input"],
+          "output": "output",
+          "reads": "pixel"
+        }
+      ]
+    }
+  },
+  "variants": {
+    "photo": {
+      "plan": "main",
+      "capabilities": [],
+      "hdr": "discard"
+    },
+    "preview": {
+      "plan": "main",
+      "capabilities": []
+    },
+    "video": {
+      "plan": "main",
+      "capabilities": []
+    }
+  },
+  "colorDomain": {
+    "input": "display",
+    "output": "display"
+  },
+  "cover": "media/cover.jpg",
+  "license": "licenses/license.txt"
+}

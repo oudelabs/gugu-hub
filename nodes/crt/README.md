@@ -1,0 +1,54 @@
+# CRT for GUGU (G4 Node)
+
+Band-limited CRT television & monitor simulation node (`ai.oudelabs.node.crt`, v`1.0.0`, ABI `1`, category `creative`) for the GUGU G4 imaging framework.
+
+## License & Attribution
+
+- **Node source code** (`sources/build.py`, `sources/prepare.c`, `sources/shaders/*.wgsl`, `sources/translations.json`): **MIT License** — see [LICENSE](LICENSE).
+- **Upstream algorithm reference**: Scanline reconstruction, barrel curvature, and phosphor mask model follow Timothy Lottes' public-domain `crt-lottes.glsl`, adapted for compute shaders with area-averaged virtual rasterization, analytic pixel-footprint integration, and mean-preserving highlight adaptation.
+- **G4 ABI header** (`g4_node.h`, build-time only): **MIT License** — loaded from [`g4_node.h`](../../skills/gugu-creator/references/g4_node.h).
+- **Cover image** (`cover.jpg`): `640×480` JPEG (EXIF stripped), left half original / right half rendered with CRT `v1.0.0` — see [cover-notice.txt](cover-notice.txt).
+
+## Package Identity
+
+| File | Node ID & Version | Package Digest (`manifest.json`) | Package SHA-256 | Size |
+| --- | --- | --- | --- | --- |
+| `crt.g4n` | `ai.oudelabs.node.crt` `1.0.0` | `83339817447cf1676e3e40c17dad49997fbe43ae02da0dc223e3ca63d9cb638e` | `7f3f3f176e2a3b4a8f29673d8c9bc6a65a906f5b8fa1cd324a7ab62fb14b986f` | `93,452` bytes |
+
+## Parameters
+
+| Parameter | Type | Range | Default | Description |
+| --- | --- | --- | --- | --- |
+| `amount` | `number` | `0 … 1` (`step 0.01`) | `1` | Blend strength with original (`0` passes through) |
+| `density` | `integer` | `120 … 420` (`step 1`) | `240` | Scanline count across the image short side |
+| `curvature` | `number` | `0 … 1` (`step 0.01`) | `0.35` | Screen barrel curvature |
+| `mask` | `number` | `0 … 1` (`step 0.01`) | `0.6` | RGB phosphor aperture-grille texture strength |
+
+## Build From Source (No Xcode / No Rust Required)
+
+### Prerequisites
+
+- Python 3.11+
+- LLVM `clang` with the `wasm32` target and the `wasm-ld` linker. On macOS with Homebrew, run `brew install llvm lld`.
+
+### Steps
+
+```bash
+# 1. Build the portable unsigned G4 node package (contains WGSL shaders + WASM)
+python3 sources/build.py --output release-out
+
+# 2. Validate for release (structure + 0 warnings + zero-EXIF cover)
+python3 ../../skills/gugu-creator/scripts/g4_check.py --release release-out/crt.g4n
+
+# 3. Preview locally in browser (WebGPU) or send to iPhone via LAN QR
+python3 ../../skills/gugu-creator/scripts/preview_g4.py release-out/crt.g4n
+python3 ../../skills/gugu-creator/scripts/serve_import_qr.py release-out/crt.g4n --qr import.png --port 0
+```
+
+The output `release-out/crt.g4n` is an unsigned cross-platform G4 node package ready for local file, AirDrop, or LAN QR import into GUGU. Prebuilt `.g4n` binaries are also provided under GitHub Releases.
+
+## Architecture
+
+- **Two-pass compute pipeline**: `crt_raster` area-averages the input onto a virtual CRT pixel grid in linear Rec.709 phosphor primaries; `crt_screen` applies aspect-consistent curvature, analytically integrated Gaussian scanlines + bloom, and phosphor mask modulation before converting back to linear Rec.2020.
+- **Display-referred SDR (`hdr: "discard"`)**: Calibrated in `[0, 1]` display-referred Rec.709 phosphor primaries; photo HDR headroom is explicitly discarded.
+- **Anti-aliased & mean-preserving**: Band-limited integration prevents moiré in viewfinder preview and keeps average brightness consistent across `mask` settings.

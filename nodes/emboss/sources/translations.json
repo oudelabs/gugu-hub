@@ -1,0 +1,82 @@
+{
+  "de": {
+    "color.title": "Materialfarbe",
+    "light_angle.description": "Bei 0° kommt das Licht von rechts. Der Winkel nimmt im Uhrzeigersinn zu.",
+    "light_angle.title": "Lichtrichtung",
+    "light_height.description": "Tieferes Streiflicht betont das Relief der Oberfläche.",
+    "light_height.title": "Lichthöhe",
+    "node.description": "Verwandelt Bildtöne in ein flaches Relief mit gerichtetem Licht.",
+    "node.title": "Reliefprägung",
+    "relief.title": "Relieftiefe"
+  },
+  "es": {
+    "color.title": "Color del material",
+    "light_angle.description": "A 0°, la luz llega desde la derecha. El ángulo aumenta en sentido horario.",
+    "light_angle.title": "Dirección de la luz",
+    "light_height.description": "Al bajar la luz, esta roza la superficie y acentúa el relieve.",
+    "light_height.title": "Altura de la luz",
+    "node.description": "Convierte los tonos en un bajorrelieve iluminado desde un lado.",
+    "node.title": "Relieve",
+    "relief.title": "Profundidad del relieve"
+  },
+  "fr": {
+    "color.title": "Couleur du matériau",
+    "light_angle.description": "À 0°, la lumière vient de la droite. L’angle augmente dans le sens horaire.",
+    "light_angle.title": "Direction de la lumière",
+    "light_height.description": "Plus la lumière est rasante, plus le relief est marqué.",
+    "light_height.title": "Hauteur de la lumière",
+    "node.description": "Transforme les tons en un bas-relief éclairé d’un seul côté.",
+    "node.title": "Bas-relief",
+    "relief.title": "Relief"
+  },
+  "ja": {
+    "color.title": "素材の色",
+    "light_angle.description": "0°では右から光が当たり、角度は時計回りに増えます。",
+    "light_angle.title": "光の方向",
+    "light_height.description": "光を低くすると表面をかすめる光になり、凹凸が際立ちます。",
+    "light_height.title": "光の高さ",
+    "node.description": "画像の明暗を浅い浮き彫りに変え、一方向からの光で照らします。",
+    "node.title": "エンボス",
+    "relief.title": "凹凸"
+  },
+  "ko": {
+    "color.title": "재질 색상",
+    "light_angle.description": "0°는 오른쪽에서 비추며 시계 방향으로 증가합니다.",
+    "light_angle.title": "광원 방향",
+    "light_height.description": "광원을 낮출수록 빛이 표면을 스치며 요철이 두드러집니다.",
+    "light_height.title": "광원 높이",
+    "node.description": "화면의 명암을 얕은 부조로 바꾸고 한 방향에서 빛을 비춥니다.",
+    "node.title": "엠보싱",
+    "relief.title": "요철"
+  },
+  "pt-BR": {
+    "color.title": "Cor do material",
+    "light_angle.description": "A 0°, a luz vem da direita. O ângulo aumenta no sentido horário.",
+    "light_angle.title": "Direção da luz",
+    "light_height.description": "Quanto mais baixa a luz, mais rasante ela fica e mais acentua o relevo.",
+    "light_height.title": "Altura da luz",
+    "node.description": "Transforma os tons em um baixo-relevo iluminado de um lado.",
+    "node.title": "Relevo",
+    "relief.title": "Profundidade do relevo"
+  },
+  "th": {
+    "color.title": "สีวัสดุ",
+    "light_angle.description": "ที่ 0° แสงจะส่องจากด้านขวา มุมเพิ่มขึ้นตามเข็มนาฬิกา",
+    "light_angle.title": "ทิศทางแสง",
+    "light_height.description": "ยิ่งแหล่งกำเนิดแสงต่ำ แสงจะยิ่งเฉียดผิวและขับลายนูนให้ชัดขึ้น",
+    "light_height.title": "ความสูงแหล่งกำเนิดแสง",
+    "node.description": "เปลี่ยนน้ำหนักแสงเงาเป็นภาพนูนต่ำที่รับแสงจากทิศเดียว",
+    "node.title": "ภาพนูน",
+    "relief.title": "ความลึกของลายนูน"
+  },
+  "zh-Hant": {
+    "color.title": "材質色",
+    "light_angle.description": "0° 為從右側照入，角度順時針增加。",
+    "light_angle.title": "光源方向",
+    "light_height.description": "光源越低，側光越明顯，表面起伏也越深。",
+    "light_height.title": "光源高度",
+    "node.description": "將明暗轉成淺浮雕，以單一方向的光照出起伏。",
+    "node.title": "浮雕",
+    "relief.title": "起伏"
+  }
+}

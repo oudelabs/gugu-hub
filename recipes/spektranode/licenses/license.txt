@@ -1,0 +1,19 @@
+Spektranode G4 Recipe License Notice
+
+Recipe Definition (manifest.json, localizations/):
+  Copyright (c) 2026 OUDE (Hangzhou Oude Network Technology Co., Ltd.)
+  License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+
+Bundled Node (nodes/ai.oudelabs.node.spektranode/1.0.0/):
+  Spektranode G4 Node (v1.0.0)
+  Software License: GNU General Public License v3.0 only (GPL-3.0-only)
+  Spectral Profiles & Baked Data License: CC BY-SA 4.0 (original data by Andrea Volpato / Spektrafilm)
+  See licenses/ inside the bundled node directory for full license texts and notices.
+
+Referenced Built-in Official Node:
+  ai.oude.node.auto-exposure (1.0.0) is resolved from GUGU App's built-in official nodes
+  and is not bundled inside this recipe package.
+
+Cover Image (media/cover.jpg):
+  Licensed separately under CC BY-SA 4.0; see licenses/cover.txt.

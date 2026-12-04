@@ -1,0 +1,42 @@
+{
+  "de": {
+    "node.description": "Zerlegt das Bild in quadratische Pixelblöcke mit einstellbarer Größe.",
+    "node.title": "Verpixeln",
+    "size.title": "Pixelgröße"
+  },
+  "es": {
+    "node.description": "Convierte la imagen en bloques cuadrados de píxeles de tamaño ajustable.",
+    "node.title": "Pixelado",
+    "size.title": "Tamaño de píxel"
+  },
+  "fr": {
+    "node.description": "Transforme l’image en blocs de pixels carrés de taille réglable.",
+    "node.title": "Pixellisation",
+    "size.title": "Taille des pixels"
+  },
+  "ja": {
+    "node.description": "画像を大きさの調整できる正方形のピクセルに変えます。",
+    "node.title": "ピクセル化",
+    "size.title": "ピクセルサイズ"
+  },
+  "ko": {
+    "node.description": "이미지를 크기 조절이 가능한 정사각형 픽셀 블록으로 바꿉니다.",
+    "node.title": "픽셀화",
+    "size.title": "픽셀 크기"
+  },
+  "pt-BR": {
+    "node.description": "Transforma a imagem em blocos de pixels quadrados de tamanho ajustável.",
+    "node.title": "Pixelização",
+    "size.title": "Tamanho do pixel"
+  },
+  "th": {
+    "node.description": "เปลี่ยนภาพเป็นบล็อกพิกเซลสี่เหลี่ยมจัตุรัสที่ปรับขนาดได้",
+    "node.title": "พิกเซลแตก",
+    "size.title": "ขนาดพิกเซล"
+  },
+  "zh-Hant": {
+    "node.description": "將畫面變成大小可調的方形像素塊。",
+    "node.title": "像素化",
+    "size.title": "像素大小"
+  }
+}

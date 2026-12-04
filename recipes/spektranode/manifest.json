@@ -1,0 +1,115 @@
+{
+  "type": "ai.oude.recipe",
+  "abi": 1,
+  "id": "e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95",
+  "version": 2,
+  "category": "vintage",
+  "defaultLanguage": "en",
+  "title": "recipe.title",
+  "description": "recipe.description",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "author": {
+    "name": "OUDE",
+    "url": "https://oude.ai"
+  },
+  "seed": 20261202,
+  "inputs": [
+    {
+      "id": "camera",
+      "sources": [
+        "linear-raw",
+        "raw",
+        "log",
+        "system"
+      ],
+      "rawDevelopment": {
+        "linear-raw": {
+          "basePolicy": "custom",
+          "overrides": {}
+        },
+        "raw": {
+          "basePolicy": "custom",
+          "overrides": {}
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "id": "main"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "auto-exposure",
+      "node": {
+        "id": "ai.oude.node.auto-exposure",
+        "version": "1.0.0"
+      },
+      "parameters": {
+        "metering": "overall"
+      },
+      "position": [
+        240,
+        120
+      ]
+    },
+    {
+      "id": "spektranode",
+      "node": {
+        "id": "ai.oudelabs.node.spektranode",
+        "version": "1.0.0"
+      },
+      "parameters": {
+        "film": "portra-400",
+        "exposure": 0.0,
+        "halation": 1.0,
+        "grain": 1.0,
+        "stocks": {
+          "package": "node",
+          "path": "materials/stocks.f32"
+        }
+      },
+      "position": [
+        480,
+        120
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "main",
+      "input": "camera",
+      "output": "main",
+      "nodes": [
+        "spektranode"
+      ],
+      "bySource": {
+        "linear-raw": [
+          "auto-exposure",
+          "spektranode"
+        ],
+        "raw": [
+          "auto-exposure",
+          "spektranode"
+        ]
+      }
+    }
+  ],
+  "uses": {
+    "photo": {
+      "route": "main"
+    },
+    "motionPhoto": {
+      "motion": "main"
+    },
+    "video": {
+      "route": "main"
+    }
+  },
+  "cover": "media/cover.jpg",
+  "license": "licenses/license.txt"
+}

@@ -1,0 +1,7 @@
+# Local build & preview artifacts
+release-out/
+*.g4n
+import.png
+__pycache__/
+*.pyc
+.DS_Store

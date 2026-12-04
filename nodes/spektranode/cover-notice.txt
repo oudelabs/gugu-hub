@@ -1,0 +1,14 @@
+Cover Image Attribution and License Notice
+
+Original Photograph:
+  Title: Gyedong-gil street with climbing plants at golden hour in Seoul South Korea
+  Author: Basile Morin
+  Source: https://commons.wikimedia.org/wiki/File:Gyedong-gil_street_with_climbing_plants_at_golden_hour_in_Seoul_South_Korea.jpg
+  License: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+  License URL: https://creativecommons.org/licenses/by-sa/4.0/
+
+Modifications:
+  Center-cropped to 4:3 (640x480 JPEG, EXIF/metadata stripped). The left half shows the
+  original photograph; the right half is rendered with Spektranode G4 Node v1.0.0 using
+  the default P400 (portra-400) film preset (exposure=0.0, halation=1.0, grain=1.0).
+  This derivative cover image is licensed under CC BY-SA 4.0.

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "sourceVersion": "2026-12-04",
+  "files": [
+    {
+      "source": "docs/g4.md",
+      "sourceSHA256": "312c53e26c65902ff264509c1df02cba6432ba50b5cd7c8b07997ce63e39dee2",
+      "snapshot": "g4.md",
+      "snapshotSHA256": "5f4c5df62b1a194299c95e007800796d6abec76c930974910513aecf06650929"
+    },
+    {
+      "source": "docs/nodes.md",
+      "sourceSHA256": "06504c89c465f092438b9c240a3b32eafb11fe12d204d1829e23a8c1aae308d8",
+      "snapshot": "node-guide.md",
+      "snapshotSHA256": "b2c5b524633cb490d22fcc4e42384c9f112c77579a3ef456b66cd8a612c3674c"
+    },
+    {
+      "source": "docs/recipes.md",
+      "sourceSHA256": "8247ced8acca82d22c3217e11b2a8991dccf8e8eac39db8f8a46ac8eeab2866a",
+      "snapshot": "recipe-guide.md",
+      "snapshotSHA256": "40c356b1c15dd05730229b34c0b9ef6707881ff3d48069d8b29ed47430a6574e"
+    },
+    {
+      "source": "docs/originals.md",
+      "sourceSHA256": "c8bc55423ca6bbbcadf8f07110f411804cad5e375920c312fae4645166e7ce27",
+      "snapshot": "original-guide.md",
+      "snapshotSHA256": "ca50fc63dca3bf3c06f1a3a9401f9f82df0fd2c129f1d8bc02e526f7fe5be503"
+    },
+    {
+      "source": "docs/node-interface.md",
+      "sourceSHA256": "b2948c9ef6db74252d4a88134577401a2137b1e19bc7743a9c06e6ef5260b58b",
+      "snapshot": "node-interface.md",
+      "snapshotSHA256": "9af4041358bc1af24ef39c5f19b0a83b2f70fcd88ad55d0cb770386cdc7ac03d"
+    },
+    {
+      "source": "schemas/g4-abi-1.wgsl",
+      "sourceSHA256": "9364d60365266a2ddbf41e249e5b877b82e49177ee49065ea44f43247f450c7e",
+      "snapshot": "g4-abi-1.wgsl",
+      "snapshotSHA256": "9364d60365266a2ddbf41e249e5b877b82e49177ee49065ea44f43247f450c7e"
+    },
+    {
+      "source": "schemas/g4_node.h",
+      "sourceSHA256": "a1c6d3a85a956fe1fc359cd4e5dd54bb2898faa2b334f88f6d3a7308ce6243a8",
+      "snapshot": "g4_node.h",
+      "snapshotSHA256": "a1c6d3a85a956fe1fc359cd4e5dd54bb2898faa2b334f88f6d3a7308ce6243a8"
+    }
+  ],
+  "tools": [
+    {
+      "source": "skills/gugu-creator/scripts/g4_check.py",
+      "sha256": "5ddd7c91d2a4d7e3796a61f6246c8d4f328b9dbddfa79f9c045d26d43ad04fcb"
+    },
+    {
+      "source": "skills/gugu-creator/scripts/pack_g4.py",
+      "sha256": "3f7efe5b8c77bf227e99fa22c0f116e294e460f33532a2bc9b86d426a0f3318f"
+    },
+    {
+      "source": "skills/gugu-creator/scripts/preview_g4.py",
+      "sha256": "041bc78be4b7504815b69aa0333a514814477a990e0abc52121995672b2e16b2"
+    },
+    {
+      "source": "skills/gugu-creator/scripts/serve_import_qr.py",
+      "sha256": "3125de23d0f6188e2e5014ceb302855793267252b626bc9421c7e93167aa491c"
+    }
+  ]
+}

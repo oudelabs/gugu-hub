@@ -1,0 +1,14 @@
+# Build and bake artifacts (reproducible from sources + upstream spektrafilm)
+bake-out/
+release/
+release-out/
+*.g4n
+*.wasm
+*.f32
+stock_data.h
+layout.json
+bake-report.json
+import.png
+__pycache__/
+*.pyc
+.DS_Store

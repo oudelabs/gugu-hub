@@ -1,0 +1,74 @@
+{
+  "de": {
+    "amount.title": "Stärke",
+    "curvature.title": "Bildschirmkrümmung",
+    "density.description": "Anzahl der Scanlinien entlang der kurzen Bildseite.",
+    "density.title": "Scanliniendichte",
+    "mask.title": "Leuchtstoffstruktur",
+    "node.description": "Bildet Scanlinien, Leuchtstoffglühen und die Wölbung eines Röhrenbildschirms nach.",
+    "node.title": "Röhrenbildschirm"
+  },
+  "es": {
+    "amount.title": "Intensidad",
+    "curvature.title": "Curvatura de pantalla",
+    "density.description": "Número de líneas de barrido a lo largo del lado corto.",
+    "density.title": "Densidad de líneas de barrido",
+    "mask.title": "Textura del fósforo",
+    "node.description": "Recrea las líneas de barrido, el brillo del fósforo y la curvatura de una pantalla de tubo.",
+    "node.title": "Pantalla de tubo"
+  },
+  "fr": {
+    "amount.title": "Intensité",
+    "curvature.title": "Courbure de l’écran",
+    "density.description": "Nombre de lignes de balayage le long du petit côté de l’image.",
+    "density.title": "Densité des lignes de balayage",
+    "mask.title": "Texture des luminophores",
+    "node.description": "Reproduit les lignes de balayage, la lueur des luminophores et la courbure d’un écran cathodique.",
+    "node.title": "Écran cathodique"
+  },
+  "ja": {
+    "amount.title": "強さ",
+    "curvature.title": "画面の湾曲",
+    "density.description": "画面の短辺に並ぶ走査線の数です。",
+    "density.title": "走査線の密度",
+    "mask.title": "蛍光体の質感",
+    "node.description": "ブラウン管の走査線、蛍光体の光、画面の丸みを再現します。",
+    "node.title": "ブラウン管"
+  },
+  "ko": {
+    "amount.title": "강도",
+    "curvature.title": "화면 곡률",
+    "density.description": "화면의 짧은 변에 들어가는 주사선 수입니다.",
+    "density.title": "주사선 밀도",
+    "mask.title": "형광체 질감",
+    "node.description": "브라운관 화면의 주사선, 형광체의 빛과 곡면을 재현합니다.",
+    "node.title": "브라운관"
+  },
+  "pt-BR": {
+    "amount.title": "Intensidade",
+    "curvature.title": "Curvatura da tela",
+    "density.description": "Número de linhas de varredura ao longo do lado menor.",
+    "density.title": "Densidade das linhas de varredura",
+    "mask.title": "Textura do fósforo",
+    "node.description": "Recria as linhas de varredura, o brilho do fósforo e a curvatura de uma tela de tubo.",
+    "node.title": "Tela de tubo"
+  },
+  "th": {
+    "amount.title": "ความเข้ม",
+    "curvature.title": "ความโค้งของจอ",
+    "density.description": "จำนวนเส้นสแกนตามด้านสั้นของภาพ",
+    "density.title": "ความหนาแน่นของเส้นสแกน",
+    "mask.title": "พื้นผิวสารเรืองแสง",
+    "node.description": "จำลองเส้นสแกน แสงเรืองจากสารเรืองแสง และผิวโค้งของจอหลอดภาพ",
+    "node.title": "จอหลอดภาพ"
+  },
+  "zh-Hant": {
+    "amount.title": "強度",
+    "curvature.title": "螢幕曲度",
+    "density.description": "畫面短邊上的掃描線數量。",
+    "density.title": "掃描線密度",
+    "mask.title": "螢光質感",
+    "node.description": "模擬映像管螢幕的掃描線、螢光餘暉和弧面。",
+    "node.title": "映像管螢幕"
+  }
+}

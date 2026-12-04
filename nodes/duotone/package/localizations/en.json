@@ -1,0 +1,9 @@
+{
+  "amount.title": "Amount",
+  "contrast.description": "Adjust tonal separation between shadow and highlight colors.",
+  "contrast.title": "Contrast",
+  "highlight_color.title": "Highlight Color",
+  "node.description": "Map image luminance between custom shadow and highlight colors.",
+  "node.title": "Duotone",
+  "shadow_color.title": "Shadow Color"
+}
