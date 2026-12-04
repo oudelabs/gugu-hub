@@ -2,19 +2,19 @@
  * Copyright (c) 2026 OUDE (Hangzhou Oude Network Technology Co., Ltd.)
  */
 /*
- * 节点 CPU 程序（WASM）的公用头文件：abi 1 结构、按阶段复位的线性分配，以及标准指针导出。
- * 布局见 g4-abi-1.wgsl，调用顺序见《节点运行接口规范》的「WASM 程序」。
+ * Shared header for CPU node programs (WASM): ABI 1 structs, per-phase linear allocation, and standard pointer exports.
+ * See g4-abi-1.wgsl for the layouts and the WASM Programs section of node-interface.en.md for call order.
  *
- * 用法：在 include 前可定义 NL_HEAP_BYTES（默认 1 MiB），再按阶段用到的导出写宏，例如
+ * Optionally define NL_HEAP_BYTES (default 1 MiB) before including this header. Use one macro for each required export, for example:
  *     #include "g4_node.h"
  *     NL_EXPORT_FRAME
  *     NL_EXPORT_PARAMS
  *     NL_EXPORT_OUTPUT
  *     NL_STAGE(prepare) { nl_output[0] = nl_frame->inputSize[0]; return 0; }
- * 用 clang --target=wasm32 -nostdlib -Wl,--no-entry -Wl,--export-memory 编译，并设定 initial／max memory。
- * 完整命令和堆预算见 Skill 的 workflows/node.md 中「GPU（WGSL）与 CPU（WASM）程序」。
- * 使用 64 KiB 线性内存的示例时须缩小 NL_HEAP_BYTES，为栈和其余静态数据留出空间。
- * 只导出声明了的指针，不含其它导出，见《节点规范》的「不含无用内容」。
+ * Compile with clang --target=wasm32 -nostdlib -Wl,--no-entry -Wl,--export-memory and set initial and maximum memory.
+ * See the node workflow in the Skill (workflows/node.en.md) for complete commands and memory budgets.
+ * For a 64 KiB linear-memory example, reduce NL_HEAP_BYTES to leave room for the stack and other static data.
+ * Export only declared pointers. See Unused Content in node-guide.en.md.
  */
 #ifndef G4_NODE_H
 #define G4_NODE_H
@@ -22,7 +22,7 @@
 typedef unsigned int nl_u32;
 typedef int nl_i32;
 
-/* 枚举常量，与布局文件相同。 */
+/* Enumeration constants shared with the WGSL layout. */
 #define G4_EVENT_TOUCH 1u
 #define G4_EVENT_SHAKE 2u
 #define G4_EVENT_AUDIO_ONSET 3u
@@ -49,7 +49,7 @@ typedef int nl_i32;
 #define G4_DEPTH_METRIC 1u
 #define G4_DEPTH_RELATIVE 2u
 
-/* G4Frame，64 字节。 */
+/* G4Frame, 64 bytes. */
 typedef struct {
     float inputSize[2];
     float outputSize[2];
@@ -64,7 +64,7 @@ typedef struct {
     float outputExtent[2];
 } G4Frame;
 
-/* G4EventHeader 与 G4Event，按 eventSize 跨到下一条，跳过不认识的 kind。 */
+/* G4EventHeader and G4Event. Advance by eventSize and skip unknown kinds. */
 typedef struct { nl_u32 count, eventSize, reset, reserved0; } G4EventHeader;
 typedef struct {
     nl_u32 kind, phase, pointer;
@@ -77,11 +77,11 @@ typedef struct {
     nl_u32 reserved0;
 } G4Event;
 
-/* data_ptr 中每项前的头，以及推进缓冲的头。 */
+/* Headers for data_ptr entries and advance buffers. */
 typedef struct { nl_u32 byteLength, reserved0, reserved1, reserved2; } G4DataItemHeader;
 typedef struct { nl_u32 byteLength, reserved0, reserved1, reserved2; } G4AdvanceBufferHeader;
 
-/* advance 可读的数据项：全部不带贴图的 data。字段含义见布局文件。 */
+/* Texture-free data entries that advance can read. See field definitions in the WGSL layout. */
 typedef struct {
     nl_u32 available, present;
     nl_i32 utcOffsetSeconds;
@@ -137,7 +137,7 @@ typedef struct {
     nl_i32 frameZeroSourceNanosHigh;
     float sampleRate;
     nl_u32 reserved0, reserved1, reserved2;
-    nl_u32 words[]; /* 声道标签，随后为交错 f32 PCM。 */
+    nl_u32 words[]; /* Channel tags followed by interleaved f32 PCM. */
 } G4AudioSamples;
 typedef struct { float time, rms, peak; nl_u32 reserved0; float bandPower[64]; } G4AudioLevel;
 typedef struct { nl_u32 available, flags, count, stride; G4AudioLevel entries[]; } G4AudioLevels;
@@ -149,10 +149,10 @@ _Static_assert(__builtin_offsetof(G4CaptureExif, flashFired) == 36 && __builtin_
                && __builtin_offsetof(G4CaptureLocation, altitudeMeters) == 8
                && __builtin_offsetof(G4CaptureDatetime, unixSecondsLow) == 16
                && __builtin_offsetof(G4CaptureDatetime, unixSecondsHigh) == 20, "capture extensions");
-/* 一张脸：bounds 为 x、y、宽、高；pose 为 roll、yaw、pitch、confidence；transform 为 4×4，按行存放。 */
+/* One face. bounds is x, y, width, height. pose is roll, yaw, pitch, confidence. transform is a row-major 4×4 matrix. */
 typedef struct { float bounds[4]; float pose[4]; float transform[16]; } G4Face;
 typedef struct { nl_u32 available, faceCount, reserved0, reserved1; G4Face faces[32]; } G4FaceLandmarks;
-/* face.mesh：points 共 faceCount × pointCount 项，每项 x、y、z、0。 */
+/* face.mesh points contains faceCount × pointCount entries of x, y, z, 0. */
 typedef struct { nl_u32 available, faceCount, reserved0, pointCount; G4Face faces[32]; float points[][4]; } G4FaceMesh;
 
 _Static_assert(sizeof(G4Frame) == 64, "G4Frame");
@@ -173,7 +173,7 @@ _Static_assert(sizeof(G4RecipeRawExposure) == 16, "recipe");
 _Static_assert(sizeof(G4Face) == 96 && sizeof(G4FaceLandmarks) == 3088, "face");
 _Static_assert(sizeof(G4FaceMesh) == 3088 && __builtin_offsetof(G4FaceMesh, points) == 3088, "face.mesh");
 
-/* 默认线性堆为 1 MiB；读取 audio.samples（单批 PCM 负载最高 1 MiB）时应在 include 前至少定义为 (2 << 20)。 */
+/* Default linear heap: 1 MiB. For audio.samples (up to 1 MiB of PCM per batch), define at least (2 << 20) before including. */
 #ifndef NL_HEAP_BYTES
 #define NL_HEAP_BYTES (1 << 20)
 #endif
@@ -181,7 +181,7 @@ _Static_assert(sizeof(G4FaceMesh) == 3088 && __builtin_offsetof(G4FaceMesh, poin
 static unsigned char nl_heap[NL_HEAP_BYTES] __attribute__((aligned(16)));
 static nl_u32 nl_top;
 
-/* 16 字节对齐的线性分配；超出返回 0，宿主按失败处理。frame_ptr 是每次执行的第一个调用，在那里复位。 */
+/* 16-byte aligned linear allocation. Return 0 on overflow, which the host treats as a failure. frame_ptr is called first and resets the heap. */
 static inline void *nl_take(nl_i32 bytes) {
     nl_u32 at = (nl_top + 15u) & ~15u;
     if (bytes < 0 || at > NL_HEAP_BYTES || (nl_u32)bytes > NL_HEAP_BYTES - at) return 0;
@@ -189,8 +189,8 @@ static inline void *nl_take(nl_i32 bytes) {
     return nl_heap + at;
 }
 
-/* 网格尺寸：短边为 min(target, 输入短边)，长边按宽高比四舍五入，各至少 1（不放大输入）。
- * 只用 f32 加法、乘除与 floor，不引入数学库调用。 */
+/* Grid dimensions: short edge is min(target, input short edge). Round the other edge by aspect ratio. Minimum 1 per edge, with no input upscaling.
+ * Uses f32 arithmetic and floor without calls to a math library. */
 static inline void nl_fit_short(float w, float h, float target, float *gw, float *gh) {
     float shorter = w < h ? w : h;
     if (shorter <= 0.0f) { *gw = 1.0f; *gh = 1.0f; return; }
@@ -227,23 +227,23 @@ static const float *nl_input;
 #define NL_EXPORT_OUTPUT \
     NL_EXPORT(output_ptr) nl_i32 output_ptr(nl_i32 bytes) { nl_output = nl_take(bytes); return (nl_i32)nl_output; }
 
-/* 推进缓冲：count 为 buffers 声明的项数；nl_buffers[i] 指向 G4AdvanceBufferHeader，数据紧随其后。 */
+/* Advance buffers. count is the declared buffer count. Each nl_buffers[i] points to its G4AdvanceBufferHeader followed by payload. */
 #define NL_EXPORT_BUFFERS(count) \
     static unsigned char *nl_buffers[count]; \
     NL_EXPORT(buffer_ptr) nl_i32 buffer_ptr(nl_i32 index, nl_i32 bytes) { \
         if (index < 0 || index >= (count)) return 0; \
         nl_buffers[index] = nl_take(bytes); return (nl_i32)nl_buffers[index]; }
 
-/* 阶段函数：prepare、advance 或 analyze，返回 0 表示成功。 */
+/* Phase function: prepare, advance, or analyze. Return 0 on success. */
 #define NL_STAGE(name) NL_EXPORT(name) nl_i32 name(void)
 
-/* 第 index 条事件（不检查 kind）；无事件头或越界返回 0。 */
+/* Event at index, without a kind check. Returns 0 if the header is missing or the index is out of bounds. */
 static inline const G4Event *nl_event(nl_u32 index) {
     if (!nl_events || index >= nl_events->count || nl_events->eventSize < sizeof(G4Event)) return 0;
     return (const G4Event *)((const unsigned char *)nl_events + sizeof(G4EventHeader) + index * nl_events->eventSize);
 }
 
-/* 读取 G4AudioSamples 的 IEEE 754 binary64 采样率与第 frame 帧、channel 声道的 PCM 样本（避免严格别名 UB）。 */
+/* Read G4AudioSamples binary64 sample rate and PCM at frame and channel without violating strict aliasing. */
 static inline double nl_audio_sample_rate(const G4AudioSamples *s) {
     double rate = 0.0;
     if (!s) return rate;
@@ -261,11 +261,11 @@ static inline float nl_audio_sample_f32(const G4AudioSamples *s, nl_u32 frame, n
     return value;
 }
 
-/* 定位 data_ptr 中按 advance.inputs 顺序的第 index 项头；越界或损坏返回 0。 */
+/* Locate the header at index in data_ptr in advance.inputs order. Return 0 on out-of-bounds or corrupt data. */
 static inline const G4DataItemHeader *nl_data_header(nl_u32 index) {
     if (!nl_data || nl_data_bytes < sizeof(G4DataItemHeader)) return 0;
     nl_u32 offset = 0;
-    /* byteLength 不含补齐；下一项从 16 字节对齐处开始（r32float 的 history 可能不是 16 的倍数）。 */
+    /* byteLength excludes padding. The next item is 16-byte aligned. r32float history size may not be a multiple of 16. */
     for (nl_u32 i = 0; i < index; i++) {
         if (offset > nl_data_bytes - sizeof(G4DataItemHeader)) return 0;
         nl_u32 item_bytes = ((const G4DataItemHeader *)(nl_data + offset))->byteLength;
@@ -280,19 +280,19 @@ static inline const G4DataItemHeader *nl_data_header(nl_u32 index) {
     return header;
 }
 
-/* data_ptr 中按 advance.inputs 顺序的第 index 项数据，越界返回 0。 */
+/* Payload at index in data_ptr in advance.inputs order. Return 0 if out of bounds. */
 static inline const void *nl_data_item(nl_u32 index) {
     const G4DataItemHeader *header = nl_data_header(index);
     return header ? (const void *)(header + 1) : 0;
 }
 
-/* data_ptr 中第 index 项的有效字节数（不含 16 字节对齐填充），越界返回 0。 */
+/* Valid payload bytes for the entry at index in data_ptr, excluding alignment padding. Return 0 if out of bounds. */
 static inline nl_u32 nl_data_item_bytes(nl_u32 index) {
     const G4DataItemHeader *header = nl_data_header(index);
     return header ? header->byteLength : 0u;
 }
 
-/* PCG 哈希（Jarzynski & Olano 2020），可供 CPU 程序生成与 GPU 同公式的确定性随机数。 */
+/* PCG hash (Jarzynski & Olano 2020), for CPU random values deterministic under the same formula as the GPU. */
 static inline nl_u32 nl_pcg(nl_u32 value) {
     nl_u32 state = value * 747796405u + 2891336453u;
     nl_u32 word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;

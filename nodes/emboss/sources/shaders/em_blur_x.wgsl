@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 第 2 步（逐像素，高度网格）：横向高斯，细、粗两个尺度分别写入 x、y。
+// Step 2 (per pixel, height grid): horizontal Gaussian blur, with fine and coarse scales written into x and y.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(1) var height: texture_2d<f32>;
 

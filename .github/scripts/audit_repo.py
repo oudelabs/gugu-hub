@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司
-"""GUGU Hub 公开仓库 CI 门禁脚本（Python 3.11+ 标准库，零外部依赖）。
+"""Audit the public GUGU Hub repository using the Python 3.11+ standard library.
 
-用于仓库 push / pull_request 自动化校验：
-  1. 仓库文件红线：禁符号链接、单文件 ≤ 1 MiB、白名单扩展名、凭据与本机路径扫描、Markdown 断链与锚点检查。
-  2. 封面合规：仓库内所有 JPEG 封面须零 EXIF/XMP/COM/非空 IPTC，尺寸与体积符合 G4 规范。
-  3. 资产结构：nodes/*、recipes/*、originals/* 须齐备 README、封面与许可声明。
-  4. 可选 --package：委托 g4_check.py --release 执行成品包发版门禁。
+Run for pushes and pull requests. Check paths, file sizes, metadata, links, and required asset files.
+Require regular files under 1 MiB and reject symlinks or internal references.
+Inspect cover images for EXIF, XMP, comments, and preview thumbnails.
+Check required files for nodes, recipes, and original media groups.
+Use g4_check.py --release for final package artifacts.
 """
 from __future__ import annotations
 
@@ -35,15 +35,15 @@ TEXT_SUFFIXES = {'.md', '.json', '.py', '.c', '.h', '.rs', '.wgsl', '.txt', '.ya
 TEXT_CONTROL_CHARACTERS = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')
 
 FORBIDDEN_TEXT_PATTERNS = [
-    (re.compile(r'/Users/|/home/[a-z][a-z0-9_-]*/|[A-Za-z]:\\Users\\'), '本机绝对路径'),
-    (re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'), '私钥片段'),
-    (re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b'), 'GitHub 令牌'),
-    (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), 'GitHub PAT 令牌'),
+    (re.compile(r'/Users/|/home/[a-z][a-z0-9_-]*/|[A-Za-z]:\\Users\\'), 'local absolute path'),
+    (re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'), 'private key material'),
+    (re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b'), 'GitHub token'),
+    (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), 'GitHub personal access token'),
     (re.compile(r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b'), 'AWS Access Key'),
-    (re.compile(r'[?&]X-[A-Za-z0-9]+-Signature=[0-9a-fA-F]{16,}', re.IGNORECASE), '对象存储预签名凭据'),
+    (re.compile(r'[?&]X-[A-Za-z0-9]+-Signature=[0-9a-fA-F]{16,}', re.IGNORECASE), 'presigned object storage credential'),
 ]
 
-# 仅按精确相对路径豁免本脚本自身（允许包含正则字面量），绝不按文件名豁免任意子目录文件。
+# Exempt only this exact relative path, so other files with its basename still receive the full scan.
 SELF_EXEMPT_PATHS = {'.github/scripts/audit_repo.py'}
 
 
@@ -53,9 +53,9 @@ def decode_repo_text(path: Path, data: bytes) -> str:
     try:
         text = data.decode('utf-8')
     except UnicodeDecodeError as error:
-        raise ValueError('文件必须是 UTF-8 文本') from error
+        raise ValueError('File must be valid UTF-8 text') from error
     if TEXT_CONTROL_CHARACTERS.search(text):
-        raise ValueError('文本文件包含非法控制字符')
+        raise ValueError('Text file contains disallowed control characters')
     return text
 
 
@@ -71,13 +71,13 @@ def default_g4_check() -> Path:
 
 
 def load_cover_inspector():
-    # 工作流在可信 checkout 中启动本脚本，--repo 始终只用作审计数据目录。
+    # The workflow starts this script in the trusted checkout. Treat --repo solely as audit input.
     path = default_g4_check()
     spec = importlib.util.spec_from_file_location('g4_check', path)
     if spec is None or spec.loader is None:
-        raise ImportError(f'无法加载封面检查器：{path}')
+        raise ImportError(f'Could not load the cover validator: {path}')
     module = importlib.util.module_from_spec(spec)
-    # 可信工具与审计目标可能位于同一检出目录，本地执行也应保持目录干净。
+    # Keep the working tree clean even when it contains both the tools and the audit target.
     previous = sys.dont_write_bytecode
     try:
         sys.dont_write_bytecode = True
@@ -95,31 +95,31 @@ def inspect_jpeg(data: bytes) -> tuple[tuple[int, int] | None, list[str]]:
 
 
 PNG_METADATA_CHUNKS = {b'tEXt', b'iTXt', b'zTXt', b'eXIf', b'tIME'}
-# 只影响显示的辅助块；其他辅助块（含私有块）按可能携带元数据处理。
+# Allow only display metadata. Treat other ancillary chunks, including private chunks, as possible metadata.
 PNG_SAFE_ANCILLARY = {b'gAMA', b'cHRM', b'sRGB', b'iCCP', b'cICP', b'pHYs', b'sBIT', b'bKGD', b'tRNS'}
 
 
 def inspect_png(data: bytes) -> list[str]:
-    """纯标准库检查 PNG 文本、EXIF 与时间块。"""
+    """Inspect PNG text, EXIF, and timestamp chunks using the standard library."""
     if not data.startswith(b'\x89PNG\r\n\x1a\n'):
-        return ['不是有效的 PNG 文件']
+        return ['Not a valid PNG file']
     problems: list[str] = []
     pos = 8
     while pos + 8 <= len(data):
         length = struct.unpack_from('>I', data, pos)[0]
         kind = data[pos + 4:pos + 8]
         if pos + 12 + length > len(data):
-            return problems + ['PNG 块长度无效或文件截断']
+            return problems + ['Invalid PNG chunk length or truncated file']
         if kind in PNG_METADATA_CHUNKS:
-            problems.append(f'包含 PNG {kind.decode("ascii", "replace")} 元数据块')
+            problems.append(f'Contains PNG {kind.decode("ascii", "replace")} metadata')
         elif kind[:1].islower() and kind not in PNG_SAFE_ANCILLARY:
-            problems.append(f'包含 PNG 辅助块 {kind.decode("ascii", "replace")}')
+            problems.append(f'Contains disallowed PNG ancillary chunk {kind.decode("ascii", "replace")}')
         if kind == b'IEND':
             if data[pos + 12:].strip(b'\x00 \t\r\n'):
-                problems.append('PNG IEND 之后附有数据')
+                problems.append('Unexpected data after PNG IEND')
             return problems
         pos += 12 + length
-    return problems + ['PNG 缺少 IEND']
+    return problems + ['PNG is missing IEND']
 
 
 def heading_slug(text: str) -> str:
@@ -158,7 +158,7 @@ def strip_markdown_code(text: str) -> str:
 
 
 def check_asset_structure(file_keys: set[str]) -> list[str]:
-    """核对 nodes/*、recipes/*、originals/* 三类公开资产的必备文件。"""
+    """Check for the required files under nodes/, recipes/, and originals/."""
     issues: list[str] = []
     grouped: dict[tuple[str, str], set[str]] = {}
     for key in file_keys:
@@ -173,19 +173,19 @@ def check_asset_structure(file_keys: set[str]) -> list[str]:
     for (kind, name), rels in sorted(grouped.items()):
         for req in required_map[kind]:
             if req not in rels:
-                issues.append(f'{kind}/{name}: 缺少必备文件 {req}')
+                issues.append(f'{kind}/{name}: missing required file {req}')
         if kind == 'nodes':
             if 'cover.jpg' not in rels and 'package/media/cover.jpg' not in rels:
-                issues.append(f'nodes/{name}: 缺少 cover.jpg 或 package/media/cover.jpg')
+                issues.append(f'nodes/{name}: missing cover.jpg or package/media/cover.jpg')
             if 'LICENSE' not in rels and 'licenses/license.txt' not in rels and 'package/licenses/license.txt' not in rels:
-                issues.append(f'nodes/{name}: 缺少许可文件')
+                issues.append(f'nodes/{name}: missing license file')
             if 'cover-notice.txt' not in rels and 'licenses/cover.txt' not in rels and 'package/licenses/cover.txt' not in rels:
-                issues.append(f'nodes/{name}: 缺少封面来源与许可说明')
+                issues.append(f'nodes/{name}: missing cover provenance and license notice')
         elif kind == 'recipes':
             prefix = 'package/' if 'package/manifest.json' in rels else ''
             for req in ('manifest.json', 'media/cover.jpg', 'licenses/license.txt', 'licenses/cover.txt'):
                 if prefix + req not in rels:
-                    issues.append(f'recipes/{name}: 缺少必备文件 {prefix + req}')
+                    issues.append(f'recipes/{name}: missing required file {prefix + req}')
     return issues
 
 
@@ -212,7 +212,7 @@ def repo_entries(root: Path):
 
 def check_repo(root: Path) -> list[str]:
     if not root.is_dir():
-        return [f'找不到待审计的仓库目录：{root}']
+        return [f'Repository directory not found: {root}']
     issues: list[str] = []
     files: dict[str, Path] = {}
     md_texts: dict[str, str] = {}
@@ -220,27 +220,27 @@ def check_repo(root: Path) -> list[str]:
     recorded_manifest = None
     has_git = (root / '.git').exists()
     if has_git:
-        # Git 索引包含强制暂存的忽略项。未忽略的新文件同样可能随首次提交发布。
+        # Include ignored files added to the index and unignored files that could be committed.
         result = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others',
                                  '--exclude-standard'], capture_output=True)
         if result.returncode:
-            return [f'无法核对 Git 文件清单：{os.fsdecode(result.stderr).strip()}']
+            return [f'Could not read Git file inventory: {os.fsdecode(result.stderr).strip()}']
         for name in sorted(set(result.stdout.split(b'\0')) - {b''}):
             rel = Path(os.fsdecode(name))
             if is_python_cache(rel):
-                issues.append(f'{rel.as_posix()}: 不应提交 Python 字节码或缓存')
+                issues.append(f'{rel.as_posix()}: Python bytecode and caches may not be committed')
     for path in sorted(repo_entries(root)):
         rel = path.relative_to(root)
         if is_python_cache(rel):
-            # 导出的候选树没有 Git 索引，其中出现的缓存均属于待发布内容。
+            # A staged export has no index. Include any cache files it contains in the audit.
             if not has_git:
-                issues.append(f'{rel.as_posix()}: 不应提交 Python 字节码或缓存')
+                issues.append(f'{rel.as_posix()}: Python bytecode and caches may not be committed')
             continue
         if path.name == '.DS_Store':
-            issues.append(f'{rel.as_posix()}: 不应提交 .DS_Store')
+            issues.append(f'{rel.as_posix()}: exclude .DS_Store')
             continue
         if path.is_symlink():
-            issues.append(f'{rel.as_posix()}: 禁止符号链接')
+            issues.append(f'{rel.as_posix()}: symbolic links are disallowed')
             continue
         if not path.is_file():
             continue
@@ -249,10 +249,10 @@ def check_repo(root: Path) -> list[str]:
 
         size = path.stat().st_size
         if size > MAX_REPO_FILE_BYTES:
-            issues.append(f'{key}: 超过 1 MiB 上限（{size} bytes）')
+            issues.append(f'{key}: exceeds 1 MiB ({size} bytes)')
             continue
         if path.name not in ALLOWED_NAMES and path.suffix.lower() not in ALLOWED_SUFFIXES:
-            issues.append(f'{key}: 非白名单文件类型')
+            issues.append(f'{key}: disallowed file type')
             continue
 
         is_text = path.name in ALLOWED_NAMES or path.suffix.lower() in TEXT_SUFFIXES
@@ -263,7 +263,7 @@ def check_repo(root: Path) -> list[str]:
 
         data = path.read_bytes()
         if key.startswith('docs/'):
-            issues.append(f'{key}: 公开规范统一放在 skills/gugu-creator/references/')
+            issues.append(f'{key}: public specifications belong in skills/gugu-creator/references/')
         if key.startswith('skills/gugu-creator/'):
             managed_digests[key] = hashlib.sha256(data).hexdigest()
         elif key == '.github/generated.json':
@@ -279,7 +279,7 @@ def check_repo(root: Path) -> list[str]:
             if key not in SELF_EXEMPT_PATHS:
                 for pattern, desc in FORBIDDEN_TEXT_PATTERNS:
                     if pattern.search(text):
-                        issues.append(f'{key}: 命中红线（{desc}）')
+                        issues.append(f'{key}: disallowed content ({desc})')
 
         if is_png:
             for msg in inspect_png(data):
@@ -290,21 +290,21 @@ def check_repo(root: Path) -> list[str]:
             for msg in jpg_issues:
                 issues.append(f'{key}: {msg}')
             if size > MAX_COVER_BYTES:
-                issues.append(f'{key}: JPEG 封面超过 512 KiB（{size} bytes）')
+                issues.append(f'{key}: JPEG cover exceeds 512 KiB ({size} bytes)')
             parts = rel.parts
             if ((len(parts) == 3 and parts[0] == 'nodes' and parts[2] == 'cover.jpg') or
                     (len(parts) == 5 and parts[0] == 'nodes' and parts[2] == 'package' and parts[3] == 'media' and parts[4] == 'cover.jpg')):
                 if dims != (640, 480):
-                    issues.append(f'{key}: 节点封面须为 640×480，实为 {dims}')
+                    issues.append(f'{key}: node cover must be 640×480, found {dims}')
             elif (
                 (len(parts) == 4 and parts[0] == 'recipes' and parts[2] == 'media' and parts[3] == 'cover.jpg')
                 or (len(parts) == 5 and parts[0] == 'recipes' and parts[2] == 'package' and parts[3] == 'media' and parts[4] == 'cover.jpg')
                 or (len(parts) == 3 and parts[0] == 'originals' and parts[2] == 'cover.jpg')
             ):
                 if dims != (1280, 960):
-                    issues.append(f'{key}: 配方/素材封面须为 1280×960，实为 {dims}')
+                    issues.append(f'{key}: recipe or original media cover must be 1280×960, found {dims}')
 
-    # Markdown 断链与锚点检查（跳过围栏代码块与行内代码）
+    # Check Markdown links and anchors outside inline or fenced code.
     exported = set(files)
     anchors_by_file = {key: markdown_anchors(text) for key, text in md_texts.items()}
     for key, text in md_texts.items():
@@ -329,20 +329,20 @@ def check_repo(root: Path) -> list[str]:
                         parts.append(part)
                 target = '/'.join(parts)
             if target not in exported and not any(e.startswith(target + '/') for e in exported):
-                issues.append(f'{key}: 断链 -> {href}')
+                issues.append(f'{key}: broken link to {href}')
             elif anchor and target.endswith('.md') and target in anchors_by_file and anchor not in anchors_by_file[target]:
-                issues.append(f'{key}: 锚点不存在 -> {href}')
+                issues.append(f'{key}: missing anchor in {href}')
 
     issues.extend(check_asset_structure(exported))
     if recorded_manifest != generated_manifest(managed_digests):
-        issues.append('.github/generated.json 缺失或与受管文件的路径、SHA-256 不一致')
+        issues.append('.github/generated.json is missing or disagrees with generated file paths or SHA-256 digests')
 
     return issues
 
 
 def check_package(pkg: Path, g4_check: Path, *, official_nodes: Path | None = None) -> list[str]:
     if not g4_check.is_file():
-        return [f'{pkg.name}: 找不到检查脚本 {g4_check}']
+        return [f'{pkg.name}: validator not found at {g4_check}']
     cmd = [sys.executable, str(g4_check), '--release']
     if official_nodes is not None:
         cmd += ['--official-nodes', str(official_nodes)]
@@ -355,13 +355,13 @@ def check_package(pkg: Path, g4_check: Path, *, official_nodes: Path | None = No
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--repo', type=Path, help='待审计的公开仓库目录')
-    parser.add_argument('--package', type=Path, action='append', default=[], help='待审计的 Release 包（委托 g4_check.py --release）')
-    parser.add_argument('--g4-check', type=Path, default=default_g4_check(), help='g4_check.py 路径')
-    parser.add_argument('--official-nodes', type=Path, default=None, help='可选 official-nodes.json 路径')
+    parser.add_argument('--repo', type=Path, help='Public repository directory to audit')
+    parser.add_argument('--package', type=Path, action='append', default=[], help='Release package to check with g4_check.py --release')
+    parser.add_argument('--g4-check', type=Path, default=default_g4_check(), help='g4_check.py path')
+    parser.add_argument('--official-nodes', type=Path, default=None, help='Optional path to official-nodes.json')
     args = parser.parse_args()
     if args.repo is None and not args.package:
-        parser.error('请至少指定 --repo 或 --package。')
+        parser.error('Specify --repo, --package, or both.')
 
     issues: list[str] = []
     if args.repo is not None:

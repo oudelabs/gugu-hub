@@ -1,5 +1,7 @@
 # 配方制作工作流
 
+[English](recipe.en.md) · 简体中文
+
 把用户的风格目标转化为可跨真实场景复用的完整 `.g4r` 配方。本工作流与规范不一致时以 [配方规范](../references/recipe-guide.md) 与 [G4 通用包格式](../references/g4.md) 为准。
 
 ## 快速试拍内置节点配方

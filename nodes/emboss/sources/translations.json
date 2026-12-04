@@ -9,6 +9,16 @@
     "node.title": "Reliefprägung",
     "relief.title": "Relieftiefe"
   },
+  "en": {
+    "color.title": "Material Color",
+    "light_angle.description": "0° lights from the right; increases clockwise.",
+    "light_angle.title": "Light Direction",
+    "light_height.description": "Lower light grazes the surface and deepens the relief.",
+    "light_height.title": "Light Height",
+    "node.description": "Turn image tones into a shallow relief lit from one direction.",
+    "node.title": "Emboss",
+    "relief.title": "Relief"
+  },
   "es": {
     "color.title": "Color del material",
     "light_angle.description": "A 0°, la luz llega desde la derecha. El ángulo aumenta en sentido horario.",
@@ -68,6 +78,16 @@
     "node.description": "เปลี่ยนน้ำหนักแสงเงาเป็นภาพนูนต่ำที่รับแสงจากทิศเดียว",
     "node.title": "ภาพนูน",
     "relief.title": "ความลึกของลายนูน"
+  },
+  "zh-Hans": {
+    "color.title": "材质色",
+    "light_angle.description": "0° 为从右侧照来，顺时针增加。",
+    "light_angle.title": "光源方向",
+    "light_height.description": "越低越像侧光，起伏越明显。",
+    "light_height.title": "光源高度",
+    "node.description": "将明暗转成浅浮雕，用方向光照出起伏。",
+    "node.title": "浮雕",
+    "relief.title": "起伏"
   },
   "zh-Hant": {
     "color.title": "材質色",

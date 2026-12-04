@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 3 & 4：光晕网格上的分通道可分离高斯（横／纵由 build.py 替换 AXIS 与 ENTRY）。
+// Steps 3 and 4: separable per-channel Gaussian on the halation grid. build.py substitutes AXIS and ENTRY.
 
 @group(1) @binding(1) var src: texture_2d<f32>;
 

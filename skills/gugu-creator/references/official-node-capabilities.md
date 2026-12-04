@@ -1,5 +1,7 @@
 # GUGU 内置节点能力说明
 
+[English](official-node-capabilities.en.md) · 简体中文
+
 以下是 GUGU iOS 1.0.0 首装的 43 个节点（G4 ABI 1）。表中的 ID 和版本可用于编写配方引用，未注明时节点包版本为 `1.0.0`。使用新版能力时，以目标 App 的节点库和导出的配方为准。
 
 ## 先用内置节点做配方

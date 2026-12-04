@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司
-"""在局域网提供一份 .g4n、.g4r 或 .g4o 文件，并生成 GUGU 导入二维码。
+"""Serve one .g4n, .g4r, or .g4o over the LAN and generate a GUGU import QR code.
 
-只提供复制到临时目录的指定文件，Ctrl-C 结束服务。二维码用 qrencode 生成，没有时在 macOS 上用 Swift
-调用 CoreImage 生成。导入码内容为 gugu://import?url=<局域网地址>&sha256=<包身份>，包身份为包内
-manifest.json 的 SHA-256，用 GUGU App 扫码导入；下载码供系统相机直接下载文件。手机与电脑须在同一局域网。
+Serve only the selected file copied into a temporary directory. Press Ctrl+C to stop.
+Use qrencode or, on macOS, Swift with Core Image. The GUGU import URL carries the manifest.json SHA-256.
+The download QR code can be scanned with the system camera. Put the phone and computer on the same LAN.
 
-示例（保持服务开启直到手机导入完成）：
+Example (leave the server running until the phone finishes importing):
   python3 scripts/serve_import_qr.py look.g4r --qr import.png --port 0 --open
-  # 在公开仓库根目录中对应路径为 skills/gugu-creator/scripts/serve_import_qr.py
+  # Run this script under skills/gugu-creator/scripts/ from the public repository root.
 """
 import argparse
 import hashlib
@@ -43,10 +43,10 @@ let picture = CIContext().createCGImage(image, from: image.extent)!
 let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: arguments[2]) as CFURL,
                                                   UTType.png.identifier as CFString, 1, nil)!
 CGImageDestinationAddImage(destination, picture, nil)
-guard CGImageDestinationFinalize(destination) else { fatalError("二维码写入失败") }
+guard CGImageDestinationFinalize(destination) else { fatalError("Could not write the QR code") }
 """
 
-# GUGU 品牌圆环与斜带标识的 32 段均衡色轮（对应 0° 起每 11.25°，首点位于 1.875°），仅用于 GUGU 导入码。
+# Use a 32-segment hue wheel for the GUGU ring and diagonal mark. Segment centers start at 1.875 degrees.
 _LOGO_WHEEL_HEX = (
     "ff9ea4ffa098fea386f7aa74ecb166deb961d0c063bfc66a"
     "accb7898d08686d29676d4a368d6b25ad6c150d5d04ed3e0"
@@ -72,9 +72,9 @@ def _paeth(a, b, c):
 
 
 def _decode_png_rgb(data):
-    """纯标准库解码非交错 PNG（支持 1/8 位灰度、调色板、RGB、RGBA）为 (w, h, bytearray RGB)。"""
+    """Decode a non-interlaced 1/8-bit grayscale, indexed, RGB, or RGBA PNG as (width, height, RGB bytes)."""
     if len(data) < 33 or data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("不是有效的 PNG 文件")
+        raise ValueError("Not a valid PNG file")
     pos = 8
     width = height = bit_depth = color_type = None
     palette = None
@@ -86,7 +86,7 @@ def _decode_png_rgb(data):
         if ctype == b"IHDR":
             width, height, bit_depth, color_type, comp, flt, interlace = struct.unpack(">IIBBBBB", chunk)
             if comp != 0 or flt != 0 or interlace != 0:
-                raise ValueError("不支持的 PNG 编码或交错格式")
+                raise ValueError("Unsupported PNG encoding or interlacing")
         elif ctype == b"PLTE":
             palette = [(chunk[i], chunk[i + 1], chunk[i + 2]) for i in range(0, len(chunk), 3)]
         elif ctype == b"IDAT":
@@ -94,7 +94,7 @@ def _decode_png_rgb(data):
         elif ctype == b"IEND":
             break
     if width is None or bit_depth not in (1, 8) or color_type not in (0, 2, 3, 6):
-        raise ValueError(f"不支持的 PNG 格式（bit_depth={bit_depth}, color_type={color_type}）")
+        raise ValueError(f"Unsupported PNG format (bit_depth={bit_depth}, color_type={color_type})")
     raw = zlib.decompress(bytes(idat))
     channels = {0: 1, 2: 3, 3: 1, 6: 4}[color_type]
     stride = (width * channels * bit_depth + 7) // 8
@@ -124,7 +124,7 @@ def _decode_png_rgb(data):
                 up_left = prev[i - bpp] if i >= bpp else 0
                 row[i] = (row[i] + _paeth(left, up, up_left)) & 0xFF
         elif flt != 0:
-            raise ValueError(f"未知的 PNG 滤镜：{flt}")
+            raise ValueError(f"Unrecognized PNG filter: {flt}")
         prev = row
         dst = y * width * 3
         if bit_depth == 1:
@@ -205,9 +205,9 @@ def _wheel_color(dx, dy):
 
 
 def _overlay_gugu_logo(png_path):
-    """在 H 级纠错二维码中心抗锯齿叠加 GUGU 品牌徽标，总遮挡面积约 7%（远低于 30% 容错上限）。"""
+    """Draw the antialiased GUGU mark over about 7% of a QR code using H-level error correction."""
     width, height, rgb = _decode_png_rgb(png_path.read_bytes())
-    # 自动定位暗像素边界，居中于二维码矩阵本身（不受静区宽度影响）。
+    # Center on the bounds of the dark modules independently of the quiet zone.
     min_x, max_x = width, -1
     min_y, max_y = height, -1
     for y in range(height):
@@ -252,7 +252,7 @@ def _overlay_gugu_logo(png_path):
             outer_a = min(1.0, max(0.0, 0.5 - d_outer))
             idx = row_off + x * 3
             br, bg, bb = rgb[idx], rgb[idx + 1], rgb[idx + 2]
-            # 先铺同心白边静区
+            # Draw the concentric white quiet zone first.
             r = br + (255.0 - br) * outer_a
             g = bg + (255.0 - bg) * outer_a
             b = bb + (255.0 - bb) * outer_a
@@ -306,12 +306,12 @@ def lan_address():
             candidates.append(parsed)
 
     if sys.platform == "darwin" and shutil.which("ipconfig"):
-        # 覆盖内置 Wi-Fi 与 USB-C 拓展坞有线网口，过滤代理虚拟地址与非私有网段。
+        # Include Wi-Fi and dock Ethernet, excluding virtual and non-private interfaces.
         for index in range(10):
             result = subprocess.run(["ipconfig", "getifaddr", f"en{index}"], capture_output=True, text=True)
             if result.returncode == 0 and result.stdout.strip():
                 consider(result.stdout.strip())
-    # 跨平台兜底：通过 UDP 路由表获取本机出口局域网地址（不发送网络包），用单播私有地址避免非 macOS 广播 EACCES。
+    # Use UDP route selection without sending packets. Unicast avoids broadcast permission errors.
     for target in ("192.168.0.1", "172.16.0.1", "10.0.0.1"):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
@@ -319,13 +319,13 @@ def lan_address():
                 consider(probe.getsockname()[0])
         except OSError:
             pass
-    # 优先返回真实局域网私有 IPv4，最后才回退到 169.254/16 链路本地地址。
+    # Prefer a private LAN address, then consider a 169.254/16 link-local address.
     for address in candidates:
         if any(address in network for network in PRIVATE_LAN_NETWORKS):
             return str(address)
     if candidates:
         return str(candidates[0])
-    raise SystemExit("找不到局域网地址，请用 --host 指定手机可达的本机局域网 IPv4 地址。")
+    raise SystemExit("No LAN address detected. Use --host to specify a local IPv4 address reachable from the phone.")
 
 
 def write_qr(message, path, *, logo=True):
@@ -340,7 +340,7 @@ def write_qr(message, path, *, logo=True):
             script.write_text(QR_SWIFT, encoding="utf-8")
             command = ["swift", str(script), message, str(output), level]
         else:
-            raise SystemExit("生成二维码需要 qrencode，或装有 Swift 的 macOS。")
+            raise SystemExit("Generating a QR code requires qrencode or macOS with Swift.")
         subprocess.run(command, check=True)
         if logo:
             _overlay_gugu_logo(output)
@@ -349,32 +349,32 @@ def write_qr(message, path, *, logo=True):
 
 def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("package", type=Path, help=".g4n、.g4r 或 .g4o")
-    parser.add_argument("--qr", type=Path, required=True, help="输出的二维码 PNG（默认居中带 GUGU 徽标）")
-    parser.add_argument("--download-qr", type=Path, help="同时生成供系统相机使用的文件下载码")
-    parser.add_argument("--no-logo", action="store_true", help="不在导入二维码中心叠加 GUGU 徽标")
-    parser.add_argument("--host", help="本机的局域网 IPv4 地址；默认自动探测本机局域网地址")
-    parser.add_argument("--port", type=int, default=8765, help="监听端口，0 表示自动选空闲端口")
-    parser.add_argument("--open", action="store_true", help="在 macOS 打开生成的导入码图片（--qr）")
+    parser.add_argument("package", type=Path, help="Input .g4n, .g4r, or .g4o package")
+    parser.add_argument("--qr", type=Path, required=True, help="Write a QR code PNG with the GUGU mark by default")
+    parser.add_argument("--download-qr", type=Path, help="Also write a direct download code for the system camera")
+    parser.add_argument("--no-logo", action="store_true", help="Omit the GUGU mark from the import QR code")
+    parser.add_argument("--host", help="Local LAN IPv4 address (auto-detected by default)")
+    parser.add_argument("--port", type=int, default=8765, help="Listening port, or 0 to select an available port")
+    parser.add_argument("--open", action="store_true", help="Open the generated --qr image on macOS")
     return parser
 
 
 def serve(parser, args, scheme="gugu"):
     if args.open and sys.platform != "darwin":
-        parser.error("--open 需要 macOS，可直接查看 --qr 指定的 PNG。")
+        parser.error("--open requires macOS. View the --qr PNG directly on other platforms.")
     if args.package.suffix.lower() not in (".g4n", ".g4r", ".g4o") or not args.package.is_file():
-        parser.error("需要存在的 .g4n、.g4r 或 .g4o 文件。")
+        parser.error("Provide an existing .g4n, .g4r, or .g4o file.")
     paths = [path.resolve() for path in (args.qr, args.download_qr) if path is not None]
     if any(path.suffix.lower() != ".png" for path in paths) or len(set(paths)) != len(paths):
-        parser.error("各二维码需要独立的 .png 输出路径。")
+        parser.error("Each QR code requires a different .png output path.")
     if not 0 <= args.port <= 65535:
-        parser.error("端口范围为 0 至 65535。")
+        parser.error("Port must be between 0 and 65535.")
     try:
         address = ipaddress.IPv4Address(args.host or lan_address())
     except ipaddress.AddressValueError as error:
         parser.error(str(error))
     if not any(address in network for network in LAN_NETWORKS):
-        parser.error("需要私有网段或链路本地的 IPv4 地址。")
+        parser.error("A private or link-local IPv4 address is required.")
     with tempfile.TemporaryDirectory() as directory:
         name = "import" + args.package.suffix.lower()
         served = Path(directory) / name
@@ -383,10 +383,10 @@ def serve(parser, args, scheme="gugu"):
             with zipfile.ZipFile(served) as archive:
                 info = archive.getinfo("manifest.json")
                 if info.file_size <= 0 or info.file_size > 8 << 20:
-                    raise ValueError("manifest.json 大小超出允许范围")
+                    raise ValueError("manifest.json exceeds the allowed size")
                 identity = hashlib.sha256(archive.read(info)).hexdigest()
         except (zipfile.BadZipFile, KeyError, ValueError) as error:
-            raise SystemExit(f"无效的 G4 包（缺少 manifest.json 或不是有效的 ZIP）：{error}") from None
+            raise SystemExit(f"Invalid G4 package (missing manifest.json or invalid ZIP): {error}") from None
         class SingleFileHandler(http.server.BaseHTTPRequestHandler):
             def log_message(self, format, *args):
                 pass
@@ -422,7 +422,7 @@ def serve(parser, args, scheme="gugu"):
             write_qr(message, args.qr, logo=not args.no_logo)
             if args.download_qr:
                 write_qr(url, args.download_qr, logo=False)
-            print(f"{url}\n导入链接 {message}\nCtrl-C 结束服务。", flush=True)
+            print(f"{url}\nImport link {message}\nPress Ctrl+C to stop serving.", flush=True)
             if args.open:
                 subprocess.run(["open", str(args.qr.resolve())], check=True)
             try:

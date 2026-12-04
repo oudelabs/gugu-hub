@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OUDE (Hangzhou Oude Network Technology Co., Ltd.)
 //
-// G4 节点运行接口，abi 1。
+// G4 node runtime interface, ABI 1.
 //
-// 本文件是节点程序与 App 之间二进制布局的唯一定义，GPU（WGSL）与 CPU（WASM）共用。
-// 说明见同目录的 node-interface.md。编译每个 GPU 程序时把本文件拼接在节点源码之前；
-// 节点源码中的标识符不得以 G4、g4_ 或 G4_ 开头。
+// Canonical binary layouts for node programs and the app, shared by the GPU (WGSL) and CPU (WASM).
+// See node-interface.en.md in this directory. Prepend this file to the node source when compiling each GPU program.
+// Node source identifiers must not start with G4, g4_, or G4_.
 //
-// 布局约定：
-// - 小端；标量只有 u32、i32、f32；向量只有 vec2<f32>、vec4<f32>，不使用 vec3。
-// - 定长结构与变长结构的头部长度是 16 的倍数。尾数组按实际数量计入逻辑长度；reserved 字段写 0，读取方忽略。
-// - 在 WASM 线性内存中按同样的偏移排列，每个结构的起始地址 16 字节对齐。
-// - 已发布级别的结构大小、字段偏移、数组 stride、包头与尾数组起始位置全部冻结，
-//   不得靠末尾追加字段改变已有布局；App 按节点显式选用的结构与绑定提供对应布局。
-// - 新能力使用显式的新结构、绑定或 semantic，并提高 abi；不得改写已有布局或行为。
-//   例外：带 present 位掩码的结构，可在更高 abi 中用新的 present 位启用其 reserved 字段；
-//   旧节点不认识新位，读到的仍按 reserved 忽略，已有字段与位的含义不变。
-// - abi 1 以 2026-12-03 的布局为首发基准。
-// - 注释中的数字是字节偏移；present 位掩码中的位表示对应字段存在，不存在的字段为 0。
+// Layout conventions:
+// - Little-endian. Scalar types are u32, i32, and f32. Vectors are vec2<f32> and vec4<f32>. Do not use vec3.
+// - Fixed-size structs and headers of variable-size structs are multiples of 16 bytes. Include only actual tail-array elements in the logical length. Write reserved fields as zero and ignore them when reading.
+// - WASM linear memory uses the same offsets. Align the start of each struct to 16 bytes.
+// - Published ABI levels freeze struct sizes, field offsets, array strides, header sizes, and tail-array offsets.
+//   Keep existing layouts fixed. The app provides layouts according to the structures and bindings the node explicitly selects.
+// - To add a capability, use a new explicit structure, binding, or semantic and raise the ABI level. Keep published layouts and behavior fixed.
+//   The exception is a structure with a present bitmask. A higher ABI may use new present bits to enable reserved fields.
+//   Older nodes ignore unknown bits and continue to treat those fields as reserved. Existing fields and bits retain their meaning.
+// - ABI 1 uses the layout of 2026-12-03 as the launch baseline.
+// - Field comments give byte offsets. Bits in present mark fields that exist. Absent fields are zero.
 
 // ---------------------------------------------------------------------------
-// 枚举常量。
+// Enumeration constants.
 
 const G4_EVENT_TOUCH: u32 = 1u;
 const G4_EVENT_SHAKE: u32 = 2u;
@@ -55,37 +55,37 @@ const G4_DEPTH_METRIC: u32 = 1u;
 const G4_DEPTH_RELATIVE: u32 = 2u;
 
 // ---------------------------------------------------------------------------
-// 帧信息：@group(0) @binding(0)，WASM 中由 frame_ptr 写入。64 字节。
+// Frame information at @group(0) @binding(0), written through frame_ptr in WASM. 64 bytes.
 
 struct G4Frame {
-  inputSize: vec2<f32>,          //  0 节点 input 的整图宽高（像素）
-  outputSize: vec2<f32>,         //  8 本步输出资源的整图宽高
-  outputOrigin: vec2<f32>,       // 16 本次写入区域左上角在输出整图中的像素坐标；不分块为 0
-  maximumOutputSize: vec2<f32>,  // 24 App 允许的最大输出宽高
-  time: f32,                     // 32 源流中的源帧时间（秒）
-  deltaTime: f32,                // 36 本运行上下文距上一次已提交推进的秒数
-  takeTime: f32,                 // 40 距本次录像或动态片段首帧的秒数
-  substep: u32,                  // 44 本帧第几次子步，从 0 开始
-  frameIndex: u32,               // 48 源流源帧序号的低 32 位
-  seed: u32,                     // 52 本节点实例本帧的随机种子
-  outputExtent: vec2<f32>,       // 56 本次写入区域的宽高；不分块时等于 outputSize
+  inputSize: vec2<f32>,          //  0 Full node input dimensions in pixels
+  outputSize: vec2<f32>,         //  8 Full dimensions of this step's output resource
+  outputOrigin: vec2<f32>,       // 16 Top-left pixel of the write region in the full output, or zero for an untiled write
+  maximumOutputSize: vec2<f32>,  // 24 Maximum output dimensions allowed by the app
+  time: f32,                     // 32 Source-frame time in seconds within the source stream
+  deltaTime: f32,                // 36 Seconds since the last committed advance in this execution context
+  takeTime: f32,                 // 40 Seconds since the first frame of the recording or motion clip
+  substep: u32,                  // 44 Zero-based substep index within this frame
+  frameIndex: u32,               // 48 Low 32 bits of the source-frame index within the stream
+  seed: u32,                     // 52 Random seed for this node instance and frame
+  outputExtent: vec2<f32>,       // 56 Dimensions of the write region, or outputSize for an untiled write
 }
 
 // ---------------------------------------------------------------------------
-// 图像区域：@group(1) @binding(0) 为 array<G4Region>，按步骤 inputs 中图像的顺序，每个图像一项。16 字节。
+// Image region. @group(1) @binding(0) is array<G4Region>, with one entry per image in step inputs order. 16 bytes.
 
 struct G4Region {
-  origin: vec2<f32>,             //  0 所绑定贴图左上角在该资源整图中的像素坐标；整图绑定为 0
-  wholeSize: vec2<f32>,          //  8 该资源的整图宽高（像素）
+  origin: vec2<f32>,             //  0 Top-left pixel of the bound texture in the full resource, or zero for a full-image binding
+  wholeSize: vec2<f32>,          //  8 Full resource dimensions in pixels
 }
 
-// 整图绑定的贴图（材料、data 贴图）使用的区域。
+// Region for a full-image texture binding, such as a material or data texture.
 fn g4_whole(t: texture_2d<f32>) -> G4Region {
   return G4Region(vec2<f32>(0.0), vec2<f32>(textureDimensions(t)));
 }
 
-// 按整图像素坐标读取，先夹取到整图，再夹取到所绑定的区域。
-// 读取超出步骤 reads 声明范围的位置，结果没有意义。
+// Load using full-image pixel coordinates, clamping first to the full image and then to the bound region.
+// Reads outside the step's declared reads range have unspecified results.
 fn g4_load(t: texture_2d<f32>, r: G4Region, p: vec2<i32>) -> vec4<f32> {
   let whole = vec2<i32>(r.wholeSize);
   let q = clamp(p, vec2<i32>(0), whole - vec2<i32>(1));
@@ -94,7 +94,7 @@ fn g4_load(t: texture_2d<f32>, r: G4Region, p: vec2<i32>) -> vec4<f32> {
   return textureLoad(t, local, 0);
 }
 
-// 按整图归一化坐标双线性采样，边缘夹取。像素 (x, y) 的中心为 ((x + 0.5) / 宽, (y + 0.5) / 高)。
+// Bilinear sampling in full-image normalized coordinates with edge clamping. Pixel (x, y) is centered at ((x + 0.5) / width, (y + 0.5) / height).
 fn g4_bilinear(t: texture_2d<f32>, r: G4Region, uv: vec2<f32>) -> vec4<f32> {
   let p = uv * r.wholeSize - vec2<f32>(0.5);
   let base = floor(p);
@@ -108,62 +108,62 @@ fn g4_bilinear(t: texture_2d<f32>, r: G4Region, uv: vec2<f32>) -> vec4<f32> {
 }
 
 // ---------------------------------------------------------------------------
-// 事件：WASM 中由 events_ptr 写入，只交给 advance。
-// 触摸需求关闭、触摸通道失效与重新启用时，每个受影响运行上下文的下一次 advance 先交付 reset = 1；
-// 停用时保留待 reset 标记至恢复，上下文结束则清理；停用事件不补发，重新启用等待新的真实开始。
-// count 可以为 0，reset 仍须生效。单独的声音缺口不取消触点。
+// Events are written through events_ptr in WASM and delivered only to advance.
+// Disabling or re-enabling touch, or losing the touch channel, sets reset = 1 on the next advance in each affected context.
+// Hold the pending reset until execution resumes or the context ends. Discard events while disabled. On re-enable wait for a new physical press.
+// Honor reset even when count is zero. An audio gap alone leaves active touches in place.
 
 struct G4EventHeader {
-  count: u32,                    //  0 本帧事件数，0…128
-  eventSize: u32,                //  4 每条事件的字节数，abi 1 为 48；读取方按它跨到下一条
-  reset: u32,                    //  8 1 表示先结束本运行上下文的旧按住，再读取本批事件
+  count: u32,                    //  0 Events in this frame, 0…128
+  eventSize: u32,                //  4 Bytes per event, 48 in ABI 1. Use this value to advance to the next event
+  reset: u32,                    //  8 When 1, end prior touches in the execution context before reading this batch
   reserved0: u32,                // 12
 }
 
-struct G4Event {                 // 紧接 G4EventHeader，共 count 条，每条 eventSize 字节
-  kind: u32,                     //  0 G4_EVENT_*；跳过不认识的 kind
-  phase: u32,                    //  4 触摸：G4_PHASE_*；摇晃和起音为 0
-  pointer: u32,                  //  8 触点编号，0…4，同一次按住内不变；摇晃和起音为 0
-  pressure: f32,                 // 12 0…1；设备不提供压力时按住期间为 1，结束、取消时为 0；摇晃和起音为 0
-  start: vec2<f32>,              // 16 轨迹段起点；起音的低、中频强度
-  end: vec2<f32>,                // 24 轨迹段终点；起音的高频强度、0
-  startTime: f32,                // 32 起点的源流时间（秒），与 G4Frame.time 同一时基；摇晃为识别窗口起点，起音为起始时刻
-  endTime: f32,                  // 36 终点的源流时间；摇晃为识别窗口终点，起音为确认时刻
-  magnitude: f32,                // 40 摇晃为峰值（g），起音为总强度（0…1），触摸为 0
+struct G4Event {                 // Immediately after G4EventHeader, with count entries of eventSize bytes
+  kind: u32,                     //  0 G4_EVENT_* identifier. Skip unknown kinds
+  phase: u32,                    //  4 G4_PHASE_* for touch, zero for shake or onset
+  pointer: u32,                  //  8 Touch ID in 0…4, fixed for a press. Zero for shake or onset
+  pressure: f32,                 // 12 0…1. Use 1 while held without pressure support, 0 for end, cancel, shake, or onset
+  start: vec2<f32>,              // 16 Start of the touch segment, or low- and mid-band onset strength
+  end: vec2<f32>,                // 24 End of the touch segment, or high-band onset strength and zero
+  startTime: f32,                // 32 Start time on the G4Frame.time timebase, in seconds. For shake, detection window start. For onset, onset time
+  endTime: f32,                  // 36 End time on the source-stream timebase. For shake, detection window end. For onset, confirmation time
+  magnitude: f32,                // 40 Peak acceleration in g for shake, overall strength (0…1) for onset, or zero for touch
   reserved0: u32,                // 44
 }
 
 // ---------------------------------------------------------------------------
-// 运行输入数据。每项以 available 开头：0 未就绪或未启用，1 就绪。
-// GPU：@group(3) 中 data、advance 与 analyze 缓冲统一计序。第 k 项的缓冲为 @binding(2k)；
-// 仅携带贴图的 data 项使用 @binding(2k + 1)。
-// WASM：advance.inputs 中的各项按顺序写入 data_ptr，每项前有 16 字节 G4DataItemHeader。
+// Runtime inputs start with available: 0 for unavailable or disabled, 1 for ready.
+// GPU: Index data, advance, and analyze together in @group(3). Bind item k's buffer at @binding(2k).
+// Only texture-backed data uses @binding(2k + 1).
+// WASM: Write advance.inputs to data_ptr in order, preceded by a 16-byte G4DataItemHeader per item.
 
 struct G4DataItemHeader {
-  byteLength: u32,               //  0 其后数据的字节数，不含补齐；下一项从 16 字节对齐处开始
+  byteLength: u32,               //  0 Payload length in bytes excluding padding. The next item starts at a 16-byte aligned address
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
 }
 
-// 推进与照片分析缓冲，WASM advance／analyze 写入，GPU 只读。16 字节，紧接 byteLength 字节的数据。
+// Advance and photo analysis buffer. Written by WASM advance or analyze and read by the GPU. 16 bytes followed by byteLength bytes of payload.
 struct G4AdvanceBufferHeader {
-  @align(16) byteLength: u32,    //  0 有效数据字节数，0 或 16 的倍数
+  @align(16) byteLength: u32,    //  0 Valid data length in bytes, zero or a multiple of 16
   reserved0: u32,                //  4
   reserved1: u32,                //  8
   reserved2: u32,                // 12
 }
 
-// capture.datetime，64 字节。本地历法字段由 App 按公历计算。
-// present：1 绝对时刻已知（unixSeconds、nanosecond 有效），2 UTC 偏移已知。
-// 只知道本地时间、不知道偏移时，present 为 0，本地历法字段仍有效。
+// capture.datetime, 64 bytes. The app computes the local calendar fields using the Gregorian calendar.
+// present: 1 for known absolute time (unixSeconds and nanosecond), 2 for known UTC offset.
+// With local time only and no offset, present is 0 and the local calendar fields remain valid.
 struct G4CaptureDatetime {
   available: u32,                //  0
   present: u32,                  //  4
   utcOffsetSeconds: i32,         //  8
   reserved0: u32,                // 12
-  unixSecondsLow: u32,           // 16 Unix 秒（有符号 64 位）的低 32 位
-  unixSecondsHigh: i32,          // 20 高 32 位
+  unixSecondsLow: u32,           // 16 Low 32 bits of signed 64-bit Unix seconds
+  unixSecondsHigh: i32,          // 20 High 32 bits
   nanosecond: u32,               // 24 0…999999999
   year: i32,                     // 28
   month: u32,                    // 32 1…12
@@ -171,21 +171,21 @@ struct G4CaptureDatetime {
   hour: u32,                     // 40 0…23
   minute: u32,                   // 44 0…59
   second: u32,                   // 48 0…59
-  weekday: u32,                  // 52 1 星期一 … 7 星期日（ISO 8601）
+  weekday: u32,                  // 52 Monday = 1 through Sunday = 7 (ISO 8601)
   reserved1: u32,                // 56
   reserved2: u32,                // 60
 }
 
-// capture.random，32 字节。
+// capture.random, 32 bytes.
 struct G4CaptureRandom {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
-  values: vec4<f32>,             // 16 4 个 [0, 1) 的数，一次拍摄内不变
+  values: vec4<f32>,             // 16 Four values in [0, 1), constant within a capture
 }
 
-// capture.exif，48 字节。present：1 iso，2 exposureSeconds，4 fNumber，8 focalLengthMM，16 focalLength35mmMM，32 flashFired。
+// capture.exif, 48 bytes. present: 1 iso, 2 exposureSeconds, 4 fNumber, 8 focalLengthMM, 16 focalLength35mmMM, 32 flashFired.
 struct G4CaptureExif {
   available: u32,
   present: u32,                  //  4
@@ -196,14 +196,14 @@ struct G4CaptureExif {
   fNumber: f32,                  // 24
   focalLengthMM: f32,            // 28
   focalLength35mmMM: f32,        // 32
-  flashFired: u32,               // 36 present 位 32，0 未闪，1 已闪
+  flashFired: u32,               // 36 present mask 32, 0 for no flash and 1 for fired
   reserved2: u32,
   reserved3: u32,
 }
 
-// capture.exposure，32 字节。present：1 compensationEV，2 renderedLuminance；两项都缺时整项未就绪。
-// compensationEV 为画面比相机测光亮的档数，负值更暗，已含在像素中。
-// renderedLuminance 为相机自己渲染的同一张照片在配方入口对应取景范围内的显示亮度中位数：线性 Display P3 亮度，0…1，已含曝光意图。
+// capture.exposure, 32 bytes. present: 1 compensationEV, 2 renderedLuminance. Unavailable if both are absent.
+// compensationEV is exposure relative to camera metering in stops. Negative means darker. The offset is already in the pixels.
+// renderedLuminance is the median luminance of the camera rendering of the same photo within the recipe input's field of view: linear Display P3 luminance in 0…1, including exposure intent.
 struct G4CaptureExposure {
   available: u32,                //  0
   present: u32,                  //  4
@@ -215,8 +215,8 @@ struct G4CaptureExposure {
   reserved3: u32,
 }
 
-// capture.source，32 字节。配方入口画面的来源：signal 为 G4_SIGNAL_*（SDR 显示参考、HDR 显示参考、场景参考）；
-// primaries 为来源原色 G4_PRIMARIES_*；whiteLevel 为来源截顶处在工作空间中的线性值（SDR 为 1），场景参考为 0。
+// capture.source, 32 bytes. Describes the recipe input's origin. signal uses G4_SIGNAL_* for SDR display-referred, HDR display-referred, or scene-referred.
+// primaries uses G4_PRIMARIES_* for source primaries. whiteLevel is the linear clipping point in the working space: 1 for SDR, 0 for scene-referred.
 struct G4CaptureSource {
   available: u32,
   signal: u32,                   //  4
@@ -228,70 +228,70 @@ struct G4CaptureSource {
   reserved3: u32,
 }
 
-// capture.location，48 字节。WGS84 度；f32 约有 1 米精度。
+// capture.location, 48 bytes. WGS84 in degrees. The f32 precision is about 1 meter.
 struct G4CaptureLocation {
   available: u32,
-  present: u32,                  // 4，位 1 海拔、2 垂直精度
-  altitudeMeters: f32,           // 8，相对平均海平面，允许负值
+  present: u32,                  //  4 present masks 1 for altitude and 2 for vertical accuracy
+  altitudeMeters: f32,           //  8 Altitude relative to mean sea level, possibly negative
   verticalAccuracyMeters: f32,   // 12
   latitude: f32,                 // 16 −90…90
   longitude: f32,                // 20 −180…180
   accuracyMeters: f32,           // 24 ≥ 0
-  ageSeconds: f32,               // 28 定位时刻距拍摄时刻的秒数，≥ 0
+  ageSeconds: f32,               // 28 Elapsed seconds from the location fix to capture, ≥ 0
   reserved0: u32,                // 32
   reserved1: u32,                // 36
   reserved2: u32,                // 40
   reserved3: u32,                // 44
 }
 
-// camera.state，96 字节。present：1 cameraToImage，2 focusPoint，4 zoomFactor，8 iso，16 exposureSeconds，
-// 32 fNumber，64 whiteBalanceKelvin 与 whiteBalanceTint，128 flashMode，256 torchActive。
+// camera.state, 96 bytes. present: 1 cameraToImage, 2 focusPoint, 4 zoomFactor, 8 iso, 16 exposureSeconds,
+// 32 fNumber, 64 whiteBalanceKelvin and whiteBalanceTint, 128 flashMode, 256 torchActive.
 struct G4CameraState {
   available: u32,                //  0
   present: u32,                  //  4
   position: u32,                 //  8 G4_CAMERA_*
   reserved0: u32,                // 12
-  cameraToImage: array<vec4<f32>, 2>, // 16 针孔坐标 (x/−z, y/−z) 到本节点输入归一化坐标的仿射变换，形式同 G4MaskData
-  focusPoint: vec2<f32>,         // 48 对焦兴趣点，本节点输入归一化坐标，可超出 0…1
-  zoomFactor: f32,               // 56 等效变焦倍数：同一机位广角主摄全幅视场与本节点输入视场之比，含采集裁切与软件变焦
+  cameraToImage: array<vec4<f32>, 2>, // 16 Affine transform from pinhole (x/−z, y/−z) to normalized node-input coordinates, laid out as in G4MaskData
+  focusPoint: vec2<f32>,         // 48 Focus point in normalized node-input coordinates, possibly outside 0…1
+  zoomFactor: f32,               // 56 Equivalent zoom: full field of view of the main wide lens at the same camera position divided by node-input field of view, including capture crop and software zoom
   iso: f32,                      // 60
   exposureSeconds: f32,          // 64
   fNumber: f32,                  // 68
-  whiteBalanceKelvin: f32,       // 72 相机白平衡所校正光源的相关色温（K）
-  whiteBalanceTint: f32,         // 76 该光源的 Duv（CIE 1960 UCS 中到普朗克轨迹的有符号距离），正值偏绿
-  flashMode: u32,                // 80 present 位 128，G4_FLASH_*（0 关闭，1 开启，2 自动）
-  torchActive: u32,              // 84 present 位 256，实际持续照明，0 或 1
+  whiteBalanceKelvin: f32,       // 72 Correlated color temperature (K) of the illuminant corrected by white balance
+  whiteBalanceTint: f32,         // 76 Illuminant Duv (signed distance from the Planckian locus in CIE 1960 UCS), positive toward green
+  flashMode: u32,                // 80 present mask 128, G4_FLASH_* (0 off, 1 on, 2 auto)
+  torchActive: u32,              // 84 present mask 256, actual continuous lamp state, 0 or 1
   reserved1: u32,                // 88
   reserved2: u32,                // 92
 }
 
-// image.presentation，16 字节。
+// image.presentation, 16 bytes.
 struct G4ImagePresentation {
   available: u32,                //  0
   reserved0: u32,                //  4
-  down: vec2<f32>,               //  8 观看方向下向量在本节点输入平面内的单位向量，x 向右、y 向下
+  down: vec2<f32>,               //  8 Viewing down direction as a unit vector in the node input plane, x right, y down
 }
 
-// image.inputDomain，16 字节。
+// image.inputDomain, 16 bytes.
 struct G4ImageInputDomain {
   available: u32,                //  0
-  sceneReferred: u32,            //  4 0 显示参考，1 场景参考
+  sceneReferred: u32,            //  4 0 display-referred, 1 scene-referred
   reserved0: u32,                //  8
   reserved1: u32,                // 12
 }
 
-// image.headroom，16 字节。本次渲染的目标线性峰值相对 SDR 参考白（1.0 为 SDR，> 1.0 为 HDR 目标余量）。
+// image.headroom, 16 bytes. Target linear peak relative to SDR reference white (1.0 for SDR, > 1.0 for HDR headroom).
 struct G4ImageHeadroom {
   available: u32,                //  0
-  headroom: f32,                 //  4 线性目标峰值，>= 1.0；SDR 渲染为 1.0
+  headroom: f32,                 //  4 Target linear peak, >= 1.0. SDR rendering uses 1.0
   reserved0: u32,                //  8
   reserved1: u32,                // 12
 }
 
-// device.heading，32 字节。设备自然竖屏参考方向在水平面上的罗盘方位（平放取顶部投影，竖持平滑过渡至机背法向投影），角度制，顺时针。
+// device.heading, 32 bytes. Clockwise azimuth in degrees for the device's natural portrait reference direction. Project the top edge direction when flat, transitioning smoothly to the back-facing normal when upright.
 struct G4DeviceHeading {
   available: u32,
-  present: u32,                  // 位 1 真北、2 磁北、4 精度
+  present: u32,                  // present masks 1 for true north, 2 for magnetic north, 4 for accuracy
   reserved0: u32,
   reserved1: u32,
   trueDegrees: f32,
@@ -300,12 +300,12 @@ struct G4DeviceHeading {
   reserved2: u32,
 }
 
-// audio.samples，64 字节定长头，尾部先放 channelCount 个扬声器标签，再放交错 f32 的位模式。
-// 禁止用 arrayLength(&words) 代替 channelCount 与 frameCount（GPU 绑定可含尾部占位或对齐填充）。
+// audio.samples, 64-byte header followed by channelCount speaker tags and then interleaved f32 bit patterns.
+// Use channelCount and frameCount to read words. A GPU binding can contain a tail placeholder or alignment padding.
 struct G4AudioSamples {
   available: u32,                //  0
   flags: u32,                    //  4 G4_AUDIO_*
-  sampleRateLow: u32,            //  8 IEEE 754 binary64 实际 Hz，低、高各 32 位
+  sampleRateLow: u32,            //  8 Actual sample rate in Hz, IEEE 754 binary64 as low and high 32-bit words
   sampleRateHigh: u32,           // 12
   channelCount: u32,             // 16
   frameCount: u32,               // 20
@@ -313,9 +313,9 @@ struct G4AudioSamples {
   firstSampleHigh: u32,          // 28
   sourceTimeNanosLow: u32,       // 32
   sourceTimeNanosHigh: i32,      // 36
-  frameZeroSourceNanosLow: u32,  // 40 G4Frame.time = 0 在源媒体时间线上的纳秒
+  frameZeroSourceNanosLow: u32,  // 40 Source media time in nanoseconds at G4Frame.time = 0
   frameZeroSourceNanosHigh: i32, // 44
-  sampleRate: f32,               // 48 实际采样率的 f32 近似值，供 GPU 直接使用
+  sampleRate: f32,               // 48 f32 approximation of actual sample rate, for direct GPU use
   reserved0: u32,                // 52
   reserved1: u32,                // 56
   reserved2: u32,                // 60
@@ -323,14 +323,14 @@ struct G4AudioSamples {
 }
 
 struct G4AudioLevel {
-  time: f32,                     // 当前源流时间线上的短窗结束秒
+  time: f32,                     // End time in seconds of the short window on the current source-stream timebase
   rms: f32,
   peak: f32,
   reserved0: u32,
   bandPower: array<f32, 64>,
 }
 
-// audio.levels，16 字节头，每条观测 272 字节；禁止用 arrayLength(&entries) 代替 count。
+// audio.levels, 16-byte header and 272 bytes per observation. Use count, since arrayLength(&entries) may include padding.
 struct G4AudioLevels {
   available: u32,
   flags: u32,
@@ -339,64 +339,64 @@ struct G4AudioLevels {
   entries: array<G4AudioLevel>,
 }
 
-// device.gravity，32 字节。
+// device.gravity, 32 bytes.
 struct G4DeviceGravity {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
-  down: vec2<f32>,               // 16 本节点输入画面平面内的单位向量，x 向右、y 向下，水平镜像时 x 取反
+  down: vec2<f32>,               // 16 Unit direction in the node input plane, x right and y down. Horizontal mirroring negates x
   reserved3: vec2<f32>,
 }
 
-// device.acceleration，32 字节。单位 g，已去除重力；x 向画面右、y 向下（水平镜像时 x 取反），z 垂直屏幕向外。
+// device.acceleration, 32 bytes. Gravity-compensated, in g. x right and y down in the image plane. Horizontal mirroring negates x. z points out of the screen.
 struct G4DeviceAcceleration {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
-  value: vec4<f32>,              // 16 x、y、z，w 为 0
+  value: vec4<f32>,              // 16 x, y, z, with w set to 0
 }
 
-// device.rotationRate，32 字节。
+// device.rotationRate, 32 bytes.
 struct G4DeviceRotationRate {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
-  value: vec4<f32>,              // 16 绕相机空间 x、y、z 轴的角速度（弧度／秒），右手定则；w 为 0
+  value: vec4<f32>,              // 16 Angular velocity in radians per second about the camera-space x, y, and z axes, positive by the right-hand rule. w is 0
 }
 
-// device.attitude，32 字节。
+// device.attitude, 32 bytes.
 struct G4DeviceAttitude {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
-  rotation: vec4<f32>,           // 16 单位四元数 (x, y, z, w)，把参考坐标系（z 竖直向上）的向量转到相机空间
+  rotation: vec4<f32>,           // 16 Unit quaternion (x, y, z, w) rotating reference-frame vectors (z vertical up) into camera space
 }
 
-// 一张脸，96 字节。定义见 node-interface.md 的「人脸」。
-// transform 按行存放，按列向量作用：p_camera = M * vec4(p_canonical, 1)。
-// M 把 MediaPipe 规范人脸模型（厘米）映射到相机空间：x 向画面右、y 向上、z 朝镜头；相机沿 -z 观察。
-// M = [sR t; 0 0 0 1]，s > 0 为均匀缩放，R 为正交且行列式为 +1 的纯旋转，不含切变或反射。
-// pose 先移除 s，再按右手主动旋转 R = Rz(-roll) * Rx(-pitch) * Ry(yaw) 分解；
-// roll 正值为未镜像画面顺时针，yaw 正值为脸朝画面右，pitch 正值为抬头。
-// roll、yaw 属于 [-pi, pi)，pitch 属于 [-pi/2, pi/2]；数值奇异区取 yaw = 0，反解见接口正文。
-// bounds 与网格的二维坐标随节点输入做镜像映射，transform 与 pose 保持未镜像姿态。
+// One face, 96 bytes. See Faces in node-interface.en.md.
+// transform stores rows and acts on column vectors: p_camera = M * vec4(p_canonical, 1).
+// M maps the canonical MediaPipe face model in centimeters to camera space: x right in the image, y up, z toward the lens. The camera looks along -z.
+// M = [sR t; 0 0 0 1]. s > 0 is uniform scale. R is orthogonal with determinant +1, a pure rotation without shear or reflection.
+// For pose, remove s and factor R into active right-handed rotations as R = Rz(-roll) * Rx(-pitch) * Ry(yaw).
+// Positive roll is clockwise in the unmirrored image, positive yaw turns toward image right, positive pitch tilts up.
+// roll and yaw are in [-pi, pi), and pitch is in [-pi/2, pi/2]. Set yaw = 0 near a singularity and extract the remaining angle as specified in the runtime interface.
+// Mirror 2D bounds and mesh coordinates with the node input. transform and pose remain unmirrored.
 struct G4Face {
-  bounds: vec4<f32>,             //  0 x、y、宽、高，节点输入归一化坐标
-  pose: vec4<f32>,               // 16 roll、yaw、pitch（弧度）、confidence（0…1）
-  transform: array<vec4<f32>, 4>,// 32 4×4 面部变换矩阵，按行存放
+  bounds: vec4<f32>,             //  0 x, y, width, height in normalized node-input coordinates
+  pose: vec4<f32>,               // 16 roll, yaw, pitch (radians), and confidence (0…1)
+  transform: array<vec4<f32>, 4>,// 32 Row-major 4×4 face transform
 }
 
-// face.landmarks，3088 字节。
+// face.landmarks, 3088 bytes.
 struct G4FaceLandmarks {
   available: u32,
-  faceCount: u32,                //  4 0…32，不超过 maximumResults
+  faceCount: u32,                //  4 0…32, up to maximumResults
   reserved0: u32,                //  8
   reserved1: u32,                // 12
-  faces: array<G4Face, 32>,      // 16 前 faceCount 项有效，按外框面积从大到小，第一张面积最大
+  faces: array<G4Face, 32>,      // 16 First faceCount entries are valid, by descending box area
 }
 
 // face.mesh。
@@ -404,67 +404,67 @@ struct G4FaceMesh {
   available: u32,
   faceCount: u32,
   reserved0: u32,                //  8
-  pointCount: u32,               // 12 每张脸的点数，由 capability 的 topology 决定
+  pointCount: u32,               // 12 Points per face, specified by the capability's topology
   faces: array<G4Face, 32>,      // 16
-  points: array<vec4<f32>>,      // 3088 共 faceCount × pointCount 项：x、y 归一化；z 以头部中心为 0、与 x 同尺度、越近镜头越小；w 为 0
+  points: array<vec4<f32>>,      // 3088 faceCount × pointCount entries. x and y normalized. z is 0 at the head center, scaled like x and smaller closer to the lens. w is 0
 }
 
-// person.mask、foreground.mask、skin.mask、sky.mask，64 字节，紧接一张贴图；贴图尺寸用 textureDimensions 取得。
+// person.mask, foreground.mask, skin.mask, and sky.mask: 64 bytes plus a texture. Use textureDimensions for its size.
 struct G4MaskData {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
   reserved3: vec4<f32>,          // 16
-  imageToMask: array<vec4<f32>, 2>, // 32 节点输入归一化坐标 (u, v) 到贴图归一化坐标的仿射变换：
-                                    //    mu = r0.x·u + r0.y·v + r0.z，mv = r1.x·u + r1.y·v + r1.z，w 为 0
+  imageToMask: array<vec4<f32>, 2>, // 32 Affine transform from normalized node-input coordinates (u, v) to normalized texture coordinates:
+                                    //    mu = r0.x·u + r0.y·v + r0.z, mv = r1.x·u + r1.y·v + r1.z, with w set to 0
 }
 
-// depth.map，64 字节，紧接一张贴图（rg16float：r 为深度值，g 为置信度）；与 G4MaskData 同形。
+// depth.map, 64 bytes plus a texture (rg16float: r depth, g confidence). Same layout as G4MaskData.
 struct G4DepthData {
   available: u32,
   kind: u32,                     //  4 G4_DEPTH_*
   reserved0: u32,
   reserved1: u32,
   reserved2: vec4<f32>,          // 16
-  imageToDepth: array<vec4<f32>, 2>, // 32 节点输入归一化坐标到贴图归一化坐标的仿射变换，形式同 G4MaskData
+  imageToDepth: array<vec4<f32>, 2>, // 32 Affine transform from normalized node-input coordinates to normalized texture coordinates, as in G4MaskData
 }
 
-// motion.vectors，64 字节，紧接一张贴图（rgba16float：r、g 为位移，b 为置信度）；与 G4MaskData 同形。
+// motion.vectors, 64 bytes plus a texture (rgba16float: r and g displacement, b confidence). Same layout as G4MaskData.
 struct G4MotionData {
   available: u32,
   reserved0: u32,
-  deltaSeconds: f32,             //  8 本帧与参照帧的源流时间差（秒），> 0
+  deltaSeconds: f32,             //  8 Source-stream time between the current and reference frames in seconds, > 0
   reserved1: u32,
   reserved2: vec4<f32>,          // 16
-  imageToMotion: array<vec4<f32>, 2>, // 32 节点输入归一化坐标到贴图归一化坐标的仿射变换，形式同 G4MaskData
+  imageToMotion: array<vec4<f32>, 2>, // 32 Affine transform from normalized node-input coordinates to normalized texture coordinates, as in G4MaskData
 }
 
-// text.raster，32 字节，紧接贴图。size 为 0 表示空字符串（贴图为 1×1、值为 0）。
+// text.raster, 32 bytes plus a texture. Zero size indicates an empty string, with a 1×1 zero texture.
 struct G4TextRaster {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
-  size: vec2<f32>,               // 16 排版宽高（像素）
-  baseline: f32,                 // 24 基线距贴图顶边的像素数
+  size: vec2<f32>,               // 16 Layout dimensions in pixels
+  baseline: f32,                 // 24 Baseline in pixels from the top of the texture
   reserved3: f32,
 }
 
-// recipe.input，64 字节，紧接贴图；贴图尺寸用 textureDimensions 取得。
+// recipe.input, 64 bytes plus a texture. Use textureDimensions for its size.
 struct G4RecipeInput {
   available: u32,
   reserved0: u32,
   reserved1: u32,
   reserved2: u32,
   reserved3: vec4<f32>,          // 16
-  imageToInput: array<vec4<f32>, 2>, // 32 节点输入归一化坐标到配方入口图像归一化坐标的仿射变换，形式同 G4MaskData
+  imageToInput: array<vec4<f32>, 2>, // 32 Affine transform from normalized node-input coordinates to normalized recipe-input coordinates, as in G4MaskData
 }
 
-// recipe.rawExposure，16 字节。
+// recipe.rawExposure, 16 bytes.
 struct G4RecipeRawExposure {
   available: u32,                //  0
-  developmentEV: f32,            //  4 照片 RAW 实际应用的显影曝光，相对解码器原始值（EV）
+  developmentEV: f32,            //  4 Actual RAW photo development exposure offset in EV relative to the decoder's original value
   reserved0: u32,                //  8
   reserved1: u32,                // 12
 }

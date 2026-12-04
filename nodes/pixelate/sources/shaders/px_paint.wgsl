@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 最后一步（逐像素，节点输出尺寸）：每个输出像素取所在格的平均色，格边硬切。参数：block、origin_x、origin_y、cols、rows。
+// Final step: each output pixel receives its cell average, with hard cell edges. Parameters: block, origin_x, origin_y, cols, rows.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(1) var cells: texture_2d<f32>;
 

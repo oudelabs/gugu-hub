@@ -1,5 +1,7 @@
 # Autumn Ginkgo (`originals/autumn-ginkgo`)
 
+English · [简体中文](README.zh-CN.md)
+
 Reference original capture asset group (`f8071100-73e2-4bcd-89db-a39de243df91`, revision `1`, ABI `1`) captured on iPhone 15 Pro for proofing nodes and recipes across all four G4 input sources (`linear-raw`, `raw`, `log`, and `system`).
 
 ## Scene & Coverage

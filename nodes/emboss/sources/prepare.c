@@ -1,11 +1,11 @@
 /*
  * SPDX-License-Identifier: MIT
- * 浮雕 prepare，只随输入尺寸变化。
+ * Emboss preparation depends only on the input dimensions.
  *
- * 高度网格：短边 960（每参考像素 1 格），取景与全尺寸成片用同一网格，起伏的细节尺度相同；
- * 输入短边小于 960 时按输入尺寸（不放大）。长边按宽高比四舍五入，至少 1。
- * 网格密度兼顾宿主执行内存预算：成片时输入、输出各占一张全尺寸 rgba32float，网格中间图须留在余量内。
- * 输出 grid_width、grid_height。
+ * Use a short edge of 960 for the height grid, one cell per reference pixel, for the same relief scale in viewfinder and final images.
+ * Use the input size below 960. Round the long edge by aspect ratio to at least one cell.
+ * The grid must fit in the memory left after allocating the full-size rgba32float input and output.
+ * Outputs: grid_width and grid_height.
  */
 #define NL_HEAP_BYTES 256
 #include "g4_node.h"

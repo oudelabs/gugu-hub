@@ -1,8 +1,8 @@
 /*
  * SPDX-License-Identifier: MIT
- * CRT 虚拟栅格尺寸：短边为 density 条扫描线，长边按宽高比四舍五入，虚拟像素为正方形，
- * 横竖构图的扫描线尺度一致（规范的空间尺度）。长边超过 8192 时按长边 8192 等比缩放。
- * 输入参数：density（整数，120…420）。输出 raster_width、raster_height，供 temp.raster 的尺寸使用。
+ * The virtual raster has density scanlines on the short edge. Round the long edge by aspect ratio to keep virtual pixels square.
+ * This gives matching scanline scales in portrait and landscape. Preserve the aspect ratio when capping the long edge at 8192.
+ * Input: density (integer, 120…420). Output: raster_width and raster_height for temp.raster.
  */
 #define NL_HEAP_BYTES 256
 #include "g4_node.h"

@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 9：扣除 DIR 扩散抑制 -> 反解特性曲线 -> 物理银盐颗粒（零超越函数 3×3 高斯相关）-> 33³ 四面体印放与扫描。
+// Step 9: subtract DIR suppression, invert the characteristic curve, add correlated silver-halide grain, and apply the tetrahedral 33³ print/scan LUT.
 
 @group(1) @binding(1) var log_tex: texture_2d<f32>;
 @group(1) @binding(2) var dir_tex: texture_2d<f32>;
 
-// 确定性 PCG 整数哈希 + Irwin-Hall(4) 近似正态（纯整数与加乘，0 次超越函数，跨平台与分块边界逐帧可复现）
+// Deterministic PCG hash and Irwin–Hall(4) normal approximation, stable across platforms and tiles without transcendental functions.
 fn sf_hash_u32(x: u32) -> u32 {
     let v = x * 747796405u + 2891336453u;
     let word = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
     return (word >> 22u) ^ word;
 }
 
-// 从单次 32-bit 哈希拆分 4 个独立 8-bit 均匀数，求和归一化至均值 0、单位方差（分段三次平滑分布，支撑 [-3.46, +3.46]）。
+// Split a 32-bit hash into four uniform 8-bit samples and normalize their sum to zero mean and unit variance, with support [-3.46, +3.46].
 fn sf_ih4_normal(h: u32) -> f32 {
     let s = f32(h & 255u) + f32((h >> 8u) & 255u) + f32((h >> 16u) & 255u) + f32(h >> 24u);
     return (s * (1.0 / 255.0) - 2.0) * 1.7320508;
 }
 
-// 在整图坐标的 3×3 邻域做 σ = 0.65 高斯滤波（权重和归一化，匹配上游单层颗粒 + grain.blur = 0.65 的物理 RMS）。
+// Gaussian-filter a 3×3 full-image neighborhood at sigma = 0.65 with normalized weights to match the upstream single-layer grain RMS.
 fn sf_correlated_noise_rgb(pixel: vec2<i32>, seed: u32) -> vec3<f32> {
-    // 1D 高斯权重 (σ = 0.65)：center = 1.0, side = exp(-0.5 / 0.65^2) = 0.306220
+    // At sigma = 0.65, the 1D Gaussian center is 1.0 and the side weight exp(-0.5 / 0.65^2) is 0.306220.
     let side = 0.306220;
     let inv_sum = 1.0 / ((1.0 + 2.0 * side) * (1.0 + 2.0 * side));
     let seed_h = sf_hash_u32(seed ^ 0x517cc1b7u);
@@ -61,11 +61,11 @@ fn __ENTRY__(@builtin(global_invocation_id) gid: vec3<u32>) {
     let grain_amt = max(params[1], 0.0);
     let px_um = max(params[2], 0.5);
 
-    // 1. DIR 抑制后的最终胶片密度
+    // Film density after DIR suppression.
     let log_raw_0 = log_raw - dir_blur;
     var cmy = sf_sample_curve(block, SF_F_CURVE0_OFFSET, log_raw_0);
 
-    // 2. 物理银盐颗粒（上游薄化泊松模型的解析标准差 + σ = 0.65 染料云高斯相关）
+    // Silver-halide grain: use the upstream thinned Poisson model's analytic deviation and Gaussian dye-cloud correlation at sigma = 0.65.
     if grain_amt > 1.0e-4 {
         let d_max_curves = sf_vec3(block + SF_F_D_MAX);
         let d_min = sf_vec3(block + SF_F_GRAIN_DMIN);
@@ -73,7 +73,7 @@ fn __ENTRY__(@builtin(global_invocation_id) gid: vec3<u32>) {
         let p_scale = sf_vec3(block + SF_F_GRAIN_SCALE);
         let area_um2 = sf_st(block + SF_F_GRAIN_AREA);
 
-        // 按输入短边（px_um）对应的物理微米像素面积计算单像素颗粒数，使取景与成片保持同一物理尺度
+        // Use physical pixel area from px_um, derived from the input short edge, for consistent grain scale in viewfinder and final media.
         let px_area = px_um * px_um;
         let d_max_tot = d_max_curves + d_min;
         let d_eff = max(cmy + d_min, vec3<f32>(1.0e-5));
@@ -86,7 +86,7 @@ fn __ENTRY__(@builtin(global_invocation_id) gid: vec3<u32>) {
         cmy = max(cmy + std_d * noise, -d_min);
     }
 
-    // 3. 33³ 四面体印放＋扫描到线性 Rec.2020（相纸／幻灯片片基上限位于 SDR 显示域）
+    // Tetrahedral 33³ print/scan transform to linear Rec.2020. Paper and slide highlights remain in the SDR display range.
     let out_rgb = max(sf_sample_print_scan(block, cmy), vec3<f32>(0.0));
     let alpha = max(log_sample.a, 0.0);
     textureStore(outputTexture, pixel, vec4<f32>(out_rgb * alpha, alpha));

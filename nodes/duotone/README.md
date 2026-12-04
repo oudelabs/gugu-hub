@@ -1,6 +1,8 @@
 # Duotone for GUGU (Pure WGSL Starter G4 Node)
 
-Minimal, zero-compiler-dependency pure WGSL reference node (`ai.oudelabs.node.duotone`, v`1.0.0`, ABI `1`, category `adjust`) for the GUGU G4 imaging framework.
+English · [简体中文](README.zh-CN.md)
+
+Minimal, zero-compiler-dependency pure WGSL reference node (`ai.oudelabs.node.duotone`, v`1.0.1`, ABI `1`, category `adjust`) for the GUGU G4 imaging framework.
 
 Unlike the WASM-assisted examples (`crt`, `emboss`, `pixelate`, `spektranode`), this node requires **only Python 3.11+** — no LLVM, no Clang, no Xcode, and no custom `build.py`. Edit `package/shaders/duotone.wgsl` or `package/manifest.json`, preview directly in a WebGPU browser with hot reload, and pack with `pack_g4.py --prepare`.
 
@@ -11,11 +13,11 @@ Unlike the WASM-assisted examples (`crt`, `emboss`, `pixelate`, `spektranode`), 
 
 ## Release Package
 
-Prebuilt `.g4n` packages are distributed as GitHub Release assets (not committed to Git):
+The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/duotone).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Package SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `duotone.g4n` | `ai.oudelabs.node.duotone` `1.0.0` | `ca22fb88272e0337730827b4f9f02d0851014587090a7530ba87cea36d0e090b` | `5107e44cc99917c050e41a9ada0e12166858bff4f3cf060a424325028d2a0ce0` | `245,071` bytes |
+| `duotone.g4n` | `ai.oudelabs.node.duotone` `1.0.1` | `7f3e81cb29a49cc14d6de276a580a61a8072b8cfc6f1ad46e2cc00cde4f9ad13` | `c21b03f9dfc10dee9e49a448644c93db91c9a10472390940b8c5d9f231d54c3a` | `244,896` bytes |
 
 ## Parameters
 

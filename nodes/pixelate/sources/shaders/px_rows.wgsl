@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 第 1 步：输出 (cols, 输入高)，每个像素是输入该行落在第 x 格内各像素的平均。参数：block、origin_x、cols。
+// Step 1: Write cols by input height, averaging the source pixels belonging to cell x on each row. Parameters: block, origin_x, cols.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(1) var source: texture_2d<f32>;
 

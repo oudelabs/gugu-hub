@@ -19,14 +19,14 @@
 # LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 # THE SOFTWARE.
-"""在电脑浏览器中用 WebGPU + WASM 快速预览与调试 G4 节点（.g4n 或节点草稿目录）。
+"""Preview and debug a G4 node package or draft in a desktop browser using WebGPU and WASM.
 
-只依赖 Python 3.11+ 标准库与支持 WebGPU 的现代浏览器（Chrome / Edge / Safari 26+），
-不访问外网，仅在 127.0.0.1 启动本机临时服务。适用于编写 WGSL/WASM 节点时的实时排错、
-调参、复制当前参数 JSON，以及导出无 EXIF 的 640×480 节点封面 / 1280×960 配方封面；不含官方内置节点、真实 RAW 显影与宿主 AI
-模型输入，最终画质、取景帧率与四种用途交付仍须以手机导入实拍为准。
+Requires Python 3.11+ and a browser with WebGPU support (Chrome, Edge, or Safari 26+).
+The preview is served on loopback only. Inspect WGSL or WASM errors, tune parameters, and copy parameter JSON.
+Export metadata-free node covers at 640×480 or recipe covers at 1280×960. The preview has no built-in nodes,
+RAW development, or host analysis inputs. Verify final quality, frame rate, and all capture uses on a phone.
 
-示例（从 Skill 根目录运行）：
+Examples (from the Skill directory):
   python3 scripts/preview_g4.py path/to/my-node.g4n
   python3 scripts/preview_g4.py path/to/node-draft-dir --image test.jpg --port 0
 """
@@ -57,55 +57,55 @@ ZIP64_LOCATOR = struct.Struct("<4sIQI")
 
 
 def validate_zip_directory(archive: mmap.mmap) -> None:
-    """在 ZipFile 为目录条目分配对象前核对 G4 节点的 ZIP 中央目录。"""
+    """Validate the ZIP central directory before ZipFile allocates entry objects."""
     end = len(archive) - ZIP_END.size
     if end < 0:
-        raise ValueError("缺少 ZIP 中央目录尾记录")
+        raise ValueError("Missing ZIP end of central directory record")
     magic, *values, comment = ZIP_END.unpack_from(archive, end)
     if magic != b"PK\x05\x06" or comment:
-        raise ValueError("G4 须为无归档注释的 ZIP")
+        raise ValueError("G4 requires a ZIP without an archive comment")
     locator = end - ZIP64_LOCATOR.size
     if locator >= 0 and archive[locator:locator + 4] == b"PK\x06\x07":
         _, disk, end, disks = ZIP64_LOCATOR.unpack_from(archive, locator)
         if disk != 0 or disks != 1 or end + ZIP64_END.size > locator:
-            raise ValueError("ZIP64 定位记录无效")
+            raise ValueError("Invalid ZIP64 locator")
         magic, size, _, _, *resolved = ZIP64_END.unpack_from(archive, end)
         if magic != b"PK\x06\x06" or end + 12 + size != locator:
-            raise ValueError("ZIP64 中央目录尾记录无效")
+            raise ValueError("Invalid ZIP64 end of central directory record")
         sentinels = (0xffff,) * 4 + (0xffffffff,) * 2
         if any(value not in (sentinel, actual) for value, sentinel, actual in zip(values, sentinels, resolved)):
-            raise ValueError("ZIP64 与普通 ZIP 尾记录不一致")
+            raise ValueError("ZIP64 and ZIP end records disagree")
         values = resolved
     disk, directory_disk, disk_entries, count, directory_bytes, offset = values
     if disk != 0 or directory_disk != 0 or disk_entries != count:
-        raise ValueError("G4 不支持多卷 ZIP")
+        raise ValueError("G4 does not support multi-disk ZIP archives")
     if offset + directory_bytes != end:
-        raise ValueError("ZIP 中央目录的位置或大小不符")
+        raise ValueError("ZIP central directory offset or size does not match")
     if not 0 < count <= MAX_NODE_ENTRIES:
-        raise ValueError("节点包文件数超出上限")
+        raise ValueError("Node package exceeds the entry limit")
     for _ in range(count):
         if offset + 46 > end or archive[offset:offset + 4] != b"PK\x01\x02":
-            raise ValueError("节点包中央目录无效")
+            raise ValueError("Invalid node ZIP central directory")
         offset += 46 + sum(struct.unpack_from("<HHH", archive, offset + 28))
     if offset != end:
-        raise ValueError("节点包中央目录大小与记录不符")
+        raise ValueError("Node ZIP central directory size does not match")
 
 
 def read_preview_file(path: Path) -> bytes:
     with path.open("rb") as file:
         size = os.fstat(file.fileno()).st_size
         if size > NODE_BYTES:
-            raise ValueError("单个预览文件超过 256 MiB")
+            raise ValueError("A preview file cannot exceed 256 MiB")
         data = file.read(size + 1)
         if len(data) != size:
-            raise ValueError("读取期间文件大小发生变化，请重试")
+            raise ValueError("The file size changed while reading. Try again.")
         return data
 
 
 def find_abi_wgsl(explicit: Path | None) -> Path:
     if explicit is not None:
         if not explicit.is_file():
-            raise SystemExit(f"找不到指定的 ABI 文件：{explicit}")
+            raise SystemExit(f"ABI file not found: {explicit}")
         return explicit.resolve()
     candidates = []
     parents = HERE.parents
@@ -119,13 +119,13 @@ def find_abi_wgsl(explicit: Path | None) -> Path:
     for cand in candidates:
         if cand.is_file():
             return cand.resolve()
-    raise SystemExit("找不到 g4-abi-1.wgsl，请通过 --abi 显式指定路径。")
+    raise SystemExit("g4-abi-1.wgsl not found. Use --abi to specify its path.")
 
 
 def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> dict:
-    """用 Python 标准库无损解码静态 PNG（8/16 位 RGB/RGBA/灰度），供 numericImage 与 PNG 3D LUT 使用。"""
+    """Decode static 8/16-bit gray, RGB, and RGBA PNG losslessly for numericImage and PNG LUT materials."""
     if len(data) < 33 or len(data) > NODE_BYTES or data[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR":
-        raise ValueError("不是有效的 PNG 文件")
+        raise ValueError("Not a valid PNG file")
     pos = 8
     width = height = bit_depth = color_type = interlace = None
     compressed = bytearray()
@@ -133,32 +133,32 @@ def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> d
     while pos + 8 <= len(data):
         length = struct.unpack_from(">I", data, pos)[0]
         if pos + 12 + length > len(data):
-            raise ValueError("PNG 数据块长度越界或文件截断")
+            raise ValueError("Invalid PNG chunk length or truncated file")
         ctype = data[pos + 4:pos + 8]
         body = memoryview(data)[pos + 8:pos + 8 + length]
         pos += 12 + length
         if ctype == b"IHDR":
             if width is not None or length != 13:
-                raise ValueError("PNG IHDR 长度无效")
+                raise ValueError("Invalid PNG IHDR length")
             width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", body)
             if not 1 <= width <= 16384 or not 1 <= height <= 16384:
-                raise ValueError("PNG 每边尺寸须为 1…16384")
+                raise ValueError("PNG dimensions must be 1…16384 pixels per edge")
             if comp != 0 or filt != 0 or interlace != 0:
-                raise ValueError("不支持隔行扫描或非常规压缩 PNG")
+                raise ValueError("Unsupported PNG interlacing or compression")
             max_pixels = 65 ** 3 if forbid_transparency_chunk else PREVIEW_MAX_PIXELS
             if width * height > max_pixels:
-                raise ValueError(f"PNG 尺寸超过当前预览的 {max_pixels} 像素上限")
+                raise ValueError(f"PNG exceeds the preview's {max_pixels}-pixel limit")
         elif ctype == b"acTL":
-            raise ValueError("不支持 APNG 动画文件")
+            raise ValueError("Animated PNG files are unsupported")
         elif ctype == b"tRNS" and forbid_transparency_chunk:
-            raise ValueError("PNG 3D LUT 不允许包含 tRNS 透明键")
+            raise ValueError("PNG 3D LUTs must not contain a tRNS transparency key")
         elif ctype == b"IDAT":
             compressed.extend(body)
         elif ctype == b"IEND":
             ended = length == 0 and pos == len(data)
             break
     if not ended or not compressed or color_type not in (0, 2, 4, 6) or bit_depth not in (8, 16):
-        raise ValueError(f"不支持的 PNG 格式（bit_depth={bit_depth}, color_type={color_type}）")
+        raise ValueError(f"Unsupported PNG format (bit_depth={bit_depth}, color_type={color_type})")
     channels = {0: 1, 2: 3, 4: 2, 6: 4}[color_type]
     bpp = channels * (bit_depth // 8)
     stride = width * bpp
@@ -166,7 +166,7 @@ def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> d
     decoder = zlib.decompressobj()
     raw = decoder.decompress(compressed, expected + 1)
     if len(raw) != expected or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
-        raise ValueError("PNG 解压数据与声明尺寸不符")
+        raise ValueError("Decompressed PNG data does not match the declared dimensions")
     del compressed
     out = bytearray(height * stride)
     prev = bytearray(stride)
@@ -201,7 +201,7 @@ def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> d
                 c = prev[i - bpp] if i >= bpp else 0
                 row[i] = (row[i] + paeth(a, b, c)) & 0xFF
         elif ftype != 0:
-            raise ValueError(f"未知 PNG 滤波类型：{ftype}")
+            raise ValueError(f"Unrecognized PNG filter type: {ftype}")
         out[y * stride:(y + 1) * stride] = row
         prev = row
     return {
@@ -215,26 +215,26 @@ def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> d
 
 
 def decode_png_lut_f32(data: bytes, layout: str) -> tuple[int, bytes]:
-    """将 PNG 3D LUT 按 G4 规范解码为 N^3 * RGBA f32（小端，r 变化最快）。"""
+    """Decode a PNG 3D LUT to N³ little-endian RGBA f32 samples, with r varying fastest."""
     img = decode_png_raw(data, forbid_transparency_chunk=True)
     w, h, bd, ct, ch = img["width"], img["height"], img["bitDepth"], img["colorType"], img["channels"]
     if ct not in (2, 6):
-        raise ValueError("PNG 3D LUT 须为 RGB 或 RGBA")
+        raise ValueError("PNG 3D LUT must use RGB or RGBA")
     if layout == "horizontalStrip":
         n = h
         if w != n * n or not (2 <= n <= 65):
-            raise ValueError(f"horizontalStrip 尺寸无效：{w}×{h}")
+            raise ValueError(f"Invalid horizontalStrip dimensions: {w}×{h}")
     elif layout == "verticalStrip":
         n = w
         if h != n * n or not (2 <= n <= 65):
-            raise ValueError(f"verticalStrip 尺寸无效：{w}×{h}")
+            raise ValueError(f"Invalid verticalStrip dimensions: {w}×{h}")
     elif layout in ("hald", "squareTiles"):
         level = round(w ** (1 / 3))
         if w != h or level ** 3 != w or not (2 <= level <= 8):
-            raise ValueError(f"{layout} 尺寸无效：{w}×{h}")
+            raise ValueError(f"Invalid {layout} dimensions: {w}×{h}")
         n = level * level
     else:
-        raise ValueError(f"未知 PNG LUT 排布：{layout}")
+        raise ValueError(f"Unrecognized PNG LUT layout: {layout}")
 
     pix = img["pixels"]
     max_val = (1 << bd) - 1
@@ -259,14 +259,14 @@ def decode_png_lut_f32(data: bytes, layout: str) -> tuple[int, bytes]:
                 off = (y * w + x) * step
                 vals = struct.unpack_from(fmt, pix, off)
                 if ch == 4 and vals[3] != max_val:
-                    raise ValueError("PNG 3D LUT 包含透明或半透明像素（RGBA Alpha 必须为满值）")
+                    raise ValueError("RGBA PNG LUT samples must be fully opaque")
                 struct.pack_into("<ffff", floats, out_off, vals[0] * scale, vals[1] * scale, vals[2] * scale, 1.0)
                 out_off += 16
     return n, bytes(floats)
 
 
 def decode_numeric_png_f32(data: bytes) -> tuple[int, int, bytearray]:
-    """将 numericImage PNG 解码为 RGBA f32（小端，无颜色管理）。"""
+    """Decode a numericImage PNG to little-endian RGBA f32 without color management."""
     img = decode_png_raw(data)
     w, h, bd, ch = img["width"], img["height"], img["bitDepth"], img["channels"]
     pix = img["pixels"]
@@ -289,9 +289,9 @@ def decode_numeric_png_f32(data: bytes) -> tuple[int, int, bytearray]:
 
 
 def validate_prepare_wasm(data: bytes) -> None:
-    """核对预览实例化前必须满足的 WebAssembly 模块边界。"""
+    """Check the WebAssembly module constraints required by the preview."""
     if data[:8] != b"\0asm\x01\0\0\0":
-        raise ValueError("WASM 模块头无效")
+        raise ValueError("Invalid WASM module header")
 
     def read_u32(offset: int, limit: int) -> tuple[int, int]:
         value = 0
@@ -305,7 +305,7 @@ def validate_prepare_wasm(data: bytes) -> None:
             value |= (byte & 0x7F) << shift
             if byte < 128:
                 return value, offset
-        raise ValueError("WASM 无符号整数编码无效")
+        raise ValueError("Invalid WASM unsigned integer encoding")
 
     offset = 8
     seen_memory = False
@@ -314,42 +314,42 @@ def validate_prepare_wasm(data: bytes) -> None:
         size, start = read_u32(offset + 1, len(data))
         end = start + size
         if end > len(data):
-            raise ValueError("WASM 段长度越界")
+            raise ValueError("WASM section extends beyond the module")
         if section == 2 and read_u32(start, end)[0] != 0:
-            raise ValueError("WASM 不得有导入")
+            raise ValueError("WASM must have no imports")
         if section == 5:
             count, cursor = read_u32(start, end)
             flags, cursor = read_u32(cursor, end)
             if seen_memory or count != 1 or flags != 1:
-                raise ValueError("WASM 须声明一个有上限的非共享线性内存")
+                raise ValueError("WASM must declare one unshared linear memory with a maximum")
             minimum, cursor = read_u32(cursor, end)
             maximum, cursor = read_u32(cursor, end)
             if minimum > maximum or maximum > 1024 or cursor != end:
-                raise ValueError("WASM 线性内存须在 64 MiB 以内")
+                raise ValueError("WASM linear memory cannot exceed 64 MiB")
             seen_memory = True
         if section == 8:
-            raise ValueError("WASM 不得有 start 函数")
+            raise ValueError("WASM must have no start function")
         offset = end
     if not seen_memory:
-        raise ValueError("WASM 缺少线性内存")
+        raise ValueError("WASM is missing linear memory")
 
 
 class NodeSource:
-    """统一读取 .g4n 包或节点草稿目录，支持热重载和修改时间戳追踪。"""
+    """Read a node package or draft directory, with timestamps for hot reload."""
 
     def __init__(self, target: Path, abi_path: Path, image_path: Path | None):
         if not target.exists():
-            raise ValueError(f"找不到输入路径：{target}")
+            raise ValueError(f"Input path not found: {target}")
         self.target = target.resolve(strict=True)
         self.abi_path = abi_path
         if image_path is not None and not image_path.is_file():
-            raise ValueError(f"找不到初始测试图：{image_path}")
+            raise ValueError(f"Initial test image not found: {image_path}")
         self.image_path = image_path.resolve(strict=True) if image_path else None
         self.is_dir = self.target.is_dir()
         if not self.is_dir and self.target.suffix.lower() != ".g4n":
-            raise ValueError("输入必须是 .g4n 文件或包含 manifest.json 的节点草稿目录。")
+            raise ValueError("Provide a .g4n or a node draft directory with manifest.json.")
         if self.is_dir and not (self.target / "manifest.json").is_file():
-            raise ValueError(f"目录缺少 manifest.json：{self.target}")
+            raise ValueError(f"Directory is missing manifest.json: {self.target}")
 
     def fingerprint(self) -> str:
         hasher = hashlib.sha256()
@@ -385,27 +385,27 @@ class NodeSource:
         with self.target.open("rb") as file:
             size = os.fstat(file.fileno()).st_size
             if not 0 < size <= NODE_BYTES + (64 << 20):
-                raise ValueError("节点包为空或超过大小上限")
+                raise ValueError("Node package is empty or exceeds the entry limit")
             with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as archive:
                 validate_zip_directory(archive)
             with zipfile.ZipFile(file) as zf:
                 if sum(item.file_size for item in zf.infolist()) > NODE_BYTES:
-                    raise ValueError("节点包解开后超过 256 MiB")
+                    raise ValueError("Uncompressed node package exceeds 256 MiB")
                 try:
                     entry = zf.getinfo(norm)
                 except KeyError:
                     raise FileNotFoundError(rel) from None
                 if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-                    raise ValueError("节点包成员须使用 store 或 deflate")
+                    raise ValueError("Node ZIP entries must use store or deflate")
                 with zf.open(entry) as member:
                     return member.read(entry.file_size + 1)
 
     def load_descriptor(self) -> dict:
         manifest = json.loads(self.read_entry("manifest.json").decode("utf-8"))
         if not isinstance(manifest, dict) or manifest.get("type") != "ai.oude.node":
-            raise ValueError(f"当前 MVP 预览器仅支持节点（type=ai.oude.node），收到：{manifest.get('type') if isinstance(manifest, dict) else type(manifest).__name__}")
+            raise ValueError(f"Preview requires a node (type=ai.oude.node). Found: {manifest.get('type') if isinstance(manifest, dict) else type(manifest).__name__}")
         if type(manifest.get("abi")) is not int or manifest["abi"] != 1:
-            raise ValueError("当前预览器支持 ABI 1，节点清单须声明整数 abi: 1")
+            raise ValueError("Preview requires the node manifest to declare integer abi: 1")
         abi_text = read_preview_file(self.abi_path).decode("utf-8")
         localizations = {}
         for lang, path in (manifest.get("localizations") or {}).items():
@@ -444,11 +444,11 @@ class NodeSource:
 
 
 HTML_PAGE = r"""<!DOCTYPE html>
-<html lang="zh-Hans">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GUGU G4 节点预览器（WebGPU）</title>
+<title>GUGU G4 node preview (WebGPU)</title>
 <style>
 :root {
   --canvas: #101012;
@@ -482,7 +482,7 @@ html, body {
   height: 100vh;
 }
 
-/* ---------- 顶部栏 ---------- */
+/* ---------- Top bar ---------- */
 header {
   grid-column: 1 / -1;
   display: flex; align-items: center; gap: 10px;
@@ -538,7 +538,7 @@ select {
 }
 select:focus-visible, button:focus-visible { outline: 1.5px solid var(--text-2); outline-offset: 1px; }
 
-/* ---------- 主工作区（左列：纯画布 + 工具条 + 折叠日志 + 状态栏） ---------- */
+/* ---------- Canvas workspace with toolbar, log drawer, and status bar ---------- */
 .workspace {
   display: flex; flex-direction: column;
   min-width: 0; min-height: 0;
@@ -553,7 +553,7 @@ select:focus-visible, button:focus-visible { outline: 1.5px solid var(--text-2);
 .stage-wrap.can-pan { cursor: grab; }
 .stage-wrap.panning { cursor: grabbing; }
 .stage-wrap.dragover::after {
-  content: "释放以载入测试图";
+  content: "Drop to open the test image";
   position: absolute; inset: 12px;
   border: 1.5px dashed var(--text-2); border-radius: 12px;
   background: rgba(16, 16, 18, 0.72);
@@ -571,7 +571,7 @@ canvas#gpuCanvas {
   box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
 }
 
-/* 分屏交互：24px 宽热区，视觉上是一条克制的 1.5px 白线与居中手柄 */
+/* Split view divider with a 24px hit area, 1.5px rule, and centered handle */
 .split-hit {
   position: absolute; top: 0; bottom: 0; width: 24px;
   transform: translateX(-50%);
@@ -615,7 +615,7 @@ canvas#gpuCanvas {
 }
 .pill.warn { color: #f6b37f; border-color: rgba(224, 120, 36, 0.45); }
 
-/* 画布下方独立工具条：绝不遮挡画面 */
+/* Place the toolbar below the canvas to keep the image clear */
 .stage-bar {
   height: 40px; flex-shrink: 0;
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
@@ -656,7 +656,7 @@ canvas#gpuCanvas {
   margin-left: 4px;
 }
 
-/* 可折叠日志抽屉 + 底部单行状态栏 */
+/* Collapsible log drawer and one-line status bar */
 .console-drawer {
   display: none; flex-direction: column; height: 168px; flex-shrink: 0;
   background: #0e0f12; border-top: 1px solid var(--sep);
@@ -693,7 +693,7 @@ canvas#gpuCanvas {
 .log-toggle:hover { background: var(--raised); color: var(--text); }
 .log-toggle.has-err { color: #ff8e75; }
 
-/* ---------- 右侧参数面板 ---------- */
+/* ---------- Parameter panel ---------- */
 aside {
   background: var(--bg); border-left: 1px solid var(--sep);
   display: flex; flex-direction: column; min-height: 0;
@@ -726,7 +726,7 @@ aside {
 .ctrl.dragging .val { color: var(--text); }
 .ctrl .desc { font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
 
-/* 自定义细轨滑块（复刻 DESIGN.md 中性灰白） */
+/* Thin-track neutral gray slider */
 .ctrl input[type="range"] {
   -webkit-appearance: none; appearance: none;
   width: 100%; height: 18px; background: transparent; cursor: pointer; margin: 0;
@@ -750,7 +750,7 @@ aside {
   background: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
-/* 颜色控件：hex 与色块紧挨成一组右对齐 */
+/* Right-align the hex value and swatch together */
 .color-field {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 2px 3px 2px 8px; border-radius: 7px;
@@ -767,7 +767,7 @@ aside {
   opacity: 0; cursor: pointer; border: none; padding: 0;
 }
 
-/* DESIGN.md 灰白胶囊开关 */
+/* Neutral gray pill switch */
 .toggle {
   position: relative; display: inline-flex; align-items: center;
   width: 36px; height: 20px; border-radius: 999px;
@@ -781,7 +781,7 @@ aside {
 .toggle.on { background: var(--text); }
 .toggle.on::after { transform: translateX(16px); background: var(--bg); }
 
-/* 选项分段条 */
+/* Segmented choices */
 .choice-seg {
   display: flex; width: 100%; background: var(--raised);
   border: 1px solid var(--sep); border-radius: 8px; padding: 2px; gap: 2px;
@@ -808,15 +808,15 @@ aside {
   <header>
     <span class="brand">GUGU</span>
     <span class="slash">/</span>
-    <span class="title" id="nodeTitle">加载中…</span>
+    <span class="title" id="nodeTitle">Loading…</span>
     <span class="meta" id="nodeMeta"></span>
-    <span class="status-chip" id="statusBadge"><span class="status-dot"></span><span id="statusText">初始化</span></span>
+    <span class="status-chip" id="statusBadge"><span class="status-dot"></span><span id="statusText">Starting</span></span>
     <div class="spacer"></div>
-    <select id="variantSelect" title="执行用途"></select>
-    <select id="langSelect" title="界面语言"></select>
-    <button id="reloadBtn" class="ghost" title="重新加载源码与清单 (快捷键 R)">重新加载</button>
-    <button id="coverBtn" class="ghost" disabled title="导出 640×480 无 EXIF 节点封面 (cover.jpg)">节点封面</button>
-    <button id="recipeCoverBtn" class="primary" disabled title="导出 1280×960 无 EXIF 配方封面 (recipe-cover.jpg)，可直接传给 pack_g4.py --wrap-recipe --cover">配方封面</button>
+    <select id="variantSelect" title="Capture use"></select>
+    <select id="langSelect" title="Parameter label language"></select>
+    <button id="reloadBtn" class="ghost" title="Reload source and manifest (R)">Reload</button>
+    <button id="coverBtn" class="ghost" disabled title="Export a 640×480 node cover without EXIF (cover.jpg)">Node cover</button>
+    <button id="recipeCoverBtn" class="primary" disabled title="Export a 1280×960 recipe cover without EXIF for pack_g4.py --wrap-recipe --cover">Recipe cover</button>
   </header>
 
   <section class="workspace">
@@ -824,8 +824,8 @@ aside {
       <div class="stage-note" id="stageNote"></div>
       <div class="viewport" id="viewport">
         <canvas id="gpuCanvas"></canvas>
-        <div class="compare-tag left" id="tagOrig" hidden>原图</div>
-        <div class="compare-tag right" id="tagFx" hidden>效果</div>
+        <div class="compare-tag left" id="tagOrig" hidden>Original</div>
+        <div class="compare-tag right" id="tagFx" hidden>Effect</div>
         <div class="split-hit" id="splitLine" hidden>
           <div class="split-handle" id="splitHandle">⇄</div>
         </div>
@@ -834,22 +834,22 @@ aside {
 
     <div class="stage-bar">
       <div class="bar-group">
-        <button id="pickImgBtn" title="从本机选择测试照片（也可直接拖入画布）">换图…</button>
+        <button id="pickImgBtn" title="Open a test photo or drop it onto the canvas">Open image…</button>
         <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
-        <button id="builtinImgBtn" class="ghost" title="切换回内置摄影色卡测试图">内置色卡</button>
+        <button id="builtinImgBtn" class="ghost" title="Show the built-in photographic test chart">Test chart</button>
       </div>
       <div class="bar-group center">
-        <div class="seg" role="group" aria-label="对比模式">
-          <button id="modeEffectBtn" class="active" title="只看渲染效果">效果</button>
-          <button id="modeSplitBtn" title="左右分屏对比 (快捷键 Space)">分屏</button>
-          <button id="modeOrigBtn" title="只看原图 (按住 \ 键可临时看原图)">原图</button>
+        <div class="seg" role="group" aria-label="Comparison mode">
+          <button id="modeEffectBtn" class="active" title="Show rendered effect">Effect</button>
+          <button id="modeSplitBtn" title="Compare side by side (Space)">Split</button>
+          <button id="modeOrigBtn" title="Show the original (hold \ for a temporary view)">Original</button>
         </div>
       </div>
       <div class="bar-group right">
         <div class="zoom-group">
-          <button id="zoomOutBtn" title="缩小">−</button>
-          <button id="zoomBtn" class="zoom-readout" title="在适应画幅与 100% 间切换（支持滚轮缩放与拖拽平移）">适应</button>
-          <button id="zoomInBtn" title="放大">+</button>
+          <button id="zoomOutBtn" title="Zoom out">−</button>
+          <button id="zoomBtn" class="zoom-readout" title="Toggle Fit and 100%. Scroll to zoom or drag to pan.">Fit</button>
+          <button id="zoomInBtn" title="Zoom in">+</button>
         </div>
         <span class="dim-tag" id="dimLabel"></span>
       </div>
@@ -857,34 +857,34 @@ aside {
 
     <div class="console-drawer" id="consoleDrawer">
       <div class="console-head">
-        <strong>编译与运行日志</strong>
+        <strong>Compile and run log</strong>
         <span class="spacer" style="flex:1"></span>
-        <button id="copyLogBtn" class="ghost" style="padding:2px 8px;font-size:11.5px;">复制</button>
-        <button id="clearLogBtn" class="ghost" style="padding:2px 8px;font-size:11.5px;">清空</button>
-        <button id="closeLogBtn" class="ghost" style="padding:2px 8px;font-size:11.5px;">收起</button>
+        <button id="copyLogBtn" class="ghost" style="padding:2px 8px;font-size:11.5px;">Copy</button>
+        <button id="clearLogBtn" class="ghost" style="padding:2px 8px;font-size:11.5px;">Clear</button>
+        <button id="closeLogBtn" class="ghost" style="padding:2px 8px;font-size:11.5px;">Collapse</button>
       </div>
       <div class="console-body" id="consoleBody"></div>
     </div>
 
     <div class="status-bar">
-      <span id="perfLabel">准备就绪</span>
+      <span id="perfLabel">Ready</span>
       <span class="spacer"></span>
-      <span style="color:var(--text-3)">按住 \ 看原图 · 双击画布缩放</span>
-      <button id="toggleLogBtn" class="log-toggle" title="展开或收起编译与运行日志">日志 (0) ▴</button>
+      <span style="color:var(--text-3)">Hold \ for original · Double-click to zoom</span>
+      <button id="toggleLogBtn" class="log-toggle" title="Toggle the compile and run log">Log (0) ▴</button>
     </div>
   </section>
 
   <aside>
     <div class="aside-head">
-      <strong>参数</strong>
+      <strong>Parameters</strong>
       <div style="display:flex;gap:6px;align-items:center;">
-        <button id="copyParamsBtn" class="ghost" style="padding:3px 8px;font-size:12px;" title="复制当前调好的参数 JSON，可直接保存传给 pack_g4.py --wrap-recipe --params" disabled>复制参数</button>
-        <button id="resetBtn" class="ghost" style="padding:3px 8px;font-size:12px;" disabled>重置默认</button>
+        <button id="copyParamsBtn" class="ghost" style="padding:3px 8px;font-size:12px;" title="Copy parameter JSON for pack_g4.py --wrap-recipe --params" disabled>Copy parameters</button>
+        <button id="resetBtn" class="ghost" style="padding:3px 8px;font-size:12px;" disabled>Reset defaults</button>
       </div>
     </div>
     <div class="aside-body" id="paramsPanel"></div>
-    <div class="aside-foot" title="WebGPU 电脑预览用于 WGSL 排错与快速调参；不含官方内置节点、真实 RAW 显影与宿主 AI 模型输入，最终画质与四用途请扫码导入 iPhone 实拍验收。">
-      桌面 WebGPU 调试 · 实拍请以 iPhone 为准
+    <div class="aside-foot" title="Debug WGSL and tune parameters in WebGPU. Verify the final image and all four capture uses in GUGU on iPhone.">
+      WebGPU preview · Verify captures on iPhone
     </div>
   </aside>
 </div>
@@ -898,7 +898,7 @@ let errorLogCount = 0;
 function updateLogToggle() {
   const open = $("consoleDrawer").classList.contains("open");
   const btn = $("toggleLogBtn");
-  btn.textContent = `日志 (${logBuffer.length}) ${open ? "▾" : "▴"}`;
+  btn.textContent = `Log (${logBuffer.length}) ${open ? "▾" : "▴"}`;
   btn.classList.toggle("has-err", errorLogCount > 0);
 }
 function setLogDrawer(open) {
@@ -935,7 +935,7 @@ function setStatus(kind, text, canExportCover = false) {
   $("viewport").style.visibility = kind === "err" ? "hidden" : "";
 }
 
-// ---------- Float16 编码（IEEE 754 binary16，无进位丢失） ----------
+// ---------- Float16 encoding (IEEE 754 binary16, preserving rounding carry) ----------
 const f32View = new Float32Array(1);
 const u32View = new Uint32Array(f32View.buffer);
 function f32ToF16(val) {
@@ -959,7 +959,7 @@ function f32ArrayToF16(src, { rejectNonFinite = false } = {}) {
   for (let i = 0; i < src.length; i++) {
     const h = f32ToF16(src[i]);
     if (rejectNonFinite && (h & 0x7c00) === 0x7c00) {
-      throw new Error(`样本量化到 rgba16float 后成为非有限值（索引 ${i}，原值 ${src[i]}）`);
+      throw new Error(`Sample ${i} (${src[i]}) becomes non-finite in rgba16float`);
     }
     out[i] = h;
   }
@@ -994,7 +994,7 @@ function rec2020ToHex(rgba) {
   return "#" + [r, g, b].map((v) => linearToSrgbByte(v).toString(16).padStart(2, "0")).join("");
 }
 
-// ---------- 辅助 WGSL：输入转换（sRGB RGBA8 -> 预乘线性 Rec.2020 rgba32float）与显示输出 ----------
+// ---------- WGSL helpers for converting sRGB RGBA8 to premultiplied linear Rec.2020 rgba32float and displaying the result ----------
 const INGEST_WGSL = `
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
 @group(0) @binding(1) var dstTex: texture_storage_2d<rgba32float, write>;
@@ -1020,7 +1020,7 @@ fn ingest(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 `;
 
-// 按节点规范 SDR 交付规则：将预乘输出合成到黑色底面并转 sRGB，配合 opaque Canvas。
+// For SDR, composite the premultiplied output over black and convert to sRGB for the opaque canvas.
 const PRESENT_WGSL = `
 struct Uniforms { splitX: f32, splitOn: u32, _p0: u32, _p1: u32 };
 @group(0) @binding(0) var origTex: texture_2d<f32>;
@@ -1074,7 +1074,7 @@ const DATA_FIXED_BYTES = {
   "depth.map": 64, "motion.vectors": 64, "text.raster": 32, "recipe.input": 64, "recipe.rawExposure": 16,
 };
 
-// 支持 WGSL 嵌套块注释（/* /* */ */）与行注释剥离
+// Strip WGSL line comments and nested block comments.
 function stripWgslComments(src) {
   let out = "";
   let i = 0;
@@ -1121,7 +1121,7 @@ function parseCubeLut(text) {
     const line = raw.split("#")[0].trim();
     if (!line) continue;
     if (line.startsWith("LUT_1D_SIZE")) {
-      throw new Error("不支持 1D .cube LUT（G4 仅接受 3D LUT）");
+      throw new Error("G4 only supports 3D .cube LUTs");
     }
     if (line.startsWith("LUT_3D_SIZE")) {
       size = parseInt(line.split(/\s+/)[1], 10);
@@ -1130,14 +1130,14 @@ function parseCubeLut(text) {
     if (line.startsWith("DOMAIN_MIN")) {
       const vals = line.split(/\s+/).slice(1).map(Number);
       if (vals.length !== 3 || vals.some((v) => v !== 0)) {
-        throw new Error(`不支持非默认 DOMAIN_MIN：${line}`);
+        throw new Error(`Non-default DOMAIN_MIN is unsupported: ${line}`);
       }
       continue;
     }
     if (line.startsWith("DOMAIN_MAX")) {
       const vals = line.split(/\s+/).slice(1).map(Number);
       if (vals.length !== 3 || vals.some((v) => v !== 1)) {
-        throw new Error(`不支持非默认 DOMAIN_MAX：${line}`);
+        throw new Error(`Non-default DOMAIN_MAX is unsupported: ${line}`);
       }
       continue;
     }
@@ -1146,7 +1146,7 @@ function parseCubeLut(text) {
     if (parts.length >= 3 && parts.every(Number.isFinite)) rows.push(parts);
   }
   if (!(size >= 2 && size <= 65) || rows.length !== size * size * size) {
-    throw new Error(`.cube 文件无效（LUT_3D_SIZE=${size}，样本数=${rows.length}）`);
+    throw new Error(`Invalid .cube file (LUT_3D_SIZE=${size}, samples=${rows.length})`);
   }
   const f32 = new Float32Array(size * size * size * 4);
   for (let i = 0; i < rows.length; i++) {
@@ -1219,16 +1219,16 @@ function makeBuiltinTestImage() {
   return c;
 }
 
-// ---------- 全局状态与串行渲染协调器 ----------
+// ---------- Preview state and render scheduling ----------
 let device, context, canvasFormat;
 let ingestPipeline, presentPipeline, presentUniformBuf, nearestSampler, linearSampler;
 let zeroTex2d, zeroTex16f;
 
 let descriptor = null;
-let currentLang = "zh-Hans";
+let currentLang = "en";
 let currentVariant = "preview";
 let paramValues = {};
-let userPhotoFiles = Object.create(null); // paramId -> { tex16f, blob }，贴图取自导出的同一份画布编码。
+let userPhotoFiles = Object.create(null); // paramId -> { tex16f, blob }. Use the same encoded canvas image for texture upload and export.
 const pendingPhotoChanges = new Map();
 let photoRevision = 0;
 let resettingParams = false;
@@ -1245,7 +1245,7 @@ let inputW = 0, inputH = 0, outputW = 0, outputH = 0;
 let compareMode = "effect"; // "effect" | "split" | "original"
 let holdOriginal = false;
 let splitRatio = 0.5;
-let zoomScale = null; // null 表示适应画幅；数值为相对像素倍率 (0.25 ~ 4.0)
+let zoomScale = null; // null fits the frame. A number is the pixel zoom scale (0.25 to 4).
 let panX = 0, panY = 0;
 let lastDispW = 0, lastDispH = 0;
 
@@ -1266,14 +1266,14 @@ function waitIdle() {
 
 async function initWebGPU() {
   if (!navigator.gpu) {
-    setStatus("err", "无 WebGPU");
-    log("err", "当前浏览器未开启或不支持 WebGPU。请使用最新版 Chrome、Edge 或 Safari 26+。");
+    setStatus("err", "WebGPU unavailable");
+    log("err", "Enable WebGPU or use a supported version of Chrome, Edge, or Safari 26+.");
     throw new Error("WebGPU unavailable");
   }
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) {
-    setStatus("err", "无 GPU 适配器");
-    log("err", "未能获取 WebGPU 适配器。");
+    setStatus("err", "No GPU adapter");
+    log("err", "Could not get a WebGPU adapter.");
     throw new Error("No GPUAdapter");
   }
   const requiredLimits = {};
@@ -1282,12 +1282,12 @@ async function initWebGPU() {
   }
   device = await adapter.requestDevice({ requiredLimits });
   device.addEventListener("uncapturederror", (ev) => {
-    setStatus("err", "GPU 验证错误");
-    log("err", `WebGPU 未捕获错误：${ev.error?.message || ev.error}`);
+    setStatus("err", "GPU validation error");
+    log("err", `Uncaught WebGPU error: ${ev.error?.message || ev.error}`);
   });
   device.lost.then((info) => {
-    setStatus("err", "GPU 丢失");
-    log("err", `WebGPU 设备丢失：${info.message}`);
+    setStatus("err", "GPU device lost");
+    log("err", `WebGPU device lost: ${info.message}`);
   });
   const canvas = $("gpuCanvas");
   context = canvas.getContext("webgpu");
@@ -1341,7 +1341,7 @@ function isCompatibleSavedValue(param, val) {
   return true;
 }
 
-// 严格按 G4 规范：param.control.visibleWhen = { parameter: "<choiceId>", values: [...] }
+// The G4 visibility rule uses param.control.visibleWhen = { parameter: "<choiceId>", values: [...] }
 function isParamVisible(param) {
   const cond = param.control?.visibleWhen;
   if (!cond) return true;
@@ -1384,8 +1384,8 @@ function buildParamsUI() {
   panel.innerHTML = "";
   const params = descriptor.manifest.parameters || [];
   const exportsPhotos = params.some((p) => p.type === "material" && p.kind === "image" && p.control && userPhotoFiles[p.id]);
-  $("copyParamsBtn").textContent = exportsPhotos ? "导出参数和叠加图" : "复制参数";
-  $("copyParamsBtn").title = exportsPhotos ? "下载含所选叠加图的 params.json，供配方打包" : "复制当前参数 JSON，供配方打包";
+  $("copyParamsBtn").textContent = exportsPhotos ? "Export parameters and overlays" : "Copy parameters";
+  $("copyParamsBtn").title = exportsPhotos ? "Download params.json with selected overlays for packaging" : "Copy parameter JSON for packaging";
   let lastGroup = null;
   for (const p of params) {
     if (!p.control) continue;
@@ -1432,7 +1432,7 @@ function buildParamsUI() {
         scheduleRender();
       };
       lbl.classList.add("resettable");
-      lbl.title = "双击恢复默认值";
+      lbl.title = "Double-click to reset the value";
       lbl.ondblclick = resetSingle;
       inp.ondblclick = resetSingle;
       inp.addEventListener("pointerdown", () => wrap.classList.add("dragging"));
@@ -1513,7 +1513,7 @@ function buildParamsUI() {
       field.append(code, swatch);
       row.appendChild(field);
       lbl.classList.add("resettable");
-      lbl.title = "双击恢复默认颜色";
+      lbl.title = "Double-click to reset the color";
       lbl.ondblclick = () => {
         paramValues[p.id] = defaultValueOf(p);
         const dh = rec2020ToHex(paramValues[p.id]);
@@ -1551,13 +1551,13 @@ function buildParamsUI() {
       const btnRow = document.createElement("div");
       btnRow.style.display = "flex"; btnRow.style.gap = "6px";
       const pick = document.createElement("button");
-      pick.textContent = userPhotoFiles[p.id] ? "更换照片" : "选择叠加图";
+      pick.textContent = userPhotoFiles[p.id] ? "Change photo" : "Choose overlay";
       const clr = document.createElement("button");
       clr.className = "ghost";
-      clr.textContent = "清除";
+      clr.textContent = "Clear";
       const changing = pendingPhotoChanges.has(p.id);
       clr.disabled = !userPhotoFiles[p.id] && !changing;
-      valSpan.textContent = changing ? "处理中" : userPhotoFiles[p.id] ? "已选" : "未选";
+      valSpan.textContent = changing ? "Processing" : userPhotoFiles[p.id] ? "Selected" : "Unselected";
       pick.onclick = () => {
         const whenOpened = photoRevision;
         const fi = document.createElement("input");
@@ -1571,7 +1571,7 @@ function buildParamsUI() {
       btnRow.append(pick, clr);
       wrap.appendChild(btnRow);
     } else {
-      valSpan.textContent = `(${p.type} 暂用默认值)`;
+      valSpan.textContent = `(${p.type} uses its default in preview)`;
     }
 
     if (p.control.description) {
@@ -1583,7 +1583,7 @@ function buildParamsUI() {
     panel.appendChild(wrap);
   }
   if (!panel.children.length) {
-    panel.innerHTML = `<div class="desc">该节点没有公开控件参数。</div>`;
+    panel.innerHTML = `<div class="desc">This node has no adjustable controls.</div>`;
   }
   updateResetButtonState();
 }
@@ -1606,7 +1606,7 @@ async function changeOverlayPhoto(spec, file) {
     else delete userPhotoFiles[spec.id];
     selected = null;
   } catch (err) {
-    if (isCurrent()) log("err", `叠加图未选用：${err.message}`);
+    if (isCurrent()) log("err", `Could not use the overlay: ${err.message}`);
   } finally {
     selected?.tex16f.destroy();
     if (isCurrent()) {
@@ -1619,14 +1619,14 @@ async function changeOverlayPhoto(spec, file) {
 
 async function prepareOverlayPhoto(file, spec, isCurrent) {
   const maxBytes = 64 * 1024 * 1024;
-  if (file.size > maxBytes) throw new Error("单张图片不能超过 64 MiB");
+  if (file.size > maxBytes) throw new Error("One image cannot exceed 64 MiB");
   const original = await createImageBitmap(file, { imageOrientation: "from-image" });
   let blob;
   try {
     if (!isCurrent()) return;
     const { width, height } = original;
     if (Math.max(width, height) > Math.min(8192, device.limits.maxTextureDimension2D) || width * height > 50000000) {
-      throw new Error("图片超过可用纹理尺寸或 5000 万像素");
+      throw new Error("Image exceeds the texture size limit or 50 million pixels");
     }
     const canvas = new OffscreenCanvas(width, height);
     const ctx = canvas.getContext("2d", { colorSpace: "srgb" });
@@ -1637,14 +1637,14 @@ async function prepareOverlayPhoto(file, spec, isCurrent) {
       if (type === "image/jpeg") {
         const pixels = ctx.getImageData(0, 0, width, height).data;
         for (let i = 3; i < pixels.length; i += 4) {
-          if (pixels[i] !== 255) throw new Error("此节点可用的编码无法保留透明像素，请选择不透明图片");
+          if (pixels[i] !== 255) throw new Error("Select an opaque image. The accepted formats cannot preserve transparency");
         }
       }
       const encoded = await canvas.convertToBlob({ type, quality: 0.97 });
       if (!isCurrent()) return;
       if (encoded.type === type && encoded.size <= maxBytes) { blob = encoded; break; }
     }
-    if (!blob) throw new Error("浏览器无法用节点接受的格式在 64 MiB 内编码此图");
+    if (!blob) throw new Error("The browser could not encode this image in an accepted format within 64 MiB");
   } finally {
     original.close();
   }
@@ -1686,7 +1686,7 @@ async function setInputImage(source, { closeBitmap = false } = {}) {
     const w = source.width, h = source.height;
     const maxDim = device.limits.maxTextureDimension2D;
     if (w > maxDim || h > maxDim) {
-      throw new Error(`测试图尺寸 ${w}×${h} 超过当前 WebGPU 纹理上限 ${maxDim}`);
+      throw new Error(`Test image ${w}×${h} exceeds the WebGPU texture limit ${maxDim}`);
     }
     const tmpTex = device.createTexture({
       size: [w, h, 1],
@@ -1740,8 +1740,8 @@ async function compileAllShaders() {
     if (prog.type !== "wgsl") continue;
     const raw = descriptor.shaders[name];
     if (raw == null) {
-      compiledPrograms.set(name, { name, error: `缺少着色器文件 shaders/${name}.wgsl` });
-      log("err", `[${name}] 缺少 shaders/${name}.wgsl`);
+      compiledPrograms.set(name, { name, error: `Missing shader shaders/${name}.wgsl` });
+      log("err", `[${name}] Missing shaders/${name}.wgsl`);
       errorCount++;
       continue;
     }
@@ -1760,13 +1760,13 @@ async function compileAllShaders() {
         return `${ln}:${e.linePos} ${e.message}`;
       });
       compiledPrograms.set(name, { name, error: msgs.join("\n") });
-      for (const m of msgs) log("err", `[${name}] WGSL 编译失败: ${m}`);
+      for (const m of msgs) log("err", `[${name}] WGSL compilation failed: ${m}`);
       errorCount++;
     } else {
       const entry = prog.entry || name;
       const wg = parseWorkgroupSize(raw, entry);
       compiledPrograms.set(name, { name, module: mod, workgroupSize: wg, entry });
-      log("ok", `[${name}] WGSL 编译通过 (workgroup ${wg.join("×")})`);
+      log("ok", `[${name}] WGSL compiled (workgroup ${wg.join("×")})`);
     }
   }
   return errorCount === 0;
@@ -1797,10 +1797,10 @@ function encodeParamFloats(paramNames, preparedMap, dynamicOutputs, notes) {
     }
     const spec = paramSpecs.get(name);
     if (!spec) {
-      // advance / analyze 输出在 MVP 静态预览中补 0.0 占位，确保后续参数下标不错位
+      // advance / analyze use zero placeholders to preserve parameter offsets in still previews
       out.push(0.0);
       if (notes && dynamicOutputs?.has(name)) {
-        notes.add(`动态输出参数 ${name} 在 MVP 静态预览中使用 0.0 占位`);
+        notes.add(`Still preview uses zero for dynamic output ${name}`);
       }
       continue;
     }
@@ -1832,7 +1832,7 @@ function maxOutputDim() {
   return Math.min(16384, device?.limits?.maxTextureDimension2D || 8192);
 }
 
-// prepare 阶段专用帧：规范要求只有 inputSize 与 maximumOutputSize 有效，其余为 0
+// The prepare frame sets inputSize and maximumOutputSize and zeroes all other fields.
 function makePrepareFrameBytes(inW, inH) {
   const buf = new ArrayBuffer(64);
   const f32 = new Float32Array(buf);
@@ -1863,11 +1863,11 @@ async function runWasmPrepare(plan, inW, inH) {
   const prepared = new Map();
   if (!plan.prepare) return prepared;
   const prog = descriptor.manifest.programs[plan.prepare.program];
-  if (!prog || prog.type !== "wasm") throw new Error(`prepare 程序无效：${plan.prepare.program}`);
+  if (!prog || prog.type !== "wasm") throw new Error(`Invalid prepare program: ${plan.prepare.program}`);
   let mod = wasmCache.get(prog.file);
   if (!mod) {
     const resp = await fetch("/wasm-prepare/" + encodeURIComponent(prog.file));
-    if (!resp.ok) throw new Error(`读取 WASM 失败（${prog.file}）：${await resp.text()}`);
+    if (!resp.ok) throw new Error(`Could not read WASM (${prog.file}): ${await resp.text()}`);
     mod = await WebAssembly.compile(await resp.arrayBuffer());
     wasmCache.set(prog.file, mod);
   }
@@ -1878,13 +1878,13 @@ async function runWasmPrepare(plan, inW, inH) {
   let timeout;
   try {
     const outputs = await new Promise((resolve, reject) => {
-      timeout = setTimeout(() => reject(new Error("WASM prepare 超过预览执行时限（2 秒）")), 2000);
+      timeout = setTimeout(() => reject(new Error("WASM prepare exceeded the two-second preview timeout")), 2000);
       worker.onmessage = ({ data }) => {
         if (data.error !== undefined) reject(new Error(data.error));
         else resolve(data.outputs);
       };
-      worker.onerror = ({ message }) => reject(new Error(message || "WASM 预览执行失败"));
-      worker.onmessageerror = () => reject(new Error("WASM 预览结果无法读取"));
+      worker.onerror = ({ message }) => reject(new Error(message || "WASM preview failed"));
+      worker.onmessageerror = () => reject(new Error("Could not read the WASM preview result"));
       worker.postMessage({ mod, frame, params, outNames });
     });
     for (let i = 0; i < outNames.length; i++) {
@@ -1901,9 +1901,9 @@ function resolveStrictInt(val, prepared, minVal, maxVal, label) {
   let num;
   if (typeof val === "number") num = val;
   else if (typeof val === "string" && prepared.has(val)) num = prepared.get(val);
-  else throw new Error(`${label} 引用了未知数值：${val}`);
+  else throw new Error(`${label} references an unknown numeric value: ${val}`);
   if (!Number.isFinite(num) || !Number.isInteger(num) || num < minVal || num > maxVal) {
-    throw new Error(`${label} 值无效（${num}，允许整数范围 ${minVal}…${maxVal}）`);
+    throw new Error(`${label} must be an integer in ${minVal}…${maxVal}, found ${num}`);
   }
   return num;
 }
@@ -1927,22 +1927,22 @@ async function resolveMaterialResource(spec, prepared) {
       }
     }
     if (!Number.isInteger(rawIdx) || rawIdx < 0 || rawIdx >= ref.items.length) {
-      throw new Error(`索引材料 ${spec.id} 下标越界：${rawIdx}（候选数 ${ref.items.length}）`);
+      throw new Error(`Indexed material ${spec.id} is out of range: ${rawIdx} for ${ref.items.length} items`);
     }
     ref = ref.items[rawIdx];
   }
   const path = typeof ref === "string" ? ref : ref?.path;
   const layout = typeof ref === "object" ? ref?.layout : null;
-  if (!path) throw new Error(`材料 ${spec.id} 缺少路径`);
+  if (!path) throw new Error(`Material ${spec.id} is missing a path`);
   const key = `${spec.kind}|${path}|${layout || ""}`;
   if (materialCache.has(key)) return materialCache.get(key);
 
   let item;
   if (spec.kind === "buffer") {
     const resp = await fetch("/asset/" + encodeURIComponent(path));
-    if (!resp.ok) throw new Error(`加载材料失败：${path}`);
+    if (!resp.ok) throw new Error(`Could not load material: ${path}`);
     const rawBytes = new Uint8Array(await resp.arrayBuffer());
-    if (rawBytes.byteLength % 4 !== 0) throw new Error(`buffer 材料长度须为 4 的倍数：${path}`);
+    if (rawBytes.byteLength % 4 !== 0) throw new Error(`Buffer material length must be a multiple of four bytes: ${path}`);
     const padded = Math.max(16, rawBytes.byteLength);
     const staged = new Uint8Array(padded);
     staged.set(rawBytes);
@@ -1951,7 +1951,7 @@ async function resolveMaterialResource(spec, prepared) {
     item = { type: "buffer", resource: buf };
   } else if (spec.kind === "image") {
     const resp = await fetch("/asset/" + encodeURIComponent(path));
-    if (!resp.ok) throw new Error(`加载图像材料失败：${path}`);
+    if (!resp.ok) throw new Error(`Could not load image material: ${path}`);
     const bmp = await createImageBitmap(await resp.blob());
     let tex;
     try {
@@ -1962,7 +1962,7 @@ async function resolveMaterialResource(spec, prepared) {
     item = { type: "tex2d-filter", resource: tex };
   } else if (spec.kind === "numericImage") {
     const resp = await fetch("/decode/numeric-png?path=" + encodeURIComponent(path));
-    if (!resp.ok) throw new Error(`解码 numericImage 失败：${await resp.text()}`);
+    if (!resp.ok) throw new Error(`Could not decode numericImage: ${await resp.text()}`);
     const w = Number(resp.headers.get("X-Width"));
     const h = Number(resp.headers.get("X-Height"));
     const f32 = new Float32Array(await resp.arrayBuffer());
@@ -1973,11 +1973,11 @@ async function resolveMaterialResource(spec, prepared) {
     let size, f32;
     if (path.toLowerCase().endsWith(".cube")) {
       const resp = await fetch("/asset/" + encodeURIComponent(path));
-      if (!resp.ok) throw new Error(`加载 .cube 失败：${path}`);
+      if (!resp.ok) throw new Error(`Could not load .cube: ${path}`);
       ({ size, f32 } = parseCubeLut(await resp.text()));
     } else {
       const resp = await fetch(`/decode/png-lut?path=${encodeURIComponent(path)}&layout=${encodeURIComponent(layout || "")}`);
-      if (!resp.ok) throw new Error(`解码 PNG LUT 失败：${await resp.text()}`);
+      if (!resp.ok) throw new Error(`Could not decode PNG LUT: ${await resp.text()}`);
       size = Number(resp.headers.get("X-Lut-Size"));
       f32 = new Float32Array(await resp.arrayBuffer());
     }
@@ -1991,7 +1991,7 @@ async function resolveMaterialResource(spec, prepared) {
     device.queue.writeTexture({ texture: tex }, f16, { bytesPerRow: size * 8, rowsPerImage: size }, [size, size, size]);
     item = { type: "tex3d-filter", resource: tex };
   } else {
-    throw new Error(`暂不支持的材料类型：${spec.kind}`);
+    throw new Error(`Unsupported material type: ${spec.kind}`);
   }
   materialCache.set(key, item);
   return item;
@@ -2011,9 +2011,9 @@ function previewData(semantic, notes) {
     u32[0] = 1; u32[1] = 1; u32[2] = 1; f32[4] = 1.0;
   } else if (semantic === "capture.random") {
     u32[0] = 1; f32[4] = 0.37; f32[5] = 0.73; f32[6] = 0.19; f32[7] = 0.83;
-    notes.add("capture.random 使用桌面预览固定样值");
+    notes.add("The preview uses fixed sample values for capture.random");
   } else if (semantic === "capture.datetime") {
-    notes.add("capture.datetime 使用电脑当前时间");
+    notes.add("The preview uses the computer clock for capture.datetime");
     const d = new Date();
     const sec = Math.floor(d.getTime() / 1000);
     const i32 = new Int32Array(ab);
@@ -2059,13 +2059,13 @@ function findAdvanceOrAnalyzeBufferBytes(refName, plan) {
       if (b.id === bufName) {
         const limit = b.maximumBytes;
         if (!Number.isInteger(limit) || limit < 16 || limit > (16 << 20) || limit % 16 !== 0) {
-          throw new Error(`${refName}.maximumBytes 须为 16 字节至 16 MiB 之间的 16 的倍数`);
+          throw new Error(`${refName}.maximumBytes must be a multiple of 16 bytes between 16 bytes and 16 MiB`);
         }
         return 16 + limit;
       }
     }
   }
-  throw new Error(`找不到动态缓冲声明：${refName}`);
+  throw new Error(`Dynamic buffer declaration not found: ${refName}`);
 }
 
 function getOrCreateComputePipeline(progInfo, outFormat, imageSlots, materialSlots, dataSlots) {
@@ -2152,11 +2152,11 @@ function resolvePreviewInputs(manifest, variant, paramById, notes) {
     const active = enabled.has(cap.alias) && !cap.whenNonzero?.every(zero) && !cap.requiredBy?.every(zero);
     const payload = active ? previewData(cap.semantic, notes) : null;
     data.set(cap.alias, { semantic: cap.semantic, payload });
-    // 照片用途的触摸通道就绪，但没有事件。事件只供 advance 读取。
+    // The photo touch channel is ready with no events. Only advance reads events.
     if (payload || (active && cap.semantic === "touch" && currentVariant === "photo")) continue;
     for (const id of cap.requiredBy || []) ineffective.add(id);
     if (!active) continue;
-    notes.add(`电脑未提供 ${cap.semantic}（${cap.missing}）`);
+    notes.add(`The preview has no ${cap.semantic} input (${cap.missing})`);
     if (cap.missing === "reject") rejected.push(cap.semantic);
     if (cap.missing === "bypass") bypassed.push(cap.semantic);
   }
@@ -2181,9 +2181,9 @@ function checkColorDomainNotice(notes) {
     inputDomain = cd.cases[paramValues[cd.byParameter]]?.input;
   }
   if (inputDomain === "scene") {
-    notes.add("此节点期望场景参考（scene）输入；电脑预览直接输入显示参考图，未执行宿主自动参考域桥接");
+    notes.add("This node expects scene-referred input. The preview supplies a display-referred image without host domain conversion.");
   } else if ((m.parameters || []).some((p) => p.control?.encodings)) {
-    notes.add("此节点含 LUT 编码声明；电脑预览不执行宿主自动参考域桥接，色彩请以 iPhone 实拍为准");
+    notes.add("This node declares LUT encodings. The preview omits host domain conversion. Verify color with an iPhone capture.");
   }
 }
 
@@ -2208,34 +2208,34 @@ async function renderFrame() {
   try {
     const m = descriptor.manifest;
     const variant = (m.variants || {})[currentVariant];
-    if (!variant) throw new Error(`缺少用途变体：${currentVariant}`);
+    if (!variant) throw new Error(`Missing variant for use: ${currentVariant}`);
     const plan = (m.execution || {})[variant.plan];
-    if (!plan) throw new Error(`缺少执行计划：${variant.plan}`);
+    if (!plan) throw new Error(`Missing execution plan: ${variant.plan}`);
 
     const paramById = new Map((m.parameters || []).map((p) => [p.id, p]));
     const inputs = resolvePreviewInputs(m, variant, paramById, notes);
     const unselected = hasBlockingUnselectedPhoto();
     if (!unselected && !inputs.zeroPass && inputs.rejected.length) {
-      throw new Error(`当前用途缺少 ${inputs.rejected.join("、")}，按 reject 无法生成画面，请在手机上验证。`);
+      throw new Error(`Required inputs unavailable for this use: ${inputs.rejected.join(", ")}. Verify in GUGU on a phone.`);
     }
     if (inputs.zeroPass || unselected || inputs.bypassed.length) {
       if (outputTex && outputTex !== inputTex) outputTex.destroy();
       outputTex = inputTex;
       outputW = inputW; outputH = inputH;
       const canExportCover = notes.size === 0;
-      if (unselected) notes.add(`未选叠加图（${t(unselected.control?.title || unselected.id)}），按规范直通原图`);
-      else if (inputs.zeroPass) notes.add("命中 passthroughWhenZero，当前直通原图");
-      else notes.add(`${inputs.bypassed.join("、")} 缺失，按 bypass 显示原图`);
+      if (unselected) notes.add(`No overlay selected for ${t(unselected.control?.title || unselected.id)}. Showing the original.`);
+      else if (inputs.zeroPass) notes.add("passthroughWhenZero applies. Showing the original.");
+      else notes.add(`Missing ${inputs.bypassed.join(", ")}. Showing the original under the bypass policy.`);
       updateNotes(notes);
       presentToCanvas();
-      setStatus("ok", "直通", canExportCover);
-      $("perfLabel").textContent = `直通 · ${(performance.now() - t0).toFixed(1)} ms`;
+      setStatus("ok", "Pass-through", canExportCover);
+      $("perfLabel").textContent = `Pass-through · ${(performance.now() - t0).toFixed(1)} ms`;
       return;
     }
 
     checkColorDomainNotice(notes);
     if (plan.advance || Object.keys(plan.history || {}).length) {
-      notes.add("电脑只预览单帧：history 从零开始，advance 的输出以零占位");
+      notes.add("Single-frame preview initializes history and advance outputs to zero");
     }
     const maxD = maxOutputDim();
     const prepared = await runWasmPrepare(plan, inputW, inputH);
@@ -2294,14 +2294,14 @@ async function renderFrame() {
     for (const step of plan.steps || []) {
       const progDef = m.programs[step.program];
       if (!progDef || progDef.type !== "wgsl") {
-        notes.add(`跳过非 GPU 步骤：${step.program}（MVP 暂未执行照片 WASM analyze）`);
+        notes.add(`Preview skips the photo-only WASM analysis step ${step.program}`);
         continue;
       }
       const progInfo = compiledPrograms.get(step.program);
-      if (!progInfo || progInfo.error) throw new Error(`程序 ${step.program} 编译未通过`);
+      if (!progInfo || progInfo.error) throw new Error(`Program ${step.program} did not compile`);
 
       let outRes = resources.get(step.output);
-      if (!outRes) throw new Error(`步骤输出不存在：${step.output}`);
+      if (!outRes) throw new Error(`Step output not found: ${step.output}`);
 
       const repeatCount = step.repeat != null ? resolveStrictInt(step.repeat, prepared, 0, 64, `${step.program}.repeat`) : 1;
       if (repeatCount === 0) continue;
@@ -2324,7 +2324,7 @@ async function renderFrame() {
         if (inp.startsWith("data.")) {
           const alias = inp.slice(5);
           const cap = inputs.data.get(alias);
-          if (!cap || !DATA_FIXED_BYTES[cap.semantic]) throw new Error(`未知的运行数据：${alias}`);
+          if (!cap || !DATA_FIXED_BYTES[cap.semantic]) throw new Error(`Unrecognized runtime input: ${alias}`);
           const db = makeDataBinding(cap.semantic, cap.payload);
           bufsToDestroy.push(db.buf);
           dataSlots.push(db);
@@ -2335,7 +2335,7 @@ async function renderFrame() {
             dynamicBuffers.set(inp, buf);
             bufsToDestroy.push(buf);
           }
-          notes.add(`输入 ${inp} 在 MVP 静态预览中使用零缓冲占位`);
+          notes.add(`Still preview uses a zero buffer for input ${inp}`);
           dataSlots.push({ buf: dynamicBuffers.get(inp), tex: null });
         }
       }
@@ -2350,11 +2350,11 @@ async function renderFrame() {
             imageSlots.push(res);
             if (inp === step.output && inp.startsWith("history.")) selfFeedbackHistory = true;
           } else {
-            throw new Error(`步骤 ${step.program} 的图像输入不存在：${inp}`);
+            throw new Error(`Step ${step.program} references a missing image input: ${inp}`);
           }
         }
 
-        // 若同一步既读又写同一 history，创建独立写入目标避免 WebGPU 同贴图读写冲突
+        // Use a separate output when a step reads and writes the same history texture.
         let writeRes = outRes;
         if (selfFeedbackHistory) {
           const hName = step.output.slice("history.".length);
@@ -2433,17 +2433,17 @@ async function renderFrame() {
 
     if (valErr || oomErr) {
       const msg = (valErr || oomErr).message;
-      setStatus("err", "GPU 验证失败");
-      log("err", `WebGPU 执行错误：${msg}`);
+      setStatus("err", "GPU validation failed");
+      log("err", `WebGPU runtime error: ${msg}`);
       updateNotes(notes);
       return;
     }
 
     updateNotes(notes);
     presentToCanvas();
-    if (notes.size) setStatus("warn", "近似预览，请上机确认");
-    else setStatus("ok", "单帧预览完成", true);
-    $("perfLabel").textContent = `${currentVariant} (${variant.plan}) · ${plan.steps.length} 步 · ${(performance.now() - t0).toFixed(1)} ms`;
+    if (notes.size) setStatus("warn", "Approximate preview");
+    else setStatus("ok", "Preview ready", true);
+    $("perfLabel").textContent = `${currentVariant} (${variant.plan}) · ${plan.steps.length} steps · ${(performance.now() - t0).toFixed(1)} ms`;
   } catch (err) {
     if (pushedScopes) {
       await device.popErrorScope().catch(() => {});
@@ -2451,8 +2451,8 @@ async function renderFrame() {
     }
     updateNotes(notes);
     $("perfLabel").textContent = "";
-    setStatus("err", "执行失败");
-    log("err", `渲染失败: ${err.message || err}`);
+    setStatus("err", "Execution failed");
+    log("err", `Render failed: ${err.message || err}`);
   } finally {
     tempToDestroy.forEach((tx) => tx.destroy());
     bufsToDestroy.forEach((b) => b.destroy());
@@ -2550,7 +2550,7 @@ function layoutCanvas() {
   if (isSplit) line.style.left = (splitRatio * 100) + "%";
   $("tagOrig").hidden = !(isSplit || mode === "original");
   $("tagFx").hidden = !isSplit;
-  $("zoomBtn").textContent = zoomScale == null ? "适应" : `${Math.round(scale * 100)}%`;
+  $("zoomBtn").textContent = zoomScale == null ? "Fit" : `${Math.round(scale * 100)}%`;
 }
 
 function setZoom(nextScale) {
@@ -2586,12 +2586,12 @@ function canvasToJpegBlob(canvas, quality) {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
 }
 
-async function exportCoverJpeg(cw = 640, ch = 480, filename = "cover.jpg", label = "节点封面") {
+async function exportCoverJpeg(cw = 640, ch = 480, filename = "cover.jpg", label = "node cover") {
   const revision = photoRevision;
   await waitIdle();
   if (revision !== photoRevision || $("coverBtn").disabled || isReloading || !outputTex) return;
   const src = $("gpuCanvas");
-  // 同一同步帧内切回纯效果模式重绘并立即复制到 2D Canvas，避免 WebGPU swapchain 在 await 后被清空。
+  // Draw in effect-only mode and copy to a 2D canvas before yielding. The swapchain texture may expire after await.
   const prevMode = compareMode;
   const prevHold = holdOriginal;
   compareMode = "effect";
@@ -2600,7 +2600,7 @@ async function exportCoverJpeg(cw = 640, ch = 480, filename = "cover.jpg", label
   if (!src.width || !src.height) {
     compareMode = prevMode;
     holdOriginal = prevHold;
-    log("warn", "画布尚未生成有效画面，无法导出封面。");
+    log("warn", "Render a valid frame before exporting the cover.");
     return;
   }
 
@@ -2632,10 +2632,10 @@ async function exportCoverJpeg(cw = 640, ch = 480, filename = "cover.jpg", label
   }
   if (!blob) return;
   if (blob.size > 512 * 1024) {
-    log("warn", `${filename} 体积 ${blob.size} bytes 超过 512 KiB 上限，请换图或用工具压缩后再打包。`);
+    log("warn", `${filename} is ${blob.size} bytes, above the 512 KiB limit. Choose another image or compress it before packaging.`);
   }
   downloadBlob(blob, filename);
-  log("ok", `已导出无 EXIF ${label} ${filename}（${cw}×${ch}，${blob.size} bytes）`);
+  log("ok", `Exported ${label} ${filename} (${cw}×${ch}, ${blob.size} bytes) without EXIF`);
 }
 
 function downloadBlob(blob, filename) {
@@ -2662,9 +2662,9 @@ async function copyCurrentParamsJson() {
   }
   if (photos.length) {
     try {
-      if (photos.length > 64) throw new Error("手机最多接受 64 个节点参数");
+      if (photos.length > 64) throw new Error("GUGU supports up to 64 photo parameters");
       if (photos.reduce((sum, [, blob]) => sum + blob.size, 0) > 256 * 1024 * 1024) {
-        throw new Error("叠加图合计超过配方的 256 MiB 上限");
+        throw new Error("Overlays exceed the 256 MiB recipe limit");
       }
       for (const [id, blob] of photos) {
         exported[id] = await new Promise((resolve, reject) => {
@@ -2676,9 +2676,9 @@ async function copyCurrentParamsJson() {
         if (photoRevision !== revision) return;
       }
       downloadBlob(new Blob([JSON.stringify(exported)], { type: "application/json" }), "params.json");
-      log("ok", `已导出 params.json（含 ${photos.length} 张叠加图），用 --params params.json 打包即可。`);
+      log("ok", `Exported params.json with ${photos.length} overlays. Package with --params params.json.`);
     } catch (err) {
-      if (photoRevision === revision) log("err", `参数文件导出失败：${err.message}`);
+      if (photoRevision === revision) log("err", `Could not export parameters: ${err.message}`);
     }
     return;
   }
@@ -2695,12 +2695,12 @@ async function copyCurrentParamsJson() {
   if (revision !== photoRevision) return;
   if (copied) {
     const btn = $("copyParamsBtn");
-    btn.textContent = "已复制";
-    setTimeout(() => { if (revision === photoRevision) btn.textContent = "复制参数"; }, 1200);
-    log("ok", `已复制当前参数 JSON（可存为 params.json 传给 pack_g4.py --wrap-recipe --params）：\n${text}`);
+    btn.textContent = "Copied";
+    setTimeout(() => { if (revision === photoRevision) btn.textContent = "Copy parameters"; }, 1200);
+    log("ok", `Copied parameter JSON. Save as params.json for pack_g4.py --wrap-recipe --params:\n${text}`);
   } else {
     setLogDrawer(true);
-    log("info", `当前参数 JSON（可直接复制存为 params.json）：\n${text}`);
+    log("info", `Parameter JSON. Copy this into params.json:\n${text}`);
   }
 }
 
@@ -2716,12 +2716,12 @@ async function loadDescriptor(preserveParams = false) {
   setCoverButtonsDisabled(true);
   try {
     await waitIdle();
-    setStatus("warn", "加载中");
+    setStatus("warn", "Loading");
     const resp = await fetch("/api/descriptor");
     if (!resp.ok) {
       const text = await resp.text();
-      setStatus("err", "加载失败");
-      log("err", `加载节点失败: ${text}`);
+      setStatus("err", "Load failed");
+      log("err", `Could not load node: ${text}`);
       return;
     }
     const previousNode = descriptor?.manifest.id;
@@ -2742,7 +2742,7 @@ async function loadDescriptor(preserveParams = false) {
       delete userPhotoFiles[id];
     }
     const langs = Object.keys(descriptor.localizations || {});
-    if (!langs.includes(currentLang)) currentLang = langs.includes("zh-Hans") ? "zh-Hans" : (m.defaultLanguage || langs[0] || "en");
+    if (!langs.includes(currentLang)) currentLang = m.defaultLanguage || langs[0] || "en";
 
     const langSel = $("langSelect");
     langSel.innerHTML = "";
@@ -2768,7 +2768,7 @@ async function loadDescriptor(preserveParams = false) {
 
     $("nodeTitle").textContent = t(m.title || m.id);
     const metaEl = $("nodeMeta");
-    metaEl.textContent = `v${m.version} · ${descriptor.isDirectory ? "草稿目录" : ".g4n 包"}`;
+    metaEl.textContent = `v${m.version} · ${descriptor.isDirectory ? "draft directory" : ".g4n package"}`;
     metaEl.title = `${m.id} · v${m.version} · ${descriptor.sourceName}`;
 
     const nextParams = {};
@@ -2780,10 +2780,10 @@ async function loadDescriptor(preserveParams = false) {
     paramValues = nextParams;
     buildParamsUI();
 
-    log("info", `已加载 ${m.id} v${m.version}（${Object.keys(descriptor.shaders).length} 个 GPU 程序）`);
+    log("info", `Loaded ${m.id} v${m.version} (${Object.keys(descriptor.shaders).length} GPU programs)`);
     shadersReady = await compileAllShaders();
     if (!shadersReady) {
-      setStatus("err", "WGSL 报错");
+      setStatus("err", "WGSL error");
       return;
     }
     if (!inputTex) {
@@ -2792,7 +2792,7 @@ async function loadDescriptor(preserveParams = false) {
         if (r.ok) {
           await setInputImage(await createImageBitmap(await r.blob()), { closeBitmap: true });
         } else {
-          log("warn", "初始测试图加载失败，改用内置摄影测试图");
+          log("warn", "Could not load the requested test image. Using the built-in test chart.");
           await setInputImage(makeBuiltinTestImage());
         }
       } else {
@@ -2807,10 +2807,10 @@ async function loadDescriptor(preserveParams = false) {
   }
 }
 
-// ---------- UI 绑定 ----------
+// ---------- UI event handlers ----------
 $("reloadBtn").onclick = () => loadDescriptor(true);
-$("coverBtn").onclick = () => exportCoverJpeg(640, 480, "cover.jpg", "节点封面");
-$("recipeCoverBtn").onclick = () => exportCoverJpeg(1280, 960, "recipe-cover.jpg", "配方封面");
+$("coverBtn").onclick = () => exportCoverJpeg(640, 480, "cover.jpg", "node cover");
+$("recipeCoverBtn").onclick = () => exportCoverJpeg(1280, 960, "recipe-cover.jpg", "recipe cover");
 $("copyParamsBtn").onclick = copyCurrentParamsJson;
 $("resetBtn").onclick = async () => {
   if (isReloading || resettingParams) return;
@@ -2842,15 +2842,15 @@ $("fileInput").onchange = async (e) => {
   if (!f) return;
   try {
     await setInputImage(await createImageBitmap(f), { closeBitmap: true });
-    log("info", `已载入测试图：${f.name} (${inputW}×${inputH})`);
+    log("info", `Opened test image: ${f.name} (${inputW}×${inputH})`);
   } catch (err) {
-    log("err", `载入测试图失败：${err.message || err}`);
+    log("err", `Could not open test image: ${err.message || err}`);
   }
   e.target.value = "";
 };
 $("builtinImgBtn").onclick = async () => {
   await setInputImage(makeBuiltinTestImage());
-  log("info", "已切换到内置摄影色卡（1200×900）");
+  log("info", "Using the built-in photographic test chart (1200×900)");
 };
 $("modeEffectBtn").onclick = () => setCompareMode("effect");
 $("modeSplitBtn").onclick = () => setCompareMode("split");
@@ -2891,14 +2891,14 @@ stageWrap.ondrop = async (e) => {
   if (f && f.type.startsWith("image/")) {
     try {
       await setInputImage(await createImageBitmap(f), { closeBitmap: true });
-      log("info", `已拖入测试图：${f.name} (${inputW}×${inputH})`);
+      log("info", `Opened dropped test image: ${f.name} (${inputW}×${inputH})`);
     } catch (err) {
-      log("err", `载入测试图失败：${err.message || err}`);
+      log("err", `Could not open test image: ${err.message || err}`);
     }
   }
 };
 
-// 滚轮 / 双指缩放 + 放大后拖拽平移 + 双击适应/100%
+// Scroll or pinch to zoom, drag to pan, and double-click to toggle Fit and 100%.
 stageWrap.addEventListener("wheel", (e) => {
   if (!outputW || !outputH) return;
   e.preventDefault();
@@ -2990,7 +2990,7 @@ setInterval(async () => {
     if (!r.ok) return;
     const { fingerprint } = await r.json();
     if (fingerprint && fingerprint !== descriptor.fingerprint) {
-      log("info", "检测到源文件变更，自动重新编译…");
+      log("info", "Source changed. Recompiling…");
       await loadDescriptor(true);
     }
   } catch {}
@@ -3006,7 +3006,7 @@ await loadDescriptor(false);
 WASM_PREPARE_WORKER = r"""
 function checkWasmPtr(ptr, bytes, mem, label) {
   if (!Number.isInteger(ptr) || ptr <= 0 || (ptr & 15) !== 0 || ptr + bytes > mem.buffer.byteLength) {
-    throw new Error(`WASM ${label} 返回无效指针（ptr=${ptr}, bytes=${bytes}, mem=${mem.buffer.byteLength}）`);
+    throw new Error(`WASM ${label} returned an invalid pointer (ptr=${ptr}, bytes=${bytes}, mem=${mem.buffer.byteLength})`);
   }
 }
 
@@ -3015,10 +3015,10 @@ self.onmessage = async ({ data: { mod, frame, params, outNames } }) => {
     const { exports: ex } = await WebAssembly.instantiate(mod, {});
     const mem = ex.memory;
     if (!(mem instanceof WebAssembly.Memory) || typeof ex.prepare !== "function") {
-      throw new Error("WASM 缺少 memory 或 prepare 导出");
+      throw new Error("WASM is missing a memory or prepare export");
     }
     if (typeof ex.frame_ptr !== "function" || typeof ex.params_ptr !== "function") {
-      throw new Error("WASM 缺少 frame_ptr 或 params_ptr 导出");
+      throw new Error("WASM is missing a frame_ptr or params_ptr export");
     }
 
     const framePtr = ex.frame_ptr(frame.byteLength);
@@ -3032,17 +3032,17 @@ self.onmessage = async ({ data: { mod, frame, params, outNames } }) => {
 
     let outPtr = 0;
     if (outNames.length > 0) {
-      if (typeof ex.output_ptr !== "function") throw new Error("WASM 缺少 output_ptr 导出");
+      if (typeof ex.output_ptr !== "function") throw new Error("WASM is missing an output_ptr export");
       const outBytes = Math.max(16, outNames.length * 4);
       outPtr = ex.output_ptr(outBytes);
       checkWasmPtr(outPtr, outBytes, mem, "output_ptr");
     }
 
     const rc = ex.prepare();
-    if (rc !== 0) throw new Error(`WASM prepare 返回非零错误码：${rc}`);
+    if (rc !== 0) throw new Error(`WASM prepare returned a nonzero status: ${rc}`);
     const outputs = new Float32Array(mem.buffer, outPtr, outNames.length).slice();
     for (let i = 0; i < outputs.length; i++) {
-      if (!Number.isFinite(outputs[i])) throw new Error(`WASM prepare 输出非有限数：${outNames[i]}`);
+      if (!Number.isFinite(outputs[i])) throw new Error(`WASM prepare returned a non-finite value for ${outNames[i]}`);
     }
     self.postMessage({ outputs });
   } catch (err) {
@@ -3069,7 +3069,7 @@ def make_handler(source: NodeSource):
             self.wfile.write(data)
 
         def do_GET(self):
-            # 只接受以本机地址访问，防止其它网页借 DNS 重绑定读取预览内容。
+            # Accept loopback hosts only to prevent DNS rebinding from exposing preview data.
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
             if host not in ("127.0.0.1", "localhost"):
                 self.send_bytes(403, "text/plain; charset=utf-8", b"forbidden")
@@ -3114,7 +3114,7 @@ def make_handler(source: NodeSource):
                 else:
                     self.send_bytes(404, "text/plain; charset=utf-8", b"Not Found")
             except FileNotFoundError as err:
-                self.send_bytes(404, "text/plain; charset=utf-8", f"找不到文件：{err}".encode("utf-8"))
+                self.send_bytes(404, "text/plain; charset=utf-8", f"File not found: {err}".encode("utf-8"))
             except Exception as err:
                 self.send_bytes(400, "text/plain; charset=utf-8", str(err).encode("utf-8"))
 
@@ -3123,28 +3123,28 @@ def make_handler(source: NodeSource):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", type=Path, help=".g4n 节点包或包含 manifest.json 的节点草稿目录")
-    parser.add_argument("--image", type=Path, default=None, help="可选初始测试图（JPEG / PNG / WebP）")
-    parser.add_argument("--abi", type=Path, default=None, help="可选 g4-abi-1.wgsl 路径（默认自动查找）")
-    parser.add_argument("--port", type=int, default=0, help="监听端口，默认 0 自动选空闲端口")
-    parser.add_argument("--no-open", action="store_true", help="只打印本机预览链接，不自动打开浏览器")
+    parser.add_argument("target", type=Path, help=".g4n node package or draft directory containing manifest.json")
+    parser.add_argument("--image", type=Path, default=None, help="Optional initial test image (JPEG, PNG, or WebP)")
+    parser.add_argument("--abi", type=Path, default=None, help="Optional path to g4-abi-1.wgsl (auto-detected by default)")
+    parser.add_argument("--port", type=int, default=0, help="Listening port (default 0 selects an available port)")
+    parser.add_argument("--no-open", action="store_true", help="Print the local preview URL without opening a browser")
     args = parser.parse_args()
 
     if not 0 <= args.port <= 65535:
-        parser.error("端口范围为 0 至 65535。")
+        parser.error("Port must be between 0 and 65535.")
     abi_path = find_abi_wgsl(args.abi)
     try:
         source = NodeSource(args.target, abi_path, args.image)
         info = source.load_descriptor()
     except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as err:
-        parser.exit(1, f"无法打开节点预览：{err}\n")
+        parser.exit(1, f"Could not start the node preview: {err}\n")
     manifest = info["manifest"]
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(source))
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"GUGU WebGPU 预览已启动：{url}", flush=True)
-    print(f"节点：{manifest.get('id')} v{manifest.get('version')}（{'目录热重载已开启' if source.is_dir else '.g4n 包'}）", flush=True)
-    print("按 Ctrl-C 结束服务。", flush=True)
+    print(f"GUGU WebGPU preview: {url}", flush=True)
+    print(f"Node: {manifest.get('id')} v{manifest.get('version')} ({'draft directory with hot reload' if source.is_dir else '.g4n package'})", flush=True)
+    print("Press Ctrl+C to stop serving.", flush=True)
     if not args.no_open:
         webbrowser.open(url)
     try:

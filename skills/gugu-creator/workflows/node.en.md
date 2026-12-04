@@ -1,0 +1,90 @@
+# Node workflow
+
+English · [简体中文](node.md)
+
+Implement a new imaging capability as a reproducible `.g4n`. Follow the [node guide](../references/node-guide.en.md) and [runtime interface](../references/node-interface.en.md) for exact fields and execution behavior.
+
+## Quick start
+
+1. Write down the intended visual change, key settings, and missing capability. Decide how it will run in the viewfinder and in saved outputs. Choose pure WGSL first. Use WASM for dynamic preparation or CPU state when needed. Building WASM requires LLVM/Clang with a `wasm32` target. [Authoring interface](../references/g4_node.h)
+2. Preview the node on a representative image if possible. To get a third-party node onto a phone quickly, wrap it in a single-node recipe for viewfinder, photo, Live Photo, and video:
+
+   ```sh
+   python3 scripts/pack_g4.py --wrap-recipe /path/to/package out.g4r
+   python3 scripts/g4_check.py out.g4r
+   ```
+
+   Add `--params params.json` or `--cover recipe-cover.jpg` for a previously chosen parameter set or cover. Without parameters, the recipe uses node defaults. Without a cover, the packer adds a temporary trial cover. Use representative work for publication and record its source and license. The packer's `--author` and `--license` apply to your recipe contribution. Preserve the original node's notices.
+3. Read `warnings` and `notChecked`, then [import the same package on a phone](recipe.en.md#import-on-a-phone). When the user wants a node, run `python3 scripts/pack_g4.py --prepare /path/to/package out.g4n` and check the resulting node instead.
+
+GUGU for iOS compiles WGSL on import. Check support in the target GUGU version before delivering a custom node for Android.
+
+### Preview on a computer
+
+```sh
+python3 scripts/preview_g4.py /path/to/package --image test.jpg
+```
+
+Use a browser with WebGPU. Compare against the original on the same image and inspect compiler errors. When previewing a directory, save the source to reload. Choose **Copy parameters**, or **Export parameters and overlays** if you used an overlay. For a representative single-frame result, choose **Node cover** (640 × 480) or **Recipe cover** (1280 × 960). Test runtime inputs, multi-frame state, and full-recipe results in GUGU.
+
+## Set a visual baseline
+
+- For a port, identify the underlying photographic, optical, print, or signal-processing mechanism. Pin the original code version, settings, materials, and licenses. Verify rights for each source and asset.
+- On identical source media, compare the before image, existing version, pinned original, and candidate. Match direction, crop, dimensions, color and encoding, seed, and warm-up. Document differences like a simplified phase or lower-resolution viewfinder. Keep unaltered outputs and record how to reproduce them.
+- For a new effect, compare against the stated visual goal, real references, and independent formulas where applicable. Keep difficult scenes and previously accepted results as regression cases.
+
+## Specify the node
+
+| Area | Record |
+| --- | --- |
+| Identity and look | Visible intent, applicable input types, parameter use, known limits, ID, version, author, category, source, and ABI |
+| Capture uses | Viewfinder, photo, Live Photo, and video plans, including legitimate simplifications or pass-through. Test imported media with no live inputs or shutter checkpoints. |
+| Parameters and materials | Stable keys, defaults, ranges, units, choice codes, controls, encodings, and licensed dependencies |
+| Execution and resources | Entry points, dispatch, `reads`, preparation, state advancement, temporary textures, history, resource lifetimes, and budget |
+| Runtime inputs and state | Orientation and geometry, available inputs, `requiredBy`, `missing`, `empty`, timestamps, random seeds, and continuity across uses |
+
+### Design the viewfinder plan
+
+1. Set the device, lens, capture settings, and frame-rate goal. Budget live texture memory, per-frame sampling, and any host analysis cost on that device.
+2. If the shared plan is too expensive, give `variants.preview` its own lightweight plan. For example, compute smooth halation on a lower-resolution working image while preserving final composition and halo scale. Use the full plan for saved images when required. The rendered Live Photo motion clip and video use the `video` variant.
+3. Compare rehearsed scenes at the same crop, direction, filter settings, and source size. Preserve dark texture and subjects if they affect composition. Use shared state only with compatible layouts and transitions. If the whole recipe is still heavy, [adjust its viewfinder route](recipe.en.md#routes-and-viewfinder-performance).
+
+### Validate color and numerical behavior
+
+- Track primaries, white point, transfer function, reference domain, and alpha at each stage. Track units and range for masks and other non-RGB quantities.
+- Compare precision changes against f32 and an independent baseline with the same settings. Lower-precision storage keeps its rounding even when later calculations use f32. Check dark and negative values, superwhites, gradients, alpha edges, accumulation, and repeated legal combinations.
+- Test defaults, extremes, resets, and documented zero-value pass-through. Include denominator limits, log/sqrt domains, quantization, and non-finite values where relevant. Set measurement thresholds before collecting results.
+
+## Source layout
+
+Keep source, small materials, licenses, and rebuild instructions in Git. Use a clean `package/` for pure WGSL, or a source project with a build step for WASM. Keep compiled modules and intermediate build files out of Git. Deliver compiled WASM inside the package when required. Include WGSL source in `shaders/` and use portable manifest declarations. Follow the [node package format](../references/node-guide.en.md#node-package-format) and [interface](../references/node-interface.en.md).
+
+Use a real representative landscape 640 × 480 JPEG at `media/cover.jpg`, at or below 512 KiB. Strip identifying metadata and preserve the correct ICC profile. Record its permissions and source. See [covers and samples](../references/g4.en.md#covers-and-samples).
+
+### Compile a WASM program
+
+Use LLVM/Clang with the `wasm32` target and `wasm-ld`. Set `GUGU_SKILL` to the installed Skill directory. From the node source project, compile a small `prepare` module with one 64 KiB memory page:
+
+```sh
+mkdir -p build/programs
+clang --target=wasm32 -O2 -ffreestanding -nostdlib -ffp-contract=off \
+  -I "$GUGU_SKILL/references" -DNL_HEAP_BYTES=4096 \
+  -Wl,--no-entry -Wl,--export-memory -Wl,-z,stack-size=16384 \
+  -Wl,--initial-memory=65536 -Wl,--max-memory=65536 -Wl,--strip-all \
+  sources/prepare.c -o build/programs/prepare.wasm
+```
+
+- Ensure stack, static data, and heap fit in initial memory. The 1 MiB default `NL_HEAP_BYTES` requires at least 17 pages (1,114,112 bytes) for this stack budget, and may require more for static data. A program consuming `audio.samples` needs at least 2 MiB for its heap, plus stack and static data. Set initial and maximum memory in whole 64 KiB pages and specify `--max-memory` explicitly, at most 1,024 pages (64 MiB).
+- The [C header](../references/g4_node.h) exports the required symbols using `NL_EXPORT_*` and `NL_STAGE(...)`. Export only the functions required by the manifest and the [runtime interface](../references/node-interface.en.md#exports-and-call-order). When using the header macros, no additional `-Wl,--export=` flags are needed.
+
+### Review implementation and resources
+
+- Check all declared variants, options, switches, and states for reachable execution. Trace each output and every history value read by subsequent frames. Remove unused intermediate values, resources, and fallback materials.
+- Match working size to the features being processed. Reuse storage only when lifetimes and formats allow it. Count concurrently live textures and avoid repeated full-resolution work where a lower-resolution pass preserves the documented result.
+- Check orientation, optional inputs and failures, static and dynamic delivery, and middle frames of clips. Keep lawful option extremes and scenes that previously failed. Record real device timings when performance is a requirement. [Review checklist](review.en.md#node-checklist)
+
+## Handoff and release
+
+- [ ] **Quick trial.** Provide a validated `.g4r` or `.g4n`, key settings, and what to test on the phone.
+- [ ] **Approval.** Record the final package identity, source, rebuild commands, input and evidence, licenses, and actual results for each required use. State which tests still need a device or reviewer.
+- [ ] **Authorized publication.** Build the final candidate from clean source and run `python3 scripts/g4_check.py --release out.g4n`. Require zero warnings, an approved cover, and matching package identity. Record node ID and version, `digest`, `sha256`, and `bytes` in the README. Upload the `.g4n` and `SHA256SUMS.txt` to its GitHub Release. Keep source and licenses in Git.

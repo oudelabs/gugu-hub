@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 7 & 8：DIR 耦合剂网格上的可分离高斯（横／纵由 build.py 替换 AXIS 与 ENTRY）。
+// Steps 7 and 8: separable Gaussian on the DIR coupler grid. build.py substitutes AXIS and ENTRY.
 
 @group(1) @binding(1) var src: texture_2d<f32>;
 

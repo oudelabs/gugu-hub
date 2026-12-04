@@ -1,47 +1,51 @@
-# 参与指南
+# Contributing to GUGU Hub
 
-GUGU Hub 欢迎通过 PR 投稿开源节点、配方和可公开分发的原始素材组，也欢迎改进已有作品。
+English · [简体中文](CONTRIBUTING.zh-CN.md)
 
-## 从哪里开始
+Contribute an open-source node or recipe, an original media group you can publicly distribute, or an improvement to an existing example.
 
-- **投稿作品**。按下面的清单准备文件、自检，再提交 PR。
-- **报告问题或提出建议**。提 Issue，附工具或 App 版本、操作步骤和实际结果。修改格式规范、工具或创作 Skill 的 PR 作为建议处理，由维护者同步。`.github/` 和仓库审计用的 `g4_check.py` 由维护者从本仓库受保护的 `maintenance/*` 分支提交。
-- **自行分发**。你也可以在自己的仓库或网站提供作品，以文件、AirDrop 或局域网二维码分享。 [制作、分发与检查](skills/gugu-creator/references/g4.md#制作分发与检查)
-- **报告安全问题**。按[安全政策](SECURITY.md)发邮件私下报告。
+## Get started
 
-## 提交你的作品
+- **Contribute work.** Prepare the files below, run the checks, and open a pull request.
+- **Report a problem or suggest an improvement.** Open an issue with the tool or GUGU version, steps, and actual result. Pull requests that change the specifications, tools, or Creator skill are handled as proposals. Maintainers sync approved changes. Maintainers submit changes to `.github/` and the copy of `g4_check.py` used by CI from a protected `maintenance/*` branch in this repository.
+- **Distribute independently.** Host your work on your own site or repository and share it by file, AirDrop, or local-network QR code. [Build, distribute, and check](skills/gugu-creator/references/g4.en.md#build-distribute-and-check)
+- **Report security issues privately.** Follow the [security policy](SECURITY.md).
 
-每件作品都要在目录根放 `README.md`，写明用途、重建或获取方式及许可。
+## Submit your work
 
-| 作品目录 | 还需提交 |
+Use English for source code, comments, docstrings, and tool messages. Write public documentation in English with a matching Simplified Chinese version. Keep node and recipe UI translations in localization files and preserve copyright and license notices as supplied.
+
+Include a `README.md` at the root of each contribution. Explain its purpose, how to rebuild or get it, and which licenses apply.
+
+| Directory | Required files and information |
 | --- | --- |
-| `nodes/<短名>/` | 完整源码、节点许可、真实效果封面（横向 640×480 JPEG）及封面来源与许可。纯 WGSL 草稿放 `package/`，带 WASM 或构建脚本的源码放 `sources/`。用自己的节点 ID，`ai.oude.node.` 保留给 GUGU 内置节点。 |
-| `recipes/<短名>/` | `manifest.json`、默认语言文案、`media/cover.jpg`（横向 1280×960 JPEG）、`licenses/license.txt`、`licenses/cover.txt` 和重建所需的依赖说明。引用 GUGU 内置节点时只写 ID 和版本。 |
-| `originals/<短名>/` | `cover.jpg`（横向 1280×960 JPEG）和 `licenses/license.txt`。在 `README.md` 写明设备、输入来源、包身份和 SHA-256。在 PR 中提供从 GUGU 导出的 `.g4o` 下载链接。 |
+| `nodes/<name>/` | Complete source, node license, and a representative landscape 640 × 480 JPEG with its source and license. Put pure WGSL drafts in `package/`. Use `sources/` for projects with WASM or build scripts. Use your own node ID. GUGU reserves the `ai.oude.node.` prefix for built-in nodes. |
+| `recipes/<name>/` | `manifest.json`, strings for the default language, `media/cover.jpg` (landscape 1280 × 960 JPEG), `licenses/license.txt`, `licenses/cover.txt`, and the dependencies needed to rebuild. Reference built-in nodes by ID and version. |
+| `originals/<name>/` | `cover.jpg` (landscape 1280 × 960 JPEG) and `licenses/license.txt`. List the device, capture inputs, package identity, and SHA-256 in `README.md`. Include a download link to the `.g4o` exported from GUGU in the pull request. |
 
-配方包内文件可放在 `package/`，也可平铺在作品目录。平铺时，把实际入包的文件复制到干净的暂存目录，再运行 `pack_g4.py --prepare`。随包带第三方节点时，附 `build.py` 准备暂存目录和依赖。 [平铺配方示例](recipes/spektranode/README.md#pack-from-source)
+Place the files that belong in a recipe package in `package/` or directly in the contribution directory. For a flat layout, copy the files that belong in the package to a clean staging directory, then run `pack_g4.py --prepare`. If the recipe bundles a third-party node, provide a `build.py` that prepares the staging directory and dependencies. [Flat recipe example](recipes/spektranode/README.md#pack-from-source)
 
-Git 中放源码和小素材，单文件上限 1 MiB，二进制限无 EXIF 封面、小 LUT 等允许的格式。`.rs`、`Cargo.toml`、`Cargo.lock` 和 `NOTICE` 须为 UTF-8 文本。编译产物和成品包随 GitHub Release 分发。包身份、版本和文件表以 `manifest.json` 为准，发行包摘要记在作品 `README.md`。
+Git holds source and small assets, with a limit of 1 MiB per file. Binary files are restricted to allowed formats such as covers without EXIF and small LUTs. `.rs`, `Cargo.toml`, `Cargo.lock`, and `NOTICE` must be UTF-8. Compiled artifacts and finished packages go in GitHub Releases. See `manifest.json` for package identity, version, and file inventory. Record the release package SHA-256 in the contribution's README.
 
-## 本地检查
+## Check locally
 
-在仓库根目录运行审计。涉及成品时，对候选包运行 `--release` 并处理全部警告。
+Run the repository audit from the root. For a finished package, validate the candidate with `--release` and resolve all warnings.
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .
 python3 skills/gugu-creator/scripts/g4_check.py --release path/to/node.g4n
 ```
 
-- **许可**。声明作者选择的许可，保留第三方素材的许可全文、所需 `NOTICE` 和署名。含可识别人物的影像须取得本人同意，未成年人须取得监护人同意。 [许可表](LICENSE.md)
-- **封面与隐私**。封面上限 512 KiB。去掉 EXIF、XMP、IPTC、非空注释、APP11/C2PA、MPF、内嵌缩略图和尾载，可保留 ICC 配置。原始素材组还须用 `exiftool` 核对定位及隐私字段。提交前移出已暂存的 Python 字节码、私人影像、日志、密钥和本机路径。 [封面规则](skills/gugu-creator/references/g4.md#封面与样张) · [原始素材验收](skills/gugu-creator/references/original-guide.md#验收)
-- **真机试拍**。节点和配方正式收录前，最终候选须在手机上通过取景、照片、Live Photo 和视频的必需检查。 [质量复核清单](skills/gugu-creator/workflows/review.md)
+- **Licenses.** State the license you chose for your work. Keep third-party license texts, required `NOTICE` files, and attribution. Obtain consent for any identifiable person in media, and obtain a guardian's consent for minors. [License table](LICENSE.md)
+- **Covers and privacy.** Keep covers at or below 512 KiB. Remove EXIF, XMP, IPTC, non-empty comments, APP11/C2PA, MPF, embedded thumbnails, and trailing data. You may retain the ICC profile. Use `exiftool` to check original media for location or other sensitive metadata. Remove any staged Python bytecode, private media, logs, secrets, and local paths from the contribution. [Cover rules](skills/gugu-creator/references/g4.en.md#covers-and-samples) · [Original media review](skills/gugu-creator/references/original-guide.en.md#acceptance)
+- **On-device tests.** Before a node or recipe is accepted, the final candidate must pass the required checks for viewfinder, photo, Live Photo, and video on a phone. [Review checklist](skills/gugu-creator/workflows/review.en.md)
 
-## 提交 PR
+## Open a pull request
 
-说明作品想达到的效果、如何重建和试拍，并列出设备、App 版本以及已验和待验的用途。改进已有作品时，写明改动及受影响的用途。
+Describe the intended effect, how to rebuild and try it, the device and GUGU version tested, and which capture uses you tested or left untested. For improvements, list the changes and the capture uses they affect.
 
-每个贡献提交用 `git commit -s` 添加 `Signed-off-by: 姓名 <邮箱>`。签署人按 [DCO 1.1](https://developercertificate.org) 确认有权提交，并同意按该路径适用的[许可](LICENSE.md)提供内容。通过 CI、许可、隐私与效果复核后，由维护者合入并按资产发布成品。
+Use `git commit -s` for each contribution commit to add a `Signed-off-by: Name <email>` trailer. By signing under [DCO 1.1](https://developercertificate.org), you certify that you have the right to submit the contribution and agree to provide it under the [license](LICENSE.md) applicable to its path. Maintainers merge after CI and a review of licensing, privacy, and effects, then publish a Release for each asset.
 
-## 权利投诉与联系
+## Rights concerns and contact
 
-如果本仓库中的内容涉及你的著作权、肖像权或隐私，请提供权利证明、所涉路径或资源 ID 与版本、具体说明和联系方式。 [support@oude.ai](mailto:support@oude.ai)
+If content in this repository concerns your copyright, likeness rights, or privacy, send the relevant path or resource ID and version, a description of the concern, proof of your rights, and your contact information. [support@oude.ai](mailto:support@oude.ai)
