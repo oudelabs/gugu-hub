@@ -20,7 +20,7 @@ GUGU Hub 由 OUDE（杭州偶得网络科技有限公司）维护。这里提供
 
 首批示例适用于 **GUGU iOS 1.0.0（G4 ABI 1）**。配方的取景快捷项（`quickSettings`）需要支持 ABI 2 的 GUGU 版本。
 
-- **试拍现成配方。** 下载 Spektranode 配方，通过「文件」或 AirDrop 用 GUGU 打开，就能试拍上面的效果。 [下载 Spektranode.g4r](https://github.com/oudelabs/gugu-hub/releases/download/recipe/spektranode/v2/spektranode.g4r) · [从源码打包](recipes/spektranode/README.zh-CN.md#从源码制包)
+- **试拍现成配方。** 下载 Spektranode 配方，通过「文件」或 AirDrop 用 GUGU 打开，就能试拍上面的效果。 [下载 Spektranode.g4r](https://github.com/oudelabs/gugu-hub/releases/download/recipe/spektranode/v3/spektranode.g4r) · [从源码打包](recipes/spektranode/README.zh-CN.md#从源码制包)
 - **自己做一套配方。** 在 App 的配方编辑器里选现有节点、连线和调参。例如添加内置 LUT 节点、导入自己的 `.cube`，核对输入和输出色彩空间，再试拍并导出 `.g4r`。 [内置节点能力](skills/gugu-creator/references/official-node-capabilities.md) · [配方制作流程](skills/gugu-creator/workflows/recipe.md)
 - **开发自己的节点。** 从纯 WGSL 的 Duotone 开始，在浏览器里调它的双色效果，再打包成 `.g4n`。手机导入后，把节点加进配方线路就能试拍。下面的命令可在仓库根目录运行，电脑需要 Python 3.11+ 和支持 WebGPU 的浏览器。 [Duotone 源码与打包步骤](nodes/duotone/README.zh-CN.md)
 

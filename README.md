@@ -20,7 +20,7 @@ OUDE maintains GUGU Hub. Here you can find the GUGU file format specifications, 
 
 The first examples work with **GUGU for iOS 1.0.0 (G4 ABI 1)**. Recipe viewfinder shortcuts (`quickSettings`) require a GUGU version that supports ABI 2.
 
-- **Try a recipe.** Download Spektranode and open it in GUGU using Files or AirDrop. Then shoot with the look shown above. [Download spektranode.g4r](https://github.com/oudelabs/gugu-hub/releases/download/recipe/spektranode/v2/spektranode.g4r) · [Pack from source](recipes/spektranode/README.md#pack-from-source)
+- **Try a recipe.** Download Spektranode and open it in GUGU using Files or AirDrop. Then shoot with the look shown above. [Download spektranode.g4r](https://github.com/oudelabs/gugu-hub/releases/download/recipe/spektranode/v3/spektranode.g4r) · [Pack from source](recipes/spektranode/README.md#pack-from-source)
 - **Make a recipe.** In GUGU's recipe editor, add, connect, and tune existing nodes. For example, add the built-in LUT node, import your `.cube`, check the input and output color spaces, shoot a test, and export a `.g4r`. [Built-in nodes](skills/gugu-creator/references/official-node-capabilities.en.md) · [Recipe workflow](skills/gugu-creator/workflows/recipe.en.md)
 - **Write a node.** Start with Duotone, a pure WGSL example. Tune the two-tone effect in your browser, pack it as a `.g4n`, and import it into GUGU. Add the node to a recipe and shoot a test. Run the command below from the repository root with Python 3.11+ and a WebGPU-capable browser. [Duotone source and instructions](nodes/duotone/README.md)
 
