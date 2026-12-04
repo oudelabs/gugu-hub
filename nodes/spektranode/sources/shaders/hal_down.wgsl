@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 2：将线性的曝光图盒式降采样到光晕网格；hal_on == 0 时输出 0。
+// Step 2: box-downsample linear exposure to the halation grid. Output zero when hal_on is 0.
 
 @group(1) @binding(1) var raw_tex: texture_2d<f32>;
 

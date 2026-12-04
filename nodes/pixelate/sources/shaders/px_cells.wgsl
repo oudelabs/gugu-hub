@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// 第 2 步：输出 (cols, rows)，每格把第 1 步该列落在格内各行的平均再取平均（同列各行段长相同，即格内面积平均）。
-// 参数：block、origin_y、rows。
+// Step 2: Write cols by rows. All row segments in a column have equal width, so averaging their means gives the cell area average.
+// Parameters: block, origin_y, rows.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(1) var row_means: texture_2d<f32>;
 

@@ -1,14 +1,16 @@
-# 安全政策
+# Security policy
 
-如果你发现 GUGU Hub 规范或工具中的安全问题，或 GUGU App 解析与导入文件时的安全问题，请通过邮件私下报告，**不要公开提交 Issue 或 Pull Request**。
+English · [简体中文](SECURITY.zh-CN.md)
 
-## 报告渠道
+Report security issues in the GUGU Hub specifications or tools, and in GUGU's file parsing and import, privately by email. Please use email for these reports to avoid disclosing vulnerabilities in public issues or pull requests.
 
-- **联系邮箱**：[support@oude.ai](mailto:support@oude.ai)
-- **建议提供**：问题复现步骤、触发用的最小示例包（如 `.g4n` / `.g4r` / `.g4o`）、所用工具或 App 版本、预期与实际行为。
+## Report an issue
 
-## 处理原则
+- **Email:** [support@oude.ai](mailto:support@oude.ai)
+- **Include:** The affected tool or app version, steps to reproduce, expected and actual behavior, and a minimal sample package if relevant (`.g4n`, `.g4r`, or `.g4o`).
 
-- 收到报告后我们将尽快确认并评估影响范围。
-- 在修复发布之前，请避免公开披露漏洞细节或利用方式。
-- 本仓库不提供漏洞赏金计划，但会在征得同意后在发布说明中致谢。
+## What to expect
+
+- We will acknowledge the report and assess its impact as soon as possible.
+- Please keep vulnerability details and methods private until we release a fix.
+- We can thank you in the release notes with your consent. This repository has no bug bounty program.

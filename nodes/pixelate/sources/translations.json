@@ -4,6 +4,11 @@
     "node.title": "Verpixeln",
     "size.title": "Pixelgröße"
   },
+  "en": {
+    "node.description": "Turn the image into square blocks of adjustable size.",
+    "node.title": "Pixelate",
+    "size.title": "Pixel Size"
+  },
   "es": {
     "node.description": "Convierte la imagen en bloques cuadrados de píxeles de tamaño ajustable.",
     "node.title": "Pixelado",
@@ -33,6 +38,11 @@
     "node.description": "เปลี่ยนภาพเป็นบล็อกพิกเซลสี่เหลี่ยมจัตุรัสที่ปรับขนาดได้",
     "node.title": "พิกเซลแตก",
     "size.title": "ขนาดพิกเซล"
+  },
+  "zh-Hans": {
+    "node.description": "把画面变成大小可调的方形像素块。",
+    "node.title": "像素化",
+    "size.title": "像素大小"
   },
   "zh-Hant": {
     "node.description": "將畫面變成大小可調的方形像素塊。",

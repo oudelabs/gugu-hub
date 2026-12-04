@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Spektranode 胶卷数据读取、查表与基础几何/HDR 辅助函数（纯独立实现，不依赖任何非 GPL 公用库）。
-// stocks 缓冲布局由 bake.py 生成，头部偏移常量由 build.py 在编译前注入。
+// Self-contained Spektranode film-data readers, LUT lookup, geometry, and HDR helpers.
+// bake.py generates the stock buffer layout and build.py injects header offsets before compilation.
 
 @group(2) @binding(0) var<storage, read> stocks: array<f32>;
 
@@ -36,7 +36,7 @@ fn sf_mat3_mul(base: u32, v: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(dot(r0, v), dot(r1, v), dot(r2, v));
 }
 
-// 192×192×3 hanatos2025 2D 光谱上采样表双线性插值（tx 最慢、ty 次之、c 最快）。
+// Bilinear hanatos2025 spectral upsampling at 192×192×3, with tx slowest, then ty, and channels fastest.
 fn sf_tc_node(base: u32, ix: i32, iy: i32) -> vec3<f32> {
     let cx = clamp(ix, 0, 191);
     let cy = clamp(iy, 0, 191);
@@ -58,7 +58,7 @@ fn sf_sample_tc(block: u32, tc: vec2<f32>) -> vec3<f32> {
     return mix(mix(c00, c01, fy), mix(c10, c11, fy), fx);
 }
 
-// 256 点等距 1D 特性曲线线性插值（边界夹取）。
+// Linearly interpolate the uniform 256-point characteristic curve and clamp at its boundaries.
 fn sf_sample_curve(block: u32, offset_field: u32, log_e: vec3<f32>) -> vec3<f32> {
     let base = u32(sf_st(block + offset_field));
     let e_min = sf_st(block + SF_F_LOG_E_MIN);
@@ -75,7 +75,7 @@ fn sf_sample_curve(block: u32, offset_field: u32, log_e: vec3<f32>) -> vec3<f32>
     return result;
 }
 
-// 33³ 四面体插值查印放＋扫描 3D LUT（z 最慢、y 次之、x 最快、c 最快）。
+// Tetrahedrally interpolate the 33³ print/scan LUT, with z slowest, then y, then x, and channels fastest overall.
 fn sf_lut_node(base: u32, p: vec3<i32>) -> vec3<f32> {
     let idx = base + u32(((p.z * 33 + p.y) * 33 + p.x) * 3);
     return sf_vec3(idx);

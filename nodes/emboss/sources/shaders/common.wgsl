@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-// 浮雕公共定义与自包含辅助函数。
-// 高度网格（声明了尺寸的 temp）：短边至多 960（每参考像素至多 1 格），见 prepare.c。高度为画面亮度的感知值（sRGB 编码）。
+// Shared emboss declarations and self-contained helpers.
+// The fixed-size height grid has a short edge of at most 960. See prepare.c. Height is perceptual luminance encoded as sRGB.
 @group(0) @binding(0) var<uniform> frame: G4Frame;
 @group(0) @binding(1) var<storage, read> params: array<f32>;
 @group(1) @binding(0) var<storage, read> regions: array<G4Region>;
 
 const EM_REC2020_LUMA = vec3<f32>(0.2627, 0.6780, 0.0593);
 
-// 两个细节尺度（参考像素）：细尺度留住纹样与轮廓，粗尺度给出圆润的体积。
+// Two detail scales in reference pixels: the fine scale preserves texture and edges, and the coarse scale rounds the relief.
 const EM_FINE: f32 = 1.0;
 const EM_BROAD: f32 = 6.0;
 
@@ -73,12 +73,12 @@ fn em_gaussian_axis4(t: texture_2d<f32>, r: G4Region, pixel: vec2<i32>, axis: ve
     return sum / weights;
 }
 
-// 每参考像素的网格格数。
+// Grid cells per reference pixel.
 fn em_cells(grid: vec2<f32>) -> f32 {
     return em_short_side(grid) / 960.0;
 }
 
-// 两个尺度的 σ（网格格数）放在 x、y，z、w 重复粗尺度；半径由网格短边至多 960 保证不超过 18 格。
+// Put fine and coarse sigma in x and y and repeat the coarse value in z and w. The 960-cell short-edge limit keeps the radius at most 18 cells.
 fn em_sigma(grid: vec2<f32>) -> vec4<f32> {
     let cells = em_cells(grid);
     return max(vec4<f32>(EM_FINE, EM_BROAD, EM_BROAD, EM_BROAD) * cells, vec4<f32>(0.5));

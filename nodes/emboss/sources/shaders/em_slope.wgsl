@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// 第 4 步（逐像素，高度网格）：浮雕表面 h = 0.45·细 + 0.55·粗 的斜率（每参考像素的高度差）与凹陷量。
-// 凹陷 = 粗 − 细 为正处是比周围低的沟槽与刻痕，成色时压暗（近似环境光遮蔽）。
+// Step 4 (per pixel, height grid): compute the slope and recess depth of h = 0.45·fine + 0.55·coarse in reference-pixel units.
+// A positive coarse-minus-fine difference marks recessed grooves and scores. Darken these like ambient occlusion.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var height: texture_2d<f32>;
 

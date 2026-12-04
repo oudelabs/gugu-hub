@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司
-"""封装并检查 G4 资源目录，可为新节点或配方草稿生成摘要，或把节点一键包成可拍配方（.g4r）。
+"""Package a G4 resource, fill draft digests, or wrap a node in a recipe for a phone trial.
 
-用同目录的 g4_check.py 核对成品。第三方节点须为每个 GPU 程序带 shaders/<程序名>.wgsl，由 App 在导入时编译；
-配方引用 GUGU 内置官方节点时只写节点引用，不随包放节点目录（引用只写 id 与 version，--prepare 去掉其中的 digest）。
+Use g4_check.py in this directory to validate the result. For each GPU program a third-party node supplies WGSL
+in shaders/<program>.wgsl for compilation at import. Recipes reference built-in nodes by ID and version only.
 """
 import argparse
 import base64
@@ -23,7 +23,7 @@ import zlib
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import g4_check  # noqa: E402  同目录的检查器，是 G4 规则的唯一实现
+import g4_check  # noqa: E402
 
 
 COMPRESS = {".json", ".txt", ".wgsl", ".wasm", ".cube", ".f32"}
@@ -60,14 +60,14 @@ _AC_CODES = _huffman_codes(_AC_EOB_COUNTS, _AC_EOB_SYMBOLS)
 
 
 def make_placeholder_jpeg(width, height):
-    """生成零外部依赖、无 EXIF/XMP/COM 的标准基线 JPEG 过渡封面（深色渐变，供首轮上机试拍）。"""
+    """Generate a dark gradient trial cover as a baseline JPEG without dependencies or EXIF, XMP, or COM metadata."""
     if width <= 0 or height <= 0 or width % 8 != 0 or height % 8 != 0:
-        raise ValueError("过渡封面尺寸须为 8 的正整数倍")
+        raise ValueError("Trial cover dimensions must be positive multiples of 8")
     out = bytearray()
     out += b"\xff\xd8"  # SOI
     # APP0 JFIF 1.01
     out += b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
-    # DQT table 0: 量化步长全为 8，常值 8×8 块的量化 DC 直接等于 (level - 128)
+    # DQT table 0 uses step 8. The quantized DC of a constant 8×8 block is level - 128.
     out += b"\xff\xdb\x00\x43\x00" + bytes([8] * 64)
     # SOF0: 8-bit, YCbCr 4:4:4
     out += struct.pack(">2sHBHHB", b"\xff\xc0", 17, 8, height, width, 3)
@@ -102,7 +102,7 @@ def make_placeholder_jpeg(width, height):
     cols = width // 8
     rows = height // 8
     for row in range(rows):
-        # 柔和深灰蓝渐变，避免纯黑块与误认空图
+        # Use a dark blue-gray gradient so a trial cover remains visible.
         t = row / max(1, rows - 1)
         y_dc = round(38 - 18 * t) - 128
         cb_dc = round(132 - 4 * t) - 128
@@ -140,22 +140,22 @@ def source_entries(root, output, kind):
         if stat.S_ISDIR(status.st_mode):
             continue
         name = path.relative_to(root).as_posix()
-        g4_check.require(stat.S_ISREG(status.st_mode), "资源目录中只允许普通文件：" + name)
+        g4_check.require(stat.S_ISREG(status.st_mode), "Expected a regular file in the resource directory: " + name)
         g4_check.require(not any(part.startswith(".") for part in path.relative_to(root).parts),
-                         "资源目录中不得包含隐藏文件或系统元数据（请先删除，例如 .DS_Store）：" + name)
+                         "Remove hidden files and system metadata from the resource directory: " + name)
         g4_check.check_path(name, g4_check.PATH_LIMITS[kind])
         total += status.st_size
-        g4_check.require(total <= g4_check.LIMITS[kind], "资源目录超出该类包的大小上限")
+        g4_check.require(total <= g4_check.LIMITS[kind], "Resource directory exceeds the package size limit")
         entries.append((name, path, status.st_size))
-        g4_check.require(len(entries) <= g4_check.MAX_ENTRIES, "资源目录超出文件数上限")
+        g4_check.require(len(entries) <= g4_check.MAX_ENTRIES, "Resource directory exceeds the entry limit")
     return sorted(entries)
 
 
 def prepare_manifest(manifest, entries, kind, catalog):
-    g4_check.require(kind in ("node", "recipe"), "--prepare 仅适用于新节点或配方草稿")
+    g4_check.require(kind in ("node", "recipe"), "--prepare supports node and recipe drafts only")
     files = {}
     for name, path, size in entries:
-        # 平台构建不进清单文件表；App 不加载第三方包里的 builds/，检查器会给出提示。
+        # Exclude platform builds from the inventory. The app ignores third-party builds and the validator warns about them.
         if name == g4_check.MANIFEST or re.fullmatch(r"(?:nodes/[^/]+/[^/]+/)?builds/.*", name):
             continue
         with path.open("rb") as source:
@@ -164,33 +164,33 @@ def prepare_manifest(manifest, entries, kind, catalog):
     manifest["files"] = files
     if kind == "node":
         programs = manifest.get("programs")
-        g4_check.require(isinstance(programs, dict), "programs 须为对象")
+        g4_check.require(isinstance(programs, dict), "programs must be an object")
         for name, program in programs.items():
             if isinstance(program, dict) and program.get("type") == "wgsl":
                 shader = f"shaders/{name}.wgsl"
-                g4_check.require(shader in files, "缺少完整 WGSL 文件：" + shader)
+                g4_check.require(shader in files, "Missing full WGSL source: " + shader)
                 changed |= program.get("source") != files[shader]
                 program["source"] = files[shader]
     else:
         instances = manifest.get("nodes")
-        g4_check.require(isinstance(instances, list), "nodes 须为数组")
+        g4_check.require(isinstance(instances, list), "nodes must be an array")
         for instance in instances:
             reference = instance.get("node") if isinstance(instance, dict) else None
-            g4_check.require(isinstance(reference, dict), "配方实例的 node 须为节点引用")
+            g4_check.require(isinstance(reference, dict), "Each recipe instance needs a node reference")
             path = f"nodes/{reference.get('id')}/{reference.get('version')}/{g4_check.MANIFEST}"
             if str(reference.get("id")).startswith(g4_check.OFFICIAL_PREFIX) and path not in files:
-                # 内置官方节点不随包，引用只写 ID 与版本。
+                # Built-in nodes are referenced by ID and version only.
                 if "digest" in reference:
                     del reference["digest"]
                     changed = True
                 continue
-            g4_check.require(path in files, "缺少随包节点清单：" + path)
+            g4_check.require(path in files, "Missing embedded node manifest: " + path)
             if reference.get("digest") != files[path]["sha256"]:
                 reference["digest"] = files[path]["sha256"]
                 changed = True
     if changed:
         return json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-    return None  # 清单已齐全，保留原始字节及其包身份。
+    return None  # Preserve the complete manifest's bytes and package identity.
 
 
 def pack(root, output, *, prepare=False, official_nodes=None, entries=None):
@@ -198,13 +198,13 @@ def pack(root, output, *, prepare=False, official_nodes=None, entries=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     output = output.parent.resolve(strict=True) / output.name
     kind = g4_check.KINDS.get(output.suffix.lower())
-    g4_check.require(kind, "输出文件后缀须为 .g4n、.g4r 或 .g4o")
+    g4_check.require(kind, "Output must end in .g4n, .g4r, or .g4o")
     g4_check.require(root.is_dir() and (root / g4_check.MANIFEST).is_file(),
-                     "输入应是以 manifest.json 为根清单的资源目录")
+                     "Input must be a resource directory with manifest.json at its root")
     if entries is None:
         entries = source_entries(root, output, kind)
     manifest = g4_check.read_json((root / g4_check.MANIFEST).read_bytes(), g4_check.MANIFEST)
-    g4_check.require(isinstance(manifest, dict), "manifest.json 须为对象")
+    g4_check.require(isinstance(manifest, dict), "manifest.json must be an object")
     catalog = g4_check.official_node_catalog(official_nodes) or {}
     prepared = prepare_manifest(manifest, entries, kind, catalog) if prepare else None
     with TemporaryDirectory(dir=output.parent) as directory:
@@ -231,11 +231,11 @@ PHOTO_LIMIT = 64 << 20
 
 def _photo_dimensions(width, height):
     g4_check.require(1 <= width <= 8192 and 1 <= height <= 8192 and width * height <= 50_000_000,
-                     "叠加图尺寸超过手机选图上限或无效")
+                     "Overlay dimensions are invalid or exceed the mobile photo limit")
 
 
 def _canvas_photo(data, mime):
-    """只保留静态、已摆正的 sRGB 画布图像数据，不复制输入容器的描述、位置或缩略图。"""
+    """Retain only the static, upright sRGB image, excluding descriptive metadata, location, and thumbnails."""
     if mime == "image/jpeg":
         parts = []
         last = 0
@@ -249,7 +249,7 @@ def _canvas_photo(data, mime):
 
     if mime == "image/png":
         signature = b"\x89PNG\r\n\x1a\n"
-        g4_check.require(data.startswith(signature) and data[8:16] == b"\0\0\0\rIHDR", "叠加图 PNG 文件头无效")
+        g4_check.require(data.startswith(signature) and data[8:16] == b"\0\0\0\rIHDR", "Invalid overlay PNG header")
         pixels = bytearray(signature)
         pos = len(signature)
         has_image = False
@@ -258,26 +258,26 @@ def _canvas_photo(data, mime):
             kind = data[pos + 4:pos + 8]
             end = pos + length + 12
             g4_check.require(end <= len(data) and zlib.crc32(memoryview(data)[pos + 4:end - 4])
-                             == int.from_bytes(data[end - 4:end], "big"), "叠加图 PNG 数据损坏")
+                             == int.from_bytes(data[end - 4:end], "big"), "Corrupt overlay PNG data")
             if kind == b"IHDR":
-                g4_check.require(pos == len(signature) and length == 13, "叠加图 PNG 尺寸头无效")
+                g4_check.require(pos == len(signature) and length == 13, "Invalid overlay PNG dimensions")
                 _photo_dimensions(*struct.unpack_from(">II", data, pos + 8))
-            g4_check.require(kind != b"acTL", "叠加图须为静态 PNG")
+            g4_check.require(kind != b"acTL", "Overlay must be a static PNG")
             if kind in {b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"}:
                 if kind in {b"PLTE", b"tRNS"}:
-                    g4_check.require(length <= (768 if kind == b"PLTE" else 256), "叠加图 PNG 调色板无效")
+                    g4_check.require(length <= (768 if kind == b"PLTE" else 256), "Invalid overlay PNG palette")
                 pixels.extend(memoryview(data)[pos:end])
             else:
-                g4_check.require(kind.isalpha() and kind[:1].islower(), "叠加图 PNG 含未知关键数据块")
+                g4_check.require(kind.isalpha() and kind[:1].islower(), "Overlay PNG contains an unrecognized critical chunk")
             has_image |= kind == b"IDAT" and length > 0
             if kind == b"IEND":
-                g4_check.require(length == 0 and end == len(data) and has_image, "叠加图 PNG 结尾无效")
+                g4_check.require(length == 0 and end == len(data) and has_image, "Invalid overlay PNG ending")
                 return pixels
             pos = end
-        raise g4_check.Invalid("叠加图 PNG 缺少结尾")
+        raise g4_check.Invalid("Missing overlay PNG end marker")
 
     g4_check.require(data[:4] == b"RIFF" and data[8:12] == b"WEBP"
-                     and int.from_bytes(data[4:8], "little") == len(data) - 8, "叠加图 WebP 文件头无效")
+                     and int.from_bytes(data[4:8], "little") == len(data) - 8, "Invalid overlay WebP header")
     chunks = bytearray(b"WEBP")
     pos = 12
     has_image = False
@@ -285,32 +285,32 @@ def _canvas_photo(data, mime):
         kind = data[pos:pos + 4]
         length = int.from_bytes(data[pos + 4:pos + 8], "little")
         end = pos + 8 + length
-        g4_check.require(end + length % 2 <= len(data), "叠加图 WebP 数据截断")
+        g4_check.require(end + length % 2 <= len(data), "Truncated overlay WebP data")
         body = memoryview(data)[pos + 8:end]
         if kind == b"VP8X":
-            g4_check.require(pos == 12 and length == 10 and not body[0] & 2, "叠加图须为静态 WebP")
+            g4_check.require(pos == 12 and length == 10 and not body[0] & 2, "Overlay must be a static WebP")
             _photo_dimensions(1 + int.from_bytes(body[4:7], "little"), 1 + int.from_bytes(body[7:10], "little"))
             body = bytes([body[0] & 0x10, 0, 0, 0]) + bytes(body[4:10])
         elif kind in {b"VP8 ", b"VP8L"}:
-            g4_check.require(not has_image, "叠加图 WebP 含多幅图像")
+            g4_check.require(not has_image, "Overlay WebP contains multiple images")
             if kind == b"VP8 ":
-                g4_check.require(length >= 10 and body[3:6] == b"\x9d\x01\x2a", "叠加图 VP8 帧无效")
+                g4_check.require(length >= 10 and body[3:6] == b"\x9d\x01\x2a", "Invalid overlay WebP VP8 frame")
                 w, h = struct.unpack_from("<HH", body, 6)
                 _photo_dimensions(w & 0x3fff, h & 0x3fff)
             else:
-                g4_check.require(length >= 5 and body[0] == 0x2f, "叠加图 VP8L 帧无效")
+                g4_check.require(length >= 5 and body[0] == 0x2f, "Invalid overlay WebP VP8L frame")
                 sizes = int.from_bytes(body[1:5], "little")
                 _photo_dimensions(1 + (sizes & 0x3fff), 1 + ((sizes >> 14) & 0x3fff))
             has_image = True
         elif kind in {b"ANIM", b"ANMF"}:
-            raise g4_check.Invalid("叠加图须为静态 WebP")
+            raise g4_check.Invalid("Overlay must be a static WebP")
         if kind in {b"VP8X", b"VP8 ", b"VP8L", b"ALPH"}:
             chunks.extend(data[pos:pos + 8])
             chunks.extend(body)
             if length % 2:
                 chunks.append(0)
         pos = end + length % 2
-    g4_check.require(pos == len(data) and has_image, "叠加图 WebP 缺少完整图像")
+    g4_check.require(pos == len(data) and has_image, "Overlay WebP is missing a complete image")
     return b"RIFF" + struct.pack("<I", len(chunks)) + chunks
 
 
@@ -319,13 +319,13 @@ def _stage_photo(value, spec, stage):
     extensions = {"data:image/png;base64": (".png",), "data:image/jpeg;base64": (".jpg", ".jpeg"),
                   "data:image/webp;base64": (".webp",)}
     suffix = next((ext for ext in extensions.get(header, ()) if ext in spec["accept"]), None)
-    g4_check.require(separator and suffix, f"参数 {spec['id']} 的叠加图编码不在节点允许的格式内")
-    g4_check.require(0 < len(encoded) <= 4 * ((PHOTO_LIMIT + 2) // 3), "单张叠加图不能超过 64 MiB")
+    g4_check.require(separator and suffix, f"Overlay format is not allowed for parameter {spec['id']}")
+    g4_check.require(0 < len(encoded) <= 4 * ((PHOTO_LIMIT + 2) // 3), "One overlay must not exceed 64 MiB")
     try:
         data = base64.b64decode(encoded, validate=True)
     except ValueError:
-        raise g4_check.Invalid("叠加图的 Base64 数据无效") from None
-    g4_check.require(len(data) <= PHOTO_LIMIT, "单张叠加图不能超过 64 MiB")
+        raise g4_check.Invalid("Invalid Base64 overlay data") from None
+    g4_check.require(len(data) <= PHOTO_LIMIT, "One overlay must not exceed 64 MiB")
     data = _canvas_photo(data, header[5:-7])
     path = "materials/" + hashlib.sha256(data).hexdigest() + suffix
     (stage / "materials").mkdir(exist_ok=True)
@@ -353,16 +353,16 @@ def _node_instance_params(node_manifest, overrides=None, *, stage):
         else:
             params[pid] = default
     if overrides is not None:
-        g4_check.require(isinstance(overrides, dict), "--params 文件须为 JSON 对象")
+        g4_check.require(isinstance(overrides, dict), "--params must contain a JSON object")
         photo_specs = {spec["id"]: spec for spec in node_manifest.get("parameters", [])
                        if spec["type"] == "material" and spec["kind"] == "image" and "control" in spec}
         table = overrides["parameters"] if (
             set(overrides.keys()) <= {"parameters", "nodeId", "version"}
             and isinstance(overrides.get("parameters"), dict)
         ) else overrides
-        g4_check.require(len(photo_specs.keys() & table.keys()) <= 64, "--params 照片参数不能超过宿主的 64 项上限")
+        g4_check.require(len(photo_specs.keys() & table.keys()) <= 64, "--params exceeds the host limit of 64 photo parameters")
         for key, value in table.items():
-            g4_check.require(key in params, f"--params 包含未知或不可覆盖的节点参数：{key}")
+            g4_check.require(key in params, f"--params includes an unknown or non-overridable node parameter: {key}")
             if key in photo_specs and isinstance(value, str) and value.startswith("data:"):
                 value = _stage_photo(value, photo_specs[key], stage)
             params[key] = value
@@ -383,34 +383,34 @@ def wrap_node_as_recipe(
     license_file=None,
     official_nodes=None,
 ):
-    """将单个第三方 .g4n（或节点草稿目录）一键封装为可直接扫码试拍的单节点 .g4r 配方。"""
+    """Wrap a third-party node package or draft in a single-node recipe for a phone trial."""
     source = source.resolve(strict=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     output = output.parent.resolve(strict=True) / output.name
-    g4_check.require(output.suffix.lower() == ".g4r", "--wrap-recipe 的输出文件后缀须为 .g4r")
+    g4_check.require(output.suffix.lower() == ".g4r", "--wrap-recipe output must end in .g4r")
     if category is not None:
         g4_check.require(category in g4_check.RECIPE_CATEGORIES,
-                         f"--category 须为以下之一：{', '.join(sorted(g4_check.RECIPE_CATEGORIES))}")
+                         f"--category must be one of: {', '.join(sorted(g4_check.RECIPE_CATEGORIES))}")
     if recipe_id is None:
         recipe_id = str(uuid.uuid4())
     else:
-        g4_check.require(bool(g4_check.RESOURCE_ID.fullmatch(recipe_id)), "--id 须为小写 UUIDv4")
-    g4_check.require(isinstance(recipe_version, int) and recipe_version >= 1, "--version 须为正整数")
+        g4_check.require(bool(g4_check.RESOURCE_ID.fullmatch(recipe_id)), "--id must be a lowercase UUIDv4")
+    g4_check.require(isinstance(recipe_version, int) and recipe_version >= 1, "--version must be a positive integer")
     overrides = None
     if params_file is not None:
         with params_file.open("rb") as stream:
-            # 配方总量 256 MiB，加上 Base64 开销与参数本身。
+            # Allow a 256 MiB recipe plus Base64 overhead and parameter data.
             limit = 4 * ((g4_check.LIMITS["recipe"] + 2) // 3) + (1 << 20)
-            g4_check.require(os.fstat(stream.fileno()).st_size <= limit, "--params 文件超过配方容量上限")
+            g4_check.require(os.fstat(stream.fileno()).st_size <= limit, "--params file exceeds the recipe size limit")
             raw_params = stream.read(limit + 1)
-            g4_check.require(len(raw_params) <= limit, "--params 文件超过配方容量上限")
+            g4_check.require(len(raw_params) <= limit, "--params file exceeds the recipe size limit")
             overrides = g4_check.read_json(raw_params, str(params_file))
             del raw_params
     cover_bytes = None
     if cover is not None:
         cover_bytes = cover.resolve(strict=True).read_bytes()
 
-    # 先枚举草稿中的普通文件，排除上次生成的目标配方。临时文件不参与枚举。
+    # Enumerate regular draft files, excluding the previous output. Temporary files are created later.
     node_entries = source_entries(source, output, "node") if source.is_dir() else None
     with TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -439,7 +439,7 @@ def wrap_node_as_recipe(
             pack(source, node_pkg, prepare=True, official_nodes=official_nodes, entries=node_entries)
         else:
             g4_check.require(source.is_file() and source.suffix.lower() == ".g4n",
-                             "--wrap-recipe 的输入须为 .g4n 包或节点草稿目录")
+                             "--wrap-recipe requires a .g4n package or a node draft directory")
             g4_check.check_package(source, official_nodes=official_nodes)
             node_pkg = source
 
@@ -452,16 +452,16 @@ def wrap_node_as_recipe(
             node_id = node_manifest["id"]
             node_version = node_manifest["version"]
             g4_check.require(not node_id.startswith(g4_check.OFFICIAL_PREFIX),
-                             "官方保留 ID 节点不能随包放入 .g4r")
+                             "A .g4r cannot embed a node with a reserved built-in ID")
             node_target = (stage / "nodes" / node_id / node_version).resolve()
             node_target.mkdir(parents=True, exist_ok=True)
             for name in archive.namelist():
                 if name.endswith("/") or name.startswith("builds/"):
                     continue
                 rel = Path(name)
-                g4_check.require(not rel.is_absolute() and ".." not in rel.parts, f"节点包内路径非法：{name}")
+                g4_check.require(not rel.is_absolute() and ".." not in rel.parts, f"Invalid path inside the node package: {name}")
                 dest = (node_target / rel).resolve()
-                g4_check.require(dest.is_relative_to(node_target), f"节点包内路径越界：{name}")
+                g4_check.require(dest.is_relative_to(node_target), f"Path escapes the embedded node directory: {name}")
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(archive.read(name))
 
@@ -496,8 +496,8 @@ def wrap_node_as_recipe(
             try:
                 recipe_terms = license_file.read_text(encoding="utf-8")
             except UnicodeDecodeError as error:
-                raise g4_check.Invalid("--license 文件须为 UTF-8 文本") from error
-            g4_check.require(recipe_terms.strip(), "--license 文件为空")
+                raise g4_check.Invalid("--license must be a UTF-8 text file") from error
+            g4_check.require(recipe_terms.strip(), "--license file is empty")
         node_author = node_manifest["author"]["name"]
         (lic_dir / "license.txt").write_text(
             f"Recipe {recipe_id} (revision {recipe_version})\n\n"
@@ -567,29 +567,29 @@ def wrap_node_as_recipe(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--prepare", action="store_true", help="从草稿文件生成根清单摘要，仅写入输出包")
+    parser.add_argument("--prepare", action="store_true", help="Compute the draft's manifest digests and write them only to the output package")
     parser.add_argument("--wrap-recipe", action="store_true",
-                        help="将单个 .g4n（或节点草稿目录）一键封装为可直接扫码试拍的 .g4r 配方")
-    parser.add_argument("--cover", type=Path, help="仅 --wrap-recipe：指定 1280×960 无 EXIF 配方封面 JPEG（省略时自动生成过渡封面）")
-    parser.add_argument("--params", type=Path, help="仅 --wrap-recipe：从 JSON 文件覆盖节点默认参数（支持 preview_g4.py 导出的参数 JSON）")
-    parser.add_argument("--category", help="仅 --wrap-recipe：覆盖配方分类（beauty/color/vintage/optics/art/decor）")
-    parser.add_argument("--id", dest="recipe_id", help="仅 --wrap-recipe：指定配方 UUIDv4（默认自动生成）")
-    parser.add_argument("--version", dest="recipe_version", type=int, help="仅 --wrap-recipe：配方修订号（默认 1）")
-    parser.add_argument("--title", help="仅 --wrap-recipe：覆盖全部语言的配方显示名称（默认沿用节点各语言名称）")
-    parser.add_argument("--author", metavar="NAME", help="仅 --wrap-recipe：配方作者名（省略时配方不署名）")
+                        help="Wrap a .g4n or node draft directory in an importable .g4r for trial shooting")
+    parser.add_argument("--cover", type=Path, help="With --wrap-recipe: use a 1280×960 JPEG cover without EXIF. Omit to generate a trial cover")
+    parser.add_argument("--params", type=Path, help="With --wrap-recipe: override node defaults using JSON, including exports from preview_g4.py")
+    parser.add_argument("--category", help="With --wrap-recipe: set the recipe category (beauty/color/vintage/optics/art/decor)")
+    parser.add_argument("--id", dest="recipe_id", help="With --wrap-recipe: set the recipe UUIDv4. Generated automatically by default")
+    parser.add_argument("--version", dest="recipe_version", type=int, help="With --wrap-recipe: set the recipe revision (default 1)")
+    parser.add_argument("--title", help="With --wrap-recipe: use one title across all languages. Defaults to localized node titles")
+    parser.add_argument("--author", metavar="NAME", help="With --wrap-recipe: set the recipe author's name. Omit for no attribution")
     parser.add_argument("--license", dest="license_file", type=Path, metavar="FILE",
-                        help="仅 --wrap-recipe：配方作者为自己贡献的内容指定的许可全文（UTF-8）")
-    parser.add_argument("directory", type=Path, help="资源目录；使用 --wrap-recipe 时可传 .g4n 包或节点草稿目录")
-    parser.add_argument("output", type=Path, help="输出 .g4n、.g4r 或 .g4o；校验通过才替换同名文件")
+                        help="With --wrap-recipe: UTF-8 text of the license for the author's recipe contribution")
+    parser.add_argument("directory", type=Path, help="Resource directory. With --wrap-recipe, a .g4n or node draft directory")
+    parser.add_argument("output", type=Path, help="Output .g4n, .g4r, or .g4o. Replaces an existing file only after successful validation")
     parser.add_argument("--official-nodes", type=Path, metavar="JSON", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.wrap_recipe and args.prepare:
-        parser.error("--wrap-recipe 与 --prepare 不能同时使用（--wrap-recipe 会自动补全摘要）。")
+        parser.error("--wrap-recipe computes digests automatically. Omit --prepare.")
     if not args.wrap_recipe and any(
         value is not None for value in (args.cover, args.params, args.category, args.recipe_id, args.recipe_version, args.title,
                                         args.author, args.license_file)
     ):
-        parser.error("--cover/--params/--category/--id/--version/--title/--author/--license 仅可与 --wrap-recipe 一起使用。")
+        parser.error("--cover/--params/--category/--id/--version/--title/--author/--license can only be used with --wrap-recipe.")
     try:
         if args.wrap_recipe:
             report = wrap_node_as_recipe(
@@ -608,7 +608,7 @@ def main():
         else:
             report = pack(args.directory, args.output, prepare=args.prepare, official_nodes=args.official_nodes)
     except (OSError, g4_check.Invalid) as error:
-        parser.exit(1, f"制包失败：{error}\n")
+        parser.exit(1, f"Packaging failed: {error}\n")
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

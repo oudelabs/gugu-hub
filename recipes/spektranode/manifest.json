@@ -2,7 +2,7 @@
   "type": "ai.oude.recipe",
   "abi": 1,
   "id": "e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95",
-  "version": 2,
+  "version": 3,
   "category": "vintage",
   "defaultLanguage": "en",
   "title": "recipe.title",
@@ -61,7 +61,7 @@
       "id": "spektranode",
       "node": {
         "id": "ai.oudelabs.node.spektranode",
-        "version": "1.0.0"
+        "version": "1.0.1"
       },
       "parameters": {
         "film": "portra-400",

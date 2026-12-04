@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""编译并封装开源 CRT 老屏幕节点 ai.oudelabs.node.crt 1.0.0（纯跨平台便携 .g4n 包）。"""
+"""Build the portable CRT .g4n node package."""
 from __future__ import annotations
 
 import argparse
@@ -26,21 +26,11 @@ def default_g4_include() -> Path:
     return HERE
 
 NODE_ID = "ai.oudelabs.node.crt"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 PROGRAMS = {
     "crt_raster": [],
     "crt_screen": ["amount", "curvature", "mask"],
 }
-TEXT = {
-    "node.title": ("老屏幕", "CRT"),
-    "node.description": ("模拟老式屏幕的扫描线、像素辉光和弧面。", "Recreate scan lines, phosphor glow, and the curve of a CRT screen."),
-    "amount.title": ("强度", "Amount"),
-    "density.title": ("扫描线密度", "Scanline Density"),
-    "density.description": ("画面短边上的扫描线条数。", "Number of scanlines across the short side."),
-    "curvature.title": ("屏幕弯曲", "Screen Curvature"),
-    "mask.title": ("荧光质感", "Phosphor Texture"),
-}
-
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -73,7 +63,7 @@ def find_clang(explicit: Path | None) -> Path:
     found = shutil.which("clang")
     if found:
         return Path(found)
-    raise SystemExit("未找到支持 wasm32 的 clang；请安装 LLVM 并通过 --clang 指定路径。")
+    raise SystemExit("Install LLVM with wasm32 support or specify its clang binary with --clang.")
 
 
 def load_g4_check(path: Path | None):
@@ -81,7 +71,7 @@ def load_g4_check(path: Path | None):
         return None
     spec = importlib.util.spec_from_file_location("g4_check", str(path))
     if spec is None or spec.loader is None:
-        raise SystemExit(f"无法加载校验脚本：{path}")
+        raise SystemExit(f"Could not load the validator: {path}")
     mod = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(path.resolve().parent))
     spec.loader.exec_module(mod)
@@ -89,17 +79,9 @@ def load_g4_check(path: Path | None):
 
 
 def build_localizations() -> tuple[dict[str, str], dict[str, bytes]]:
-    mapping = {"en": "localizations/en.json", "zh-Hans": "localizations/zh-hans.json"}
-    files = {
-        "localizations/en.json": json_bytes({k: en for k, (_zh, en) in TEXT.items()}),
-        "localizations/zh-hans.json": json_bytes({k: zh for k, (zh, _en) in TEXT.items()}),
-    }
-    tr_path = HERE / "translations.json"
-    if tr_path.is_file():
-        for tag, strings in sorted(json.loads(tr_path.read_text(encoding="utf-8")).items()):
-            rel = f"localizations/{tag.lower()}.json"
-            mapping[tag] = rel
-            files[rel] = json_bytes(strings)
+    translations = json.loads((HERE / "translations.json").read_text(encoding="utf-8"))
+    mapping = {tag: f"localizations/{tag.lower()}.json" for tag in translations}
+    files = {path: json_bytes(translations[tag]) for tag, path in mapping.items()}
     return mapping, files
 
 
@@ -113,12 +95,12 @@ def slider(key: str, default, minimum, maximum, step=0.01, kind="number", descri
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cover", type=Path, default=NODE_ROOT / "cover.jpg", help="640×480 JPEG 封面")
-    parser.add_argument("--cover-notice", type=Path, default=NODE_ROOT / "cover-notice.txt", help="封面来源与许可说明")
-    parser.add_argument("--g4-include", type=Path, default=default_g4_include(), help="g4_node.h 目录（默认自动查找 skills/gugu-creator/references/）")
-    parser.add_argument("--clang", type=Path, default=None, help="支持 wasm32 的 clang 路径")
-    parser.add_argument("--g4-check", type=Path, default=None, help="可选 g4_check.py 路径")
-    parser.add_argument("--output", type=Path, required=True, help="新输出目录（必须尚不存在）")
+    parser.add_argument("--cover", type=Path, default=NODE_ROOT / "cover.jpg", help="Path to the 640×480 JPEG cover")
+    parser.add_argument("--cover-notice", type=Path, default=NODE_ROOT / "cover-notice.txt", help="Cover provenance and license notice")
+    parser.add_argument("--g4-include", type=Path, default=default_g4_include(), help="Directory with g4_node.h (defaults to the Skill references directory)")
+    parser.add_argument("--clang", type=Path, default=None, help="Path to clang with wasm32 support")
+    parser.add_argument("--g4-check", type=Path, default=None, help="Optional path to g4_check.py")
+    parser.add_argument("--output", type=Path, required=True, help="Output directory, which must not exist yet")
     args = parser.parse_args()
 
     clang = find_clang(args.clang)

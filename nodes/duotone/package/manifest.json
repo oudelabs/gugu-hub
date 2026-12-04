@@ -2,7 +2,7 @@
   "type": "ai.oude.node",
   "abi": 1,
   "id": "ai.oudelabs.node.duotone",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "adjust",
   "author": {
     "name": "OUDE"
@@ -43,30 +43,57 @@
     {
       "id": "shadow_color",
       "type": "color",
-      "default": [0.016, 0.036, 0.095, 1],
+      "default": [
+        0.016,
+        0.036,
+        0.095,
+        1
+      ],
       "control": {
         "type": "color",
         "title": "shadow_color.title",
-        "presets": ["#1a2b56", "#2b1d14", "#0f332e", "#3d1635"]
+        "presets": [
+          "#1a2b56",
+          "#2b1d14",
+          "#0f332e",
+          "#3d1635"
+        ]
       }
     },
     {
       "id": "highlight_color",
       "type": "color",
-      "default": [0.92, 0.72, 0.42, 1],
+      "default": [
+        0.92,
+        0.72,
+        0.42,
+        1
+      ],
       "control": {
         "type": "color",
         "title": "highlight_color.title",
-        "presets": ["#f5d092", "#f4e6d2", "#a8f0e0", "#f7b2c4"]
+        "presets": [
+          "#f5d092",
+          "#f4e6d2",
+          "#a8f0e0",
+          "#f7b2c4"
+        ]
       }
     }
   ],
-  "passthroughWhenZero": ["amount"],
+  "passthroughWhenZero": [
+    "amount"
+  ],
   "programs": {
     "duotone": {
       "type": "wgsl",
       "entry": "duotone",
-      "parameters": ["amount", "contrast", "shadow_color", "highlight_color"]
+      "parameters": [
+        "amount",
+        "contrast",
+        "shadow_color",
+        "highlight_color"
+      ]
     }
   },
   "execution": {
@@ -74,7 +101,9 @@
       "steps": [
         {
           "program": "duotone",
-          "inputs": ["input"],
+          "inputs": [
+            "input"
+          ],
           "output": "output",
           "reads": "pixel"
         }

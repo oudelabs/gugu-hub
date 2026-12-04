@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 第 1 步（逐像素，高度网格）：输入盒式预滤到网格，取亮度的感知值作高度（超白按 1 截断）。
+// Step 1 (per pixel, height grid): box-filter the source to the grid and use perceptual luminance as height. Clamp superwhites to 1.
 @group(0) @binding(2) var destination: texture_storage_2d<r32float, write>;
 @group(1) @binding(1) var source: texture_2d<f32>;
 

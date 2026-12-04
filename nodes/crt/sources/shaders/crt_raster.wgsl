@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-// 第 1 步（逐像素，虚拟栅格尺寸）：把输入按面积平均到虚拟栅格，每个虚拟像素是输入上一块
-// 输入宽/栅格宽 × 输入高/栅格高 的矩形，边缘像素按覆盖长度加权。在预乘线性 Rec.2020 中平均，
-// Alpha 随之平均；使用处再反预乘。照片尺寸下每格几十像素，点采样会只取到其中一个像素而闪烁或出摩尔纹。
-// 栅格存为线性 Rec.709：第 2 步的荧光栅格与扫描线按通道计算，子像素取 Rec.709 原色（接近 CRT 荧光粉，
-// 落在 Display P3 与 sRGB 之内），通道不超过 1 时交付不越色域；Rec.709 之外的颜色为负值通道，原样参与线性运算。
+// Step 1 (per pixel, virtual raster size): area-average the input into the virtual raster.
+// Each virtual pixel covers an input rectangle scaled by the raster dimensions. Weight edge pixels by coverage.
+// Average premultiplied linear Rec.2020 with alpha, then unpremultiply at use. Point sampling photo-sized inputs would flicker or produce moiré.
+// Store the raster in linear Rec.709. Step 2 uses its channels as phosphors within Display P3 and sRGB.
+// Values up to 1 stay in gamut. Preserve negative channels for colors outside Rec.709 in the linear operations.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(1) var source: texture_2d<f32>;
 
-// 每轴最多读取的像素数：栅格短边至少 120、输入边长至多 16384，单格不超过 137 像素，另加两端的部分像素。
+// With raster short edge at least 120 and source edge at most 16384, each cell spans at most 137 pixels plus partial edge pixels.
 const CRT_MAX_SPAN = 140;
 
 @compute @workgroup_size(8, 8, 1)

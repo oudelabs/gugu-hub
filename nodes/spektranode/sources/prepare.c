@@ -1,11 +1,11 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-only
- * Spektranode 1.0.0 的 WASM prepare：
- * 根据选定胶卷、光晕开关与输入尺寸（按短边 = 35mm 画幅 24 mm 换算 pixel_size_um），
- * 推出光晕与 DIR 耦合剂扩散的等比降采样网格尺寸、网格上高斯 σ、截断半径与像素微米尺度。
+ * WASM preparation for Spektranode.
+ * Use the selected film, halation switch, and input dimensions. Map the short edge onto 24 mm of a 35 mm frame.
+ * Derive aspect-preserving halation and DIR grids, Gaussian sigma, truncation radius, and pixel size in micrometers.
  *
- * 仅绑定实际使用的 ["film", "halation"]，调节曝光与颗粒不触发 prepare 重算。
- * 用 -DSF_REALTIME 编译出取景实时计划用的 prepare_rt.wasm。
+ * Bind only film and halation. Exposure and grain edits leave preparation cached.
+ * Compile with -DSF_REALTIME for prepare_rt.wasm, used in the real-time viewfinder.
  */
 #define NL_HEAP_BYTES 16384
 #include "g4_node.h"
@@ -41,22 +41,22 @@ static int sf_ceil_pos(float x) {
 }
 
 /*
- * 参数顺序（仅实际依赖项）：
+ * Parameter order (used inputs only):
  *   params[0] = film (choice code 0..SF_STOCK_COUNT-1)
  *   params[1] = halation (0..2)
  *
- * 输出顺序（共 12 个标量）：
- *   0: hal_on       (0 或 1)
- *   1: hal_gw       (光晕网格宽，1..4096)
- *   2: hal_gh       (光晕网格高，1..4096)
- *   3: hal_s0       (R 通道网格 σ)
- *   4: hal_s1       (G 通道网格 σ)
- *   5: hal_s2       (B 通道网格 σ)
- *   6: hal_r        (光晕高斯截断半径，0..SF_MAX_RADIUS)
- *   7: dir_gw       (DIR 网格宽，1..4096)
- *   8: dir_gh       (DIR 网格高，1..4096)
- *   9: dir_sigma    (DIR 网格 σ)
- *  10: dir_r        (DIR 高斯截断半径，0..SF_MAX_RADIUS)
+ * Output order (12 scalars):
+ *   0: hal_on       (0 or 1)
+ *   1: hal_gw       (halation grid width, 1..4096)
+ *   2: hal_gh       (halation grid height, 1..4096)
+ *   3: hal_s0       (red-channel grid sigma)
+ *   4: hal_s1       (green-channel grid sigma)
+ *   5: hal_s2       (blue-channel grid sigma)
+ *   6: hal_r        (halation Gaussian truncation radius, 0..SF_MAX_RADIUS)
+ *   7: dir_gw       (DIR grid width, 1..4096)
+ *   8: dir_gh       (DIR grid height, 1..4096)
+ *   9: dir_sigma    (DIR grid sigma)
+ *  10: dir_r        (DIR Gaussian truncation radius, 0..SF_MAX_RADIUS)
  *  11: px_um        (pixel_size_um = 24000 / min(w, h))
  */
 NL_STAGE(prepare) {
@@ -75,13 +75,13 @@ NL_STAGE(prepare) {
     float long_side = w > h ? w : h;
     float px_um = 24000.0f / short_side;
 
-    /* 保证任意宽幅大图的降采样网格均等比且不超过 SF_MAX_GRID_DIM，避免各向异性模糊 */
+    /* Preserve grid aspect ratio up to SF_MAX_GRID_DIM to avoid anisotropic blur for wide images. */
     int dim_min_stride = sf_ceil_pos(long_side / (float)SF_MAX_GRID_DIM);
     if (dim_min_stride < 1) dim_min_stride = 1;
 
     const SFStockSpatial *sp = &SF_SPATIAL[stock];
 
-    /* 1. 光晕网格（3 跳加权 [4/7, 2/7, 1/7] 对 [1, sqrt(2), sqrt(3)] 的等效标准差倍率为 1.244） */
+    /* Halation grid. Weights [4/7, 2/7, 1/7] at [1, sqrt(2), sqrt(3)] give an equivalent sigma multiplier of 1.244. */
     int hal_on = (halation > 1e-4f && (sp->hal_str[0] > 0.0f || sp->hal_str[1] > 0.0f || sp->hal_str[2] > 0.0f)) ? 1 : 0;
     int hal_gw = 1, hal_gh = 1, hal_r = 0;
     float hal_s0 = 0.0f, hal_s1 = 0.0f, hal_s2 = 0.0f;
@@ -107,7 +107,7 @@ NL_STAGE(prepare) {
         hal_r = sf_clamp_i(sf_ceil_pos(max_sg * SF_RADIUS_MULT), 1, SF_MAX_RADIUS);
     }
 
-    /* 2. DIR 耦合剂空间扩散网格 */
+    /* DIR coupler diffusion grid. */
     float dir_eff_um = sp->dir_um * (1.0f - sp->dir_tail_weight) + (sp->dir_tail_um * 0.6f) * sp->dir_tail_weight;
     float dir_px = dir_eff_um / px_um;
     int dir_stride = SF_DIR_MIN_STRIDE;

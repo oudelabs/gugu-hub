@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 name: Public Redline & G4 Audit
 
-# PR 工具来自默认分支。候选合并树的文件只作为数据读取。
+# Run trusted tools from the default branch. Read the candidate merge tree as data only.
 on:
   pull_request_target:
     branches: [main]
@@ -38,6 +38,6 @@ jobs:
           for p in sorted([*recipes.glob("*/manifest.json"), *recipes.glob("*/package/manifest.json")]):
               d = json.loads(p.read_text(encoding="utf-8"))
               if d.get("type") != "ai.oude.recipe":
-                  raise SystemExit(f"无效的配方类型 {p}")
+                  raise SystemExit(f"Invalid recipe type in {p}")
               print("OK:", p)
           PY

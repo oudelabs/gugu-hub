@@ -1,6 +1,8 @@
 # Spektranode for GUGU (G4 Node)
 
-Physically based spectral film & darkroom print simulation node (`ai.oudelabs.node.spektranode`, v`1.0.0`, ABI `1`, category `film`) for the GUGU G4 imaging framework, ported from [andreavolpato/spektrafilm](https://github.com/andreavolpato/spektrafilm) (`v0.3.4`, commit `3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`).
+English · [简体中文](README.zh-CN.md)
+
+Physically based spectral film & darkroom print simulation node (`ai.oudelabs.node.spektranode`, v`1.0.1`, ABI `1`, category `film`) for the GUGU G4 imaging framework, ported from [andreavolpato/spektrafilm](https://github.com/andreavolpato/spektrafilm) (`v0.3.4`, commit `3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`).
 
 ## License & Attribution
 
@@ -15,11 +17,11 @@ Physically based spectral film & darkroom print simulation node (`ai.oudelabs.no
 
 ## Release Package
 
-Prebuilt portable `.g4n` packages are distributed as GitHub Release assets (not committed to Git):
+The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/spektranode).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Release SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `spektranode.g4n` | `ai.oudelabs.node.spektranode` `1.0.0` | `f5bae41345a31698f18d85c428bd410178b2d8fb40f9473901cf536cdf403650` | `23a1350e883d2817478168c3c92245a782978cdaee2f4ef9dcd7a8dbb538df99` | `6,505,189` bytes |
+| `spektranode.g4n` | `ai.oudelabs.node.spektranode` `1.0.1` | `72550cba882fd947f99f8c75af9ff5084747025a7464921b4c92d7a04ceb5570` | `53ce85bee9467ebcdb3bdad33ab14c73845a4871865f292dd367becf99efbc4c` | `6,502,913` bytes |
 
 ## Parameters
 

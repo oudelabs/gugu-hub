@@ -1,15 +1,15 @@
 /*
  * SPDX-License-Identifier: MIT
- * 像素化的格子，只随“像素大小”与输入尺寸变化。
- * 格边长 block = size% × 输入短边（实数像素，正方格），不小于 1 像素。格网以画面中心为准：中心落在一格的中心，
- * 向两侧铺满，首尾为边格（左右、上下对称）；边格窄于半格时两侧同时并入相邻格，边格宽度在 0.5–1.5 格之间，
- * 画边不出现 1–2 像素的细条。格边长与格网位置都按输入尺寸成比例，同一构图的取景与成片是同一张格网，滑杆连续。
- * 每轴按对称一次算出：中心格左界到画边的距离 half = 长度/2 − block/2，t = half / block，一侧格数 n = ⌈t⌉，
- * 边格宽 e = t − (n − 1) 格（0 < e ≤ 1）。e < 0.499 时两侧边格同时并入相邻格（n 减一，边格宽变为 1 + e 格）；
- * 容差使恰好半格时（像素大小整除 50 时常见）不受 f32 舍入影响，取景与成片、左右两侧判断一致。
- * origin = half − n × block（第 0 格起点，并入时 > 0，之前的像素由着色器夹取归入第 0 格），格数 = 2n + 1，
- * 超过 8192 时截到 8192（防止极端细长裁切在 8192 纹理上限的设备上越界）。画面比一格还窄时只有一格。
- * 输出 block、origin_x、origin_y、cols、rows，以及按行平均层的高 input_height。
+ * The pixelation grid depends only on pixel size and input dimensions.
+ * Square cells are at least one pixel wide. Compute block as the size percentage of the short edge and center a cell on the frame center.
+ * Extend symmetrically to the edges. Merge both edge cells into their neighbors when narrower than half a cell.
+ * Edge cells then span 0.5–1.5 cells, avoiding thin strips. The grid scales with input dimensions for matching viewfinder and photo framing.
+ * For each axis, half = length/2 - block/2, t = half / block, and the count on either side is n = ceil(t).
+ * The edge cell width e = t - (n - 1) is in (0, 1]. If e < 0.499, merge both sides by reducing n by one.
+ * The tolerance avoids inconsistent f32 rounding when the edge is exactly half a cell, common when pixel size divides 50.
+ * Cell zero starts at origin = half - n × block. With a merge, preceding pixels clamp to cell zero. The count is 2n + 1.
+ * Cap at 8192 for textures on devices with that limit, even for extremely narrow crops. An image thinner than a cell has one cell.
+ * Outputs: block, origin_x, origin_y, cols, rows, and input_height for the row-average pass.
  */
 #define NL_HEAP_BYTES 256
 #include "g4_node.h"
@@ -18,7 +18,7 @@ NL_EXPORT_FRAME
 NL_EXPORT_PARAMS
 NL_EXPORT_OUTPUT
 
-/* 一个轴的第 0 格起点与格数。 */
+/* Start coordinate and cell count on one axis. */
 static void px_axis(float length, float block, float *origin, float *count) {
     float half = length * 0.5f - block * 0.5f;
     float t = half / block, n = 0.0f;

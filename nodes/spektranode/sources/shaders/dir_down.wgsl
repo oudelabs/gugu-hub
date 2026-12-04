@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 6：对网格覆盖的输入像素先分别查非线性特性曲线并算 DIR 抑制量，再做盒式平均。
-// 先非线性查表再降采样，避免在对数曝光域把暗部 (-10) 与亮部平均后拉入曲线趾部造成硬边过曝伪影。
+// Step 6: for each covered source pixel, evaluate the nonlinear characteristic curve and DIR suppression, then box-average.
+// Evaluate before averaging to avoid pulling sharp dark-to-light edges into the toe of the log exposure curve.
 
 @group(1) @binding(1) var log_tex: texture_2d<f32>;
 

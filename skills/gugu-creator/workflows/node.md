@@ -1,5 +1,7 @@
 # 节点开发工作流
 
+[English](node.en.md) · 简体中文
+
 把效果意图变成符合公开规范、可重建、可验证的完整 `.g4n` 节点包。本工作流与规范不一致时以 [节点规范](../references/node-guide.md) 与 [节点运行接口规范](../references/node-interface.md) 为准。
 
 ## 快速试拍自制节点
@@ -23,7 +25,7 @@ iOS 支持导入完整 WGSL 源码包。面向 Android 交付时，先核对目�
 python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ```
 
-使用支持 WebGPU 的浏览器，在同一张图上看编译报错、调参和原图对比。目录模式下保存源码可热重载。用「复制参数」取得 JSON，保存为 `params.json`。用到叠加图时选「导出参数和叠加图」，以便封装时复用相同材料。预览能代表当前效果时，下载 640×480 的「节点封面」`cover.jpg` 后放进草稿的 `media/`，或下载 1280×960 的「配方封面」`recipe-cover.jpg`。依赖手机运行输入、运动状态或完整配方的效果到 GUGU 中核对。
+使用支持 WebGPU 的浏览器，在同一张图上查看编译报错、调参和对比原图。目录模式下保存源码可热重载。点 **Copy parameters** 复制参数，保存为 `params.json`。用到叠加图时选 **Export parameters and overlays**，以便制包时复用材料。预览能代表当前效果时，用 **Node cover** 下载 640×480 的 `cover.jpg` 并放进草稿的 `media/`，或用 **Recipe cover** 下载 1280×960 的 `recipe-cover.jpg`。依赖手机运行输入、运动状态或完整配方的效果到 GUGU 中核对。
 
 ## 1. 成熟实现与视觉基准先行
 

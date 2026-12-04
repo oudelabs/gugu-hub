@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 5：合成多跳光晕（halation > 0 时按 (E + a_tot * hal_b) / (1 + a_tot) 归一），转对数曝光 log10(max(E, 0) + 1e-10)。
+// Step 5: combine halation using (E + a_tot * hal_b) / (1 + a_tot) when enabled, then compute log10(max(E, 0) + 1e-10).
 
 @group(1) @binding(1) var raw_tex: texture_2d<f32>;
 @group(1) @binding(2) var hal_tex: texture_2d<f32>;
@@ -24,7 +24,7 @@ fn __ENTRY__(@builtin(global_invocation_id) gid: vec3<u32>) {
         e = (e + a_tot * hal_blur) / (vec3<f32>(1.0) + a_tot);
     }
 
-    // log10(x) = log2(x) * log10(2)，并将源图 Alpha 透传至 finish 步骤
+    // Use log10(x) = log2(x) * log10(2) and pass source alpha to the finish step.
     let log_raw = log2(max(e, vec3<f32>(0.0)) + vec3<f32>(1.0e-10)) * 0.3010299956639812;
     textureStore(outputTexture, pixel, vec4<f32>(log_raw, raw_sample.a));
 }

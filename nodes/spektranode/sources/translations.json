@@ -1,0 +1,18 @@
+{
+  "en": {
+    "exposure.title": "Exposure",
+    "film.title": "Film Stock",
+    "grain.title": "Grain",
+    "halation.title": "Halation",
+    "node.description": "Physically based spectral film and darkroom print simulation with halation, DIR couplers, and silver grain.",
+    "node.title": "Spektranode"
+  },
+  "zh-Hans": {
+    "exposure.title": "曝光补偿",
+    "film.title": "胶卷",
+    "grain.title": "颗粒",
+    "halation.title": "光晕",
+    "node.description": "基于物理光谱数据的彩色胶片与暗房印放模拟（含光晕、DIR 耦合与银盐颗粒）。",
+    "node.title": "Spektranode 光谱胶片"
+  }
+}

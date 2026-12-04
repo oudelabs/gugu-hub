@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 各程序共用的固定绑定与自包含颜色/坐标辅助函数。
+// Fixed bindings and self-contained color and coordinate helpers shared by all programs.
 @group(0) @binding(0) var<uniform> frame: G4Frame;
 @group(0) @binding(1) var<storage, read> params: array<f32>;
 @group(1) @binding(0) var<storage, read> regions: array<G4Region>;
@@ -8,7 +8,7 @@ fn crt_uv(pixel: vec2<u32>, size: vec2<f32>) -> vec2<f32> {
     return (vec2<f32>(pixel) + vec2<f32>(0.5)) / size;
 }
 
-// 线性 Rec.2020 ↔ 线性 Rec.709（D65，ITU-R BT.2087）。
+// Linear Rec.2020 to and from linear Rec.709 (D65, ITU-R BT.2087).
 fn crt_rec2020_to_rec709(rgb: vec3<f32>) -> vec3<f32> {
     return mat3x3<f32>(
         vec3<f32>(1.660491001525, -0.124550473829, -0.018150763632),

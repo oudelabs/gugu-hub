@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""编译并封装 Spektranode G4 节点 ai.oudelabs.node.spektranode 1.0.0。
+"""Build the portable Spektranode .g4n package from baked film data.
 
-产出纯跨平台无签名节点包（不依赖 Xcode、Rust 或任何私有签名密钥）：
-  - spektranode.g4n  含全部 16 个纯 GPL-3.0 shaders/*.wgsl + 2 个 WASM + 离线烘焙数据
-
-可选参数：
-  - --g4-check <path>     指定 g4_check.py（如 GUGU Hub 公开检查工具）执行完整包校验
-  - --cover-notice <path> 写入 licenses/cover.txt 的封面来源与许可说明
+The package includes GPL-3.0-only WGSL, two WASM prepare modules, and baked spectral data.
+Use --g4-check to validate the package and --cover-notice to include cover attribution.
 """
 from __future__ import annotations
 
@@ -26,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from bake import STOCKS  # noqa: E402
 
 NODE_ID = "ai.oudelabs.node.spektranode"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 SHADERS = HERE / "shaders"
 
 
@@ -42,19 +38,6 @@ PREPARE_OUTPUTS = [
     "dir_gw", "dir_gh", "dir_sigma", "dir_r", "px_um",
 ]
 REALTIME_OUTPUTS = [name + "_rt" for name in PREPARE_OUTPUTS]
-
-TEXT = {
-    "node.title": ("Spektranode 光谱胶片", "Spektranode"),
-    "node.description": (
-        "基于物理光谱数据的彩色胶片与暗房印放模拟（含光晕、DIR 耦合与银盐颗粒）。",
-        "Physically based spectral film and darkroom print simulation with halation, DIR couplers, and silver grain.",
-    ),
-    "film.title": ("胶卷", "Film Stock"),
-    "exposure.title": ("曝光补偿", "Exposure"),
-    "halation.title": ("光晕", "Halation"),
-    "grain.title": ("颗粒", "Grain"),
-    **{f"film.{key}": (zh, en) for key, zh, en, _, _, _ in STOCKS},
-}
 
 
 def sha(data: bytes) -> str:
@@ -96,7 +79,7 @@ def find_clang(explicit: Path | None) -> Path:
     found = shutil.which("clang")
     if found:
         return Path(found)
-    raise SystemExit("未找到支持 wasm32 的 clang；请安装 LLVM 并通过 --clang 指定路径。")
+    raise SystemExit("Install LLVM with wasm32 support or specify its clang binary with --clang.")
 
 
 def load_g4_check(path: Path | None):
@@ -104,7 +87,7 @@ def load_g4_check(path: Path | None):
         return None
     spec = importlib.util.spec_from_file_location("g4_check", str(path))
     if spec is None or spec.loader is None:
-        raise SystemExit(f"无法加载校验脚本：{path}")
+        raise SystemExit(f"Could not load the validator: {path}")
     mod = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(path.resolve().parent))
     spec.loader.exec_module(mod)
@@ -300,14 +283,14 @@ def build_definition_and_sources(layout_path: Path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bake", type=Path, required=True, help="bake.py 输出目录（含 stocks.f32、stock_data.h、layout.json、bake-report.json）")
-    parser.add_argument("--upstream", type=Path, default=None, help="可选上游 spektrafilm 源码目录（默认读取本节点目录的 LICENSE 与 SPEKTRAFILM_LICENSE.txt）")
-    parser.add_argument("--cover", type=Path, default=HERE.parent / "cover.jpg", help="4:3 节点封面 JPEG 路径")
-    parser.add_argument("--cover-notice", type=Path, default=HERE.parent / "cover-notice.txt", help="封面来源与许可说明文件，写入 licenses/cover.txt")
-    parser.add_argument("--g4-include", type=Path, default=default_g4_include(), help="g4_node.h 所在目录（默认自动查找 skills/gugu-creator/references/）")
-    parser.add_argument("--clang", type=Path, default=None, help="支持 wasm32 的 clang 路径")
-    parser.add_argument("--g4-check", type=Path, default=None, help="可选 g4_check.py 路径，制包后自动校验")
-    parser.add_argument("--output", type=Path, required=True, help="新输出目录（必须尚不存在）")
+    parser.add_argument("--bake", type=Path, required=True, help="bake.py output directory containing stocks.f32, stock_data.h, layout.json, and bake-report.json")
+    parser.add_argument("--upstream", type=Path, default=None, help="Optional spektrafilm checkout for license files (defaults to this node directory)")
+    parser.add_argument("--cover", type=Path, default=HERE.parent / "cover.jpg", help="Path to the 4:3 node cover JPEG")
+    parser.add_argument("--cover-notice", type=Path, default=HERE.parent / "cover-notice.txt", help="Cover provenance and license notice, copied to licenses/cover.txt")
+    parser.add_argument("--g4-include", type=Path, default=default_g4_include(), help="Directory with g4_node.h (defaults to the Skill references directory)")
+    parser.add_argument("--clang", type=Path, default=None, help="Path to clang with wasm32 support")
+    parser.add_argument("--g4-check", type=Path, default=None, help="Optional path to g4_check.py to validate the finished package")
+    parser.add_argument("--output", type=Path, required=True, help="Output directory, which must not exist yet")
     args = parser.parse_args()
 
     clang = find_clang(args.clang)
@@ -344,7 +327,7 @@ def main():
         f"Upstream: https://github.com/andreavolpato/spektrafilm (commit {bake_report['upstreamCommit']})\n"
         "Original Author: Andrea Volpato\n"
         "Modified by: OUDE, 2026-12-02 (changes to profiles and derived data: see licenses/changelog.txt)\n"
-        "Corresponding Source: https://github.com/oudelabs/gugu-hub/tree/node/spektranode/v1.0.0/nodes/spektranode\n"
+        f"Corresponding Source: https://github.com/oudelabs/gugu-hub/tree/node/spektranode/v{VERSION}/nodes/spektranode\n"
         "  (rebuild with sources/bake.py and sources/build.py as described in its README)\n"
         "Node Software License: GNU General Public License v3.0 only (GPL-3.0-only, full text below)\n"
         "Spectral Profiles License: CC BY-SA 4.0 (see licenses/spektrafilm-license.txt)\n"
@@ -356,13 +339,17 @@ def main():
         "This project is an independent open-source port and is not affiliated with any film manufacturer.\n\n"
     ).encode("utf-8") + (license_root / "LICENSE").read_bytes()
 
+    translations = json.loads((HERE / "translations.json").read_text(encoding="utf-8"))
+    for key, zh, en, _, _, _ in STOCKS:
+        translations["en"][f"film.{key}"] = en
+        translations["zh-Hans"][f"film.{key}"] = zh
     common_files = {
         "programs/prepare.wasm": prepare_wasm,
         "programs/prepare_rt.wasm": prepare_rt_wasm,
         "materials/stocks.f32": (bake_dir / "stocks.f32").read_bytes(),
         "media/cover.jpg": args.cover.read_bytes(),
-        "localizations/en.json": json_bytes({k: en for k, (_zh, en) in TEXT.items()}),
-        "localizations/zh-hans.json": json_bytes({k: zh for k, (zh, _en) in TEXT.items()}),
+        "localizations/en.json": json_bytes(translations["en"]),
+        "localizations/zh-hans.json": json_bytes(translations["zh-Hans"]),
         "licenses/license.txt": license_notice,
         "licenses/spektrafilm-license.txt": (license_root / "SPEKTRAFILM_LICENSE.txt").read_bytes(),
         "licenses/changelog.txt": (HERE.parent / "CHANGELOG.txt").read_bytes(),

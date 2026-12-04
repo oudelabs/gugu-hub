@@ -8,6 +8,15 @@
     "node.description": "Bildet Scanlinien, Leuchtstoffglühen und die Wölbung eines Röhrenbildschirms nach.",
     "node.title": "Röhrenbildschirm"
   },
+  "en": {
+    "amount.title": "Amount",
+    "curvature.title": "Screen Curvature",
+    "density.description": "Number of scanlines across the short side.",
+    "density.title": "Scanline Density",
+    "mask.title": "Phosphor Texture",
+    "node.description": "Recreate scan lines, phosphor glow, and the curve of a CRT screen.",
+    "node.title": "CRT"
+  },
   "es": {
     "amount.title": "Intensidad",
     "curvature.title": "Curvatura de pantalla",
@@ -61,6 +70,15 @@
     "mask.title": "พื้นผิวสารเรืองแสง",
     "node.description": "จำลองเส้นสแกน แสงเรืองจากสารเรืองแสง และผิวโค้งของจอหลอดภาพ",
     "node.title": "จอหลอดภาพ"
+  },
+  "zh-Hans": {
+    "amount.title": "强度",
+    "curvature.title": "屏幕弯曲",
+    "density.description": "画面短边上的扫描线条数。",
+    "density.title": "扫描线密度",
+    "mask.title": "荧光质感",
+    "node.description": "模拟老式屏幕的扫描线、像素辉光和弧面。",
+    "node.title": "老屏幕"
   },
   "zh-Hant": {
     "amount.title": "強度",

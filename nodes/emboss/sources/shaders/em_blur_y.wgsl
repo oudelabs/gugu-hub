@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// 第 3 步（逐像素，高度网格）：纵向高斯，接续上一步的两个尺度。
+// Step 3 (per pixel, height grid): vertical Gaussian blur at both scales from the previous step.
 @group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
 @group(1) @binding(1) var blurred: texture_2d<f32>;
 

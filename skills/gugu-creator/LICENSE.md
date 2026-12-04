@@ -1,16 +1,18 @@
-# GUGU Creator Skill 许可
+# GUGU Creator skill license
 
-发布者为 OUDE（杭州偶得网络科技有限公司）。独立分发本 Skill 时，请随包保留本文件和各脚本的版权声明。
+English · [简体中文](LICENSE.zh-CN.md)
 
-| 内容 | 许可 |
+Published by OUDE (Hangzhou Oude Network Technology Company Limited). Keep this file and the copyright notices in the scripts when distributing this skill separately.
+
+| Content | License |
 | --- | --- |
-| `SKILL.md`、`workflows/`、`references/` 下的 Markdown 文档及本文件 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `scripts/preview_g4.py`、`references/g4-abi-1.wgsl`、`references/g4_node.h`、`references/source-manifest.json` | MIT，全文见下文 |
-| `scripts/g4_check.py`、`scripts/pack_g4.py`、`scripts/serve_import_qr.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
+| `SKILL.md`, localized skill instructions, `workflows/`, Markdown documents under `references/`, and this license notice and its translation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `scripts/preview_g4.py`, `references/g4-abi-1.wgsl`, `references/g4_node.h`, and `references/source-manifest.json` | MIT, reproduced below |
+| `scripts/g4_check.py`, `scripts/pack_g4.py`, and `scripts/serve_import_qr.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 
 Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司
 
-## MIT 许可全文
+## MIT license
 
 Copyright (c) 2026 杭州偶得网络科技有限公司  
 Copyright (c) 2026 OUDE (Hangzhou Oude Network Technology Co., Ltd.)

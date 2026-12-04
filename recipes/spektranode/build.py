@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 OUDE (Hangzhou Oude Network Technology Co., Ltd.)
-"""从配方源目录与便携节点包 spektranode.g4n 组装并校验 Spektranode .g4r 配方包。"""
+"""Build and validate the Spektranode recipe from its source directory and a portable node package."""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ REPO = HERE.parents[1]
 
 
 EXPECTED_NODE_ID = "ai.oudelabs.node.spektranode"
-EXPECTED_NODE_VERSION = "1.0.0"
+EXPECTED_NODE_VERSION = "1.0.1"
 
 
 def extract_portable_node(node_pkg: Path, stage_root: Path) -> tuple[str, str]:
@@ -28,7 +28,7 @@ def extract_portable_node(node_pkg: Path, stage_root: Path) -> tuple[str, str]:
         version = manifest["version"]
         if node_id != EXPECTED_NODE_ID or version != EXPECTED_NODE_VERSION:
             raise SystemExit(
-                f"需要 {EXPECTED_NODE_ID} {EXPECTED_NODE_VERSION} 节点包，收到：{node_id} {version}"
+                f"Expected {EXPECTED_NODE_ID} {EXPECTED_NODE_VERSION}, found {node_id} {version}"
             )
         target = (stage_root / "nodes" / node_id / version).resolve()
         target.mkdir(parents=True, exist_ok=True)
@@ -37,10 +37,10 @@ def extract_portable_node(node_pkg: Path, stage_root: Path) -> tuple[str, str]:
                 continue
             rel = Path(name)
             if rel.is_absolute() or ".." in rel.parts:
-                raise SystemExit(f"节点包内包含非法路径：{name}")
+                raise SystemExit(f"Invalid path in node package: {name}")
             dest = (target / rel).resolve()
             if not dest.is_relative_to(target):
-                raise SystemExit(f"节点包内路径越界：{name}")
+                raise SystemExit(f"Path escapes the embedded node directory: {name}")
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(archive.read(name))
         return node_id, version
@@ -52,9 +52,9 @@ def default_pack_tool() -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--node", type=Path, required=True, help="便携节点包 spektranode.g4n 路径")
-    parser.add_argument("--output", type=Path, required=True, help="输出配方包路径（.g4r）")
-    parser.add_argument("--pack-tool", type=Path, default=default_pack_tool(), help="pack_g4.py 路径")
+    parser.add_argument("--node", type=Path, required=True, help="Path to portable spektranode.g4n node package")
+    parser.add_argument("--output", type=Path, required=True, help="Output .g4r recipe path")
+    parser.add_argument("--pack-tool", type=Path, default=default_pack_tool(), help="pack_g4.py path")
     args = parser.parse_args()
 
     output = args.output.resolve()

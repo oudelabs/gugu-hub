@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Step 1：扩展线性 Rec.2020 输入 -> CAT16 到胶卷参考光源 XYZ -> hanatos2025 2D 光谱曝光 -> 曝光补偿。
+// Step 1: adapt extended linear Rec.2020 to film reference XYZ with CAT16, then apply hanatos2025 2D spectral exposure and exposure compensation.
 
 @group(1) @binding(1) var src: texture_2d<f32>;
 
@@ -21,12 +21,12 @@ fn expose(@builtin(global_invocation_id) gid: vec3<u32>) {
     let inv_b = 1.0 / max(b, 1.0e-10);
     let xy = xyz.xy * inv_b;
 
-    // _tri2quad：与 spektrafilm.utils.spectral_upsampling._tri2quad 完全一致
+    // Match spektrafilm.utils.spectral_upsampling._tri2quad.
     let one_minus_x = max(1.0 - xy.x, 1.0e-10);
     let tc = clamp(vec2<f32>((1.0 - xy.x) * (1.0 - xy.x), xy.y / one_minus_x), vec2<f32>(0.0), vec2<f32>(1.0));
 
     let raw = max(sf_sample_tc(block, tc) * b * exp2(exposure_ev), vec3<f32>(0.0));
-    // 存入 rgba16float 安全范围（保留高光动态范围，防 f16 溢出为 inf）
+    // Keep highlights in the finite rgba16float range to avoid overflow to infinity.
     let safe_raw = min(raw, vec3<f32>(60000.0));
     textureStore(outputTexture, pixel, vec4<f32>(safe_raw, sample.a));
 }
