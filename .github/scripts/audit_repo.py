@@ -6,8 +6,8 @@
 Run for pushes and pull requests. Check paths, file sizes, metadata, links, and required asset files.
 Require regular files under 1 MiB and reject symlinks or internal references.
 Inspect cover images for EXIF, XMP, comments, and preview thumbnails.
-Check required files for nodes, recipes, and original media groups.
-Use g4_check.py --release for final package artifacts.
+Check required files for cameras, nodes, recipes, and original media groups.
+Use camera_package.py check --release for cameras and g4_check.py --release for other packages.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 
 MAX_REPO_FILE_BYTES = 1 << 20  # 1 MiB
 MAX_COVER_BYTES = 512 << 10    # 512 KiB
@@ -32,10 +33,41 @@ ALLOWED_SUFFIXES = {
 STRICT_TEXT_NAMES = {'NOTICE', 'Cargo.toml', 'Cargo.lock'}
 ALLOWED_NAMES = {'LICENSE', '.gitignore'} | STRICT_TEXT_NAMES
 TEXT_SUFFIXES = {'.md', '.json', '.py', '.c', '.h', '.rs', '.wgsl', '.txt', '.yaml', '.yml', '.cube'}
+TEXT_SUFFIXES.add(".swift")
+CAMERAS = "skills/gugu-creator/assets/cameras/"
+
+
+def allowed_file(path, key):
+    if path.suffix == ".swift":
+        return key == "skills/gugu-creator/scripts/camera_page.swift"
+    if path.suffix == ".wav":
+        return key.startswith(CAMERAS) and len(key.split("/")) >= 7 and key.split("/")[5] == "body"
+    return path.name in ALLOWED_NAMES or path.suffix.lower() in ALLOWED_SUFFIXES
+
+
+def inspect_camera_asset(key, data):
+    """Restrict sample sounds to metadata-free PCM. Enforce dimensions for all camera and recipe covers."""
+    if not key.startswith(CAMERAS):
+        return []
+    if key.endswith("/media/cover.jpg"):
+        return [] if inspect_jpeg(data)[0] == (1280, 960) else ["Camera covers must measure 1280×960"]
+    if not key.endswith(".wav"):
+        return []
+    if len(data) < 45 or len(data) > 256 * 1024:
+        return ["Invalid camera sound size"]
+    riff, size, tag, fmt, codec, ch, hz, rate, align, bits, payload, n = struct.unpack_from(
+        "<4sI8sIHHIIHH4sI", data)
+    if (riff != b"RIFF" or size + 8 != len(data) or tag != b"WAVEfmt " or fmt != 16 or codec != 1
+            or ch not in (1, 2) or not 8000 <= hz <= 48000 or bits != 16 or align != ch * 2
+            or rate != hz * align or payload != b"data" or n != len(data) - 44 or n % align or n > rate * 2.5):
+        return ["Expected a metadata-free 16-bit PCM sample"]
+    return []
+
+
 TEXT_CONTROL_CHARACTERS = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')
 
 FORBIDDEN_TEXT_PATTERNS = [
-    (re.compile(r'/Users/|/home/[a-z][a-z0-9_-]*/|[A-Za-z]:\\Users\\'), 'local absolute path'),
+    (re.compile(r'[/]Users/|/home/[a-z][a-z0-9_-]*/|[A-Za-z]:\\Users\\'), 'local absolute path'),
     (re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'), 'private key material'),
     (re.compile(r'\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b'), 'GitHub token'),
     (re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'), 'GitHub personal access token'),
@@ -43,13 +75,7 @@ FORBIDDEN_TEXT_PATTERNS = [
     (re.compile(r'[?&]X-[A-Za-z0-9]+-Signature=[0-9a-fA-F]{16,}', re.IGNORECASE), 'presigned object storage credential'),
 ]
 
-# Exempt only this exact relative path, so other files with its basename still receive the full scan.
-SELF_EXEMPT_PATHS = {'.github/scripts/audit_repo.py'}
-
-
 def decode_repo_text(path: Path, data: bytes) -> str:
-    if path.name not in STRICT_TEXT_NAMES and path.suffix.lower() != '.rs':
-        return data.decode('utf-8', 'replace')
     try:
         text = data.decode('utf-8')
     except UnicodeDecodeError as error:
@@ -94,13 +120,14 @@ def inspect_jpeg(data: bytes) -> tuple[tuple[int, int] | None, list[str]]:
     return inspect_jpeg_cover(data, repository=True)
 
 
+PNG_CRITICAL_CHUNKS = {b'IHDR', b'PLTE', b'IDAT', b'IEND'}
 PNG_METADATA_CHUNKS = {b'tEXt', b'iTXt', b'zTXt', b'eXIf', b'tIME'}
-# Allow only display metadata. Treat other ancillary chunks, including private chunks, as possible metadata.
+# Allow only display metadata. Treat other ancillary and nonstandard chunks as possible metadata.
 PNG_SAFE_ANCILLARY = {b'gAMA', b'cHRM', b'sRGB', b'iCCP', b'cICP', b'pHYs', b'sBIT', b'bKGD', b'tRNS'}
 
 
 def inspect_png(data: bytes) -> list[str]:
-    """Inspect PNG text, EXIF, and timestamp chunks using the standard library."""
+    """Inspect PNG text, EXIF, timestamps, and chunks outside the cover allowlist."""
     if not data.startswith(b'\x89PNG\r\n\x1a\n'):
         return ['Not a valid PNG file']
     problems: list[str] = []
@@ -110,12 +137,17 @@ def inspect_png(data: bytes) -> list[str]:
         kind = data[pos + 4:pos + 8]
         if pos + 12 + length > len(data):
             return problems + ['Invalid PNG chunk length or truncated file']
+        stop = pos + 8 + length
+        if zlib.crc32(data[pos + 4:stop]) != struct.unpack_from('>I', data, stop)[0]:
+            return problems + ['Invalid PNG chunk checksum']
         if kind in PNG_METADATA_CHUNKS:
             problems.append(f'Contains PNG {kind.decode("ascii", "replace")} metadata')
-        elif kind[:1].islower() and kind not in PNG_SAFE_ANCILLARY:
-            problems.append(f'Contains disallowed PNG ancillary chunk {kind.decode("ascii", "replace")}')
+        elif kind not in PNG_CRITICAL_CHUNKS and kind not in PNG_SAFE_ANCILLARY:
+            problems.append(f'Contains disallowed PNG chunk {kind.decode("ascii", "replace")}')
         if kind == b'IEND':
-            if data[pos + 12:].strip(b'\x00 \t\r\n'):
+            if length != 0:
+                problems.append('PNG IEND must be empty')
+            if pos + 12 != len(data):
                 problems.append('Unexpected data after PNG IEND')
             return problems
         pos += 12 + length
@@ -165,6 +197,10 @@ def check_asset_structure(file_keys: set[str]) -> list[str]:
         parts = Path(key).parts
         if len(parts) >= 3 and parts[0] in ('nodes', 'recipes', 'originals') and not parts[1].startswith('.'):
             grouped.setdefault((parts[0], parts[1]), set()).add('/'.join(parts[2:]))
+    for slug in {key[len(CAMERAS):].split("/")[0] for key in file_keys if key.startswith(CAMERAS)}:
+        for part in ("manifest.json", "media/cover.jpg", "licenses/license.txt", "licenses/cover.txt"):
+            if CAMERAS + slug + "/" + part not in file_keys:
+                issues.append(f"Camera {slug}: missing {part}")
     required_map = {
         'nodes': ('README.md',),
         'recipes': ('README.md',),
@@ -202,12 +238,38 @@ def repo_entries(root: Path):
     directories = [root]
     while directories:
         for path in directories.pop().iterdir():
-            if path.name == '.git':
+            if path == root / '.git':
                 continue
             if path.name == '__pycache__' or path.is_symlink() or not path.is_dir():
                 yield path
             else:
                 directories.append(path)
+
+
+def camera_identities(files, documents):
+    sources = {key[len(CAMERAS):].split("/")[0] for key in files if key.startswith(CAMERAS)}
+    guide = documents.get("skills/gugu-creator/workflows/camera-starter.md", "")
+    if not sources and not guide:
+        return []  # The previous repository layout has no cameras.
+    rows = re.findall(r"^\| `([^\x60/]+)\.g4c` \| `([^`]+)` \(rev `([0-9]+)`\) \|", guide, re.M)
+    if not sources or sorted(sources) != sorted(row[0] for row in rows):
+        return ["Camera source directories and release records must match one to one"]
+    seen = set()
+    for slug, identifier, revision in rows:
+        key = CAMERAS + slug + "/manifest.json"
+        if key not in files or files[key].stat().st_size > MAX_REPO_FILE_BYTES:
+            return [f"{key}: missing or oversized camera manifest"]
+        try:
+            root = json.loads(files[key].read_bytes())
+        except (ValueError, RecursionError):
+            return [f"{key}: invalid camera manifest"]
+        if (not isinstance(root, dict) or root.get("id") != identifier or identifier in seen
+                or identifier.startswith("74726961-6c00-")
+                or not re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}", identifier)
+                or type(root.get("version")) is not int or root["version"] < 1 or str(root["version"]) != revision):
+            return [f"{key}: expected a unique release identity matching the camera guide"]
+        seen.add(identifier)
+    return []
 
 
 def check_repo(root: Path) -> list[str]:
@@ -225,12 +287,14 @@ def check_repo(root: Path) -> list[str]:
                                  '--exclude-standard'], capture_output=True)
         if result.returncode:
             return [f'Could not read Git file inventory: {os.fsdecode(result.stderr).strip()}']
-        for name in sorted(set(result.stdout.split(b'\0')) - {b''}):
-            rel = Path(os.fsdecode(name))
+        inventory = {Path(os.fsdecode(n)) for n in result.stdout.split(b"\0") if n}
+        for rel in sorted(inventory):
             if is_python_cache(rel):
                 issues.append(f'{rel.as_posix()}: Python bytecode and caches may not be committed')
     for path in sorted(repo_entries(root)):
         rel = path.relative_to(root)
+        if has_git and rel not in inventory:
+            continue
         if is_python_cache(rel):
             # A staged export has no index. Include any cache files it contains in the audit.
             if not has_git:
@@ -243,6 +307,7 @@ def check_repo(root: Path) -> list[str]:
             issues.append(f'{rel.as_posix()}: symbolic links are disallowed')
             continue
         if not path.is_file():
+            issues.append(f'{rel.as_posix()}: expected a regular file')
             continue
         key = rel.as_posix()
         files[key] = path
@@ -251,20 +316,21 @@ def check_repo(root: Path) -> list[str]:
         if size > MAX_REPO_FILE_BYTES:
             issues.append(f'{key}: exceeds 1 MiB ({size} bytes)')
             continue
-        if path.name not in ALLOWED_NAMES and path.suffix.lower() not in ALLOWED_SUFFIXES:
+        if not allowed_file(path, key):
             issues.append(f'{key}: disallowed file type')
             continue
 
         is_text = path.name in ALLOWED_NAMES or path.suffix.lower() in TEXT_SUFFIXES
         is_jpeg = path.suffix.lower() in ('.jpg', '.jpeg')
         is_png = path.suffix.lower() == '.png'
-        if not is_text and not is_jpeg and not is_png:
+        if not is_text and not is_jpeg and not is_png and not key.endswith(".wav"):
             continue
 
         data = path.read_bytes()
+        issues.extend(f'{key}: {msg}' for msg in inspect_camera_asset(key, data))
         if key.startswith('docs/'):
             issues.append(f'{key}: public specifications belong in skills/gugu-creator/references/')
-        if key.startswith('skills/gugu-creator/'):
+        if key.startswith('skills/'):
             managed_digests[key] = hashlib.sha256(data).hexdigest()
         elif key == '.github/generated.json':
             recorded_manifest = data
@@ -276,10 +342,9 @@ def check_repo(root: Path) -> list[str]:
                 continue
             if key.endswith('.md'):
                 md_texts[key] = text
-            if key not in SELF_EXEMPT_PATHS:
-                for pattern, desc in FORBIDDEN_TEXT_PATTERNS:
-                    if pattern.search(text):
-                        issues.append(f'{key}: disallowed content ({desc})')
+            for pattern, desc in FORBIDDEN_TEXT_PATTERNS:
+                if pattern.search(text) or pattern.search(key):
+                    issues.append(f'{key}: disallowed content ({desc})')
 
         if is_png:
             for msg in inspect_png(data):
@@ -303,6 +368,8 @@ def check_repo(root: Path) -> list[str]:
             ):
                 if dims != (1280, 960):
                     issues.append(f'{key}: recipe or original media cover must be 1280×960, found {dims}')
+
+    issues.extend(camera_identities(files, md_texts))
 
     # Check Markdown links and anchors outside inline or fenced code.
     exported = set(files)
@@ -343,7 +410,17 @@ def check_repo(root: Path) -> list[str]:
 def check_package(pkg: Path, g4_check: Path, *, official_nodes: Path | None = None) -> list[str]:
     if not g4_check.is_file():
         return [f'{pkg.name}: validator not found at {g4_check}']
-    cmd = [sys.executable, str(g4_check), '--release']
+    cmd = [sys.executable, "-B"]
+    if pkg.suffix.lower() == ".g4c":
+        creator = g4_check.with_name("camera_package.py")
+        if not creator.with_name("camera_page.swift").is_file():
+            creator = g4_check.parent.parent / "skills/gugu-creator/scripts/camera_package.py"
+        if not creator.is_file():
+            return [f"{pkg.name}: missing camera checker"]
+        cmd += [str(creator), "check"]
+    else:
+        cmd.append(str(g4_check))
+    cmd.append("--release")
     if official_nodes is not None:
         cmd += ['--official-nodes', str(official_nodes)]
     cmd.append(str(pkg))
@@ -356,9 +433,9 @@ def check_package(pkg: Path, g4_check: Path, *, official_nodes: Path | None = No
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--repo', type=Path, help='Public repository directory to audit')
-    parser.add_argument('--package', type=Path, action='append', default=[], help='Release package to check with g4_check.py --release')
+    parser.add_argument('--package', type=Path, action='append', default=[], help='Release package to check using the matching --release checker')
     parser.add_argument('--g4-check', type=Path, default=default_g4_check(), help='g4_check.py path')
-    parser.add_argument('--official-nodes', type=Path, default=None, help='Optional path to official-nodes.json')
+    parser.add_argument('--official-nodes', type=Path, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.repo is None and not args.package:
         parser.error('Specify --repo, --package, or both.')
