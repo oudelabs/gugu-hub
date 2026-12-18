@@ -96,7 +96,7 @@ def default_g4_check() -> Path:
     return here / 'g4_check.py'
 
 
-def load_cover_inspector():
+def load_checker():
     # The workflow starts this script in the trusted checkout. Treat --repo solely as audit input.
     path = default_g4_check()
     spec = importlib.util.spec_from_file_location('g4_check', path)
@@ -110,14 +110,14 @@ def load_cover_inspector():
         spec.loader.exec_module(module)
     finally:
         sys.dont_write_bytecode = previous
-    return module.inspect_jpeg_cover
+    return module
 
 
-inspect_jpeg_cover = load_cover_inspector()
+checker = load_checker()
 
 
 def inspect_jpeg(data: bytes) -> tuple[tuple[int, int] | None, list[str]]:
-    return inspect_jpeg_cover(data, repository=True)
+    return checker.inspect_jpeg_cover(data, repository=True)
 
 
 PNG_CRITICAL_CHUNKS = {b'IHDR', b'PLTE', b'IDAT', b'IEND'}
@@ -279,6 +279,8 @@ def check_repo(root: Path) -> list[str]:
     files: dict[str, Path] = {}
     md_texts: dict[str, str] = {}
     managed_digests: dict[str, str] = {}
+    notices: set[str] = set()
+    notice_files: set[str] = set()
     recorded_manifest = None
     has_git = (root / '.git').exists()
     if has_git:
@@ -340,6 +342,23 @@ def check_repo(root: Path) -> list[str]:
             except ValueError as error:
                 issues.append(f'{key}: {error}')
                 continue
+            if "licenses" in rel.parts or path.name in ("LICENSE", "cover-notice.txt"):
+                notice_files.add(key)
+                if not any(c.isprintable() and not c.isspace() for c in text):
+                    issues.append(f'{key}: empty notice')
+                if ("The recipe creator has not specified a license for their contributions." in text
+                        or "Author-supplied 1280x960 cover image for recipe " in text):
+                    issues.append(f'{key}: replace the trial notice before publication')
+            if path.name == "manifest.json" and key.startswith(("nodes/", "recipes/", CAMERAS)):
+                try:
+                    license_path = checker.read_json(data, key)["license"]
+                    if (not isinstance(license_path, str) or not license_path.startswith("licenses/")
+                            or license_path == "licenses/cover.txt"):
+                        raise ValueError
+                    checker.check_path(license_path, 640)
+                    notices.update((rel.parent / name).as_posix() for name in (license_path, "licenses/cover.txt"))
+                except (KeyError, TypeError, ValueError, RecursionError):
+                    issues.append(f'{key}: invalid manifest or license path')
             if key.endswith('.md'):
                 md_texts[key] = text
             for pattern, desc in FORBIDDEN_TEXT_PATTERNS:
@@ -369,6 +388,7 @@ def check_repo(root: Path) -> list[str]:
                 if dims != (1280, 960):
                     issues.append(f'{key}: recipe or original media cover must be 1280×960, found {dims}')
 
+    issues.extend(f'{key}: missing notice' for key in sorted(notices - notice_files))
     issues.extend(camera_identities(files, md_texts))
 
     # Check Markdown links and anchors outside inline or fenced code.
