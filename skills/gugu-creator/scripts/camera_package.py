@@ -91,7 +91,7 @@ def draft(source, index, recipes):
     return files
 
 
-def verify(path, work, *, release=False, official_nodes=None):
+def verify(path, work, *, release=False, official_nodes=None, language=None):
     files = camera.read(path)
     executable = work / "check-page"
     env = {k: v for k, v in os.environ.items() if k not in (
@@ -99,7 +99,7 @@ def verify(path, work, *, release=False, official_nodes=None):
     subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library", HERE / "camera_page.swift",
                     "-o", executable], check=True, env=env)
     recipes = []
-    manifest, body = camera.check(files, executable, official_nodes=official_nodes, recipe_reports=recipes)
+    manifest, body = camera.check(files, executable, official_nodes=official_nodes, recipe_reports=recipes, language=language)
     warnings = [f"{r['id']}: {message}" for r in recipes for message in r["warnings"]]
     g4.check_cover(files, "Camera", (1280, 960), warnings)
     for name, data in files.items():
@@ -123,10 +123,9 @@ def verify(path, work, *, release=False, official_nodes=None):
     if release:
         require(not camera.is_trial(manifest["id"]), "A trial camera cannot be released")
         require(not warnings, "; ".join(warnings))
-        for prefix in [""] + ["recipes/" + r["id"] + "/" for r in recipes]:
-            record = g4.read_json(files[prefix + "manifest.json"], prefix)
-            for key in ("licenses/cover.txt", record["license"]):
-                require(files.get(prefix + key, b"").decode().strip(), prefix + key)
+        g4.check_release_notices(files)
+        for recipe in recipes:
+            g4.check_release_notices(files, f"recipes/{recipe['id']}/", nodes=recipe["nodes"])
     report = {key: manifest[key] for key in ("cameraLevel", "id", "version", "captureModes", "recipes")}
     with path.open("rb") as stream:
         report["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -154,6 +153,8 @@ def main():
         p.add_argument("source", type=Path)
         if command != "check":
             p.add_argument("output", type=Path)
+        if command == "preview":
+            p.add_argument("--language", help="Preview a declared localization, e.g. en or zh-Hans (default: camera language)")
         if command == "build":
             p.add_argument("--trial", type=int, metavar="N", help="Build a separate local identity at trial revision N")
             p.add_argument("--index-files", action="store_true", help="Index a draft without a files table")
@@ -181,7 +182,8 @@ def main():
                         camera.apply_trial(files, args.trial)
                     camera.archive(files, candidate)
                 require(candidate.is_file() and candidate.suffix.lower() == ".g4c", "Expected a .g4c file")
-                report, body, files = verify(candidate, work, release=args.release, official_nodes=args.official_nodes)
+                report, body, files = verify(candidate, work, release=args.release, official_nodes=args.official_nodes,
+                                             language=getattr(args, "language", None))
                 if args.command == "preview":
                     from camera_preview import render
                     candidate = work / "preview.html"

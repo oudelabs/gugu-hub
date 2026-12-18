@@ -5,6 +5,8 @@ import base64
 from html import escape
 import re
 
+from camera_rules import configuration_ready
+
 
 def render(body, files):
     theme = body["theme"]
@@ -38,7 +40,8 @@ def render(body, files):
             index.append(f"<li><b>{name}</b> · {label}</li>")
             if action:
                 controls.append(f'<rect {box}><title>{name} · {label}</title></rect>')
-            if (not layer.get("initiallyVisible", True) or "stages" in layer or "dismissTarget" in layer
+            if (not layer.get("initiallyVisible", True) or not configuration_ready(layer)
+                    or "stages" in layer or "dismissTarget" in layer
                     or "idle" not in layer.get("phases", ["idle"]) or layer.get("condition") in
                     ("stoppable", "shutterPulse", "focusLocked", "recording", "manualExpanded", "pressed")):
                 continue

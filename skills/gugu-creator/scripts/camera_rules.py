@@ -278,10 +278,14 @@ def layer_rules(layer, at, item):
     gestures(layer, at)
 
 
+def configuration_ready(layer):
+    return "configurationTargets" not in layer and ("configurations" not in layer or "ready" in layer["configurations"])
+
+
 def visible_at_rest(layer, *, container=False):
     """Count only controls visible at rest without scrolling, opening panels or requiring specific devices."""
     return (layer.get("initiallyVisible", True) and layer.get("opacity", 1) > 0 and "showWhen" not in layer and not layer.get("progress")
-            and not layer.keys() & {"stages", "configurations", "configurationTargets"}
+            and "stages" not in layer and configuration_ready(layer)
             and ("phases" not in layer or "idle" in layer["phases"])
             and layer.get("condition") in (None, "notRecording", "manualCollapsed", "released", "enabled")
             and (container or "repeat" not in layer) and layer.get("slide", {}).get("from", 0) == 0)

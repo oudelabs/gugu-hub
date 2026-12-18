@@ -173,7 +173,7 @@ def check_body(files, camera, strings, exe):
     return body
 
 
-def check(files, exe, *, official_nodes=None, recipe_reports=None):
+def check(files, exe, *, official_nodes=None, recipe_reports=None, language=None):
     require(0 < len(files) <= 10000 and sum(map(len, files.values())) <= 512 << 20, "Camera file count or size exceeds the limit")
     for path, value in files.items():
         g4.check_path(path, 640)
@@ -206,6 +206,12 @@ def check(files, exe, *, official_nodes=None, recipe_reports=None):
     body = {p: data for p, data in files.items() if p.startswith("body/")}
     require(sum(map(len, body.values())) <= 64 << 20, "Body exceeds 64 MiB")
     definition = check_body(body, m, strings, exe)
+    if language is not None:
+        tag = next((key for key in m["localizations"] if key.lower() == language.lower()), None)
+        require(tag, "Choose a language from: " + ", ".join(m["localizations"]))
+        if tag != m["defaultLanguage"]:
+            translated = g4.read_json(files[m["localizations"][tag]], tag)
+            definition = check_body(body, m, {**strings, **translated}, exe)
     allowed = {"manifest.json", g4.COVER, *m["localizations"].values(), *body}
     releases = m["recipes"]
     require(isinstance(releases, list) and len(releases) <= 16 and

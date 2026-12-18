@@ -32,6 +32,9 @@ python3 scripts/camera_package.py check blue-trial.g4c
 python3 scripts/camera_package.py preview blue-trial.g4c blue.html
 ```
 
+Preview the default language first. Add `--language en` or `--language zh-Hans` with a new HTML filename to inspect the translated body. Use tags from the camera’s `localizations`. Missing strings fall back to the default language. Each embedded recipe lists unverified steps in `recipeChecks`, including shader compilation, media decoding and delivery.
+
+
 Build from the original directory with `--trial N` for a stable, separate trial ID at revision N. Only the output root manifest changes. Increase N when updating an installed trial. For distribution, rebuild from the original directory without this flag to use the source ID and revision. The `--release` check rejects trial IDs and cannot be combined with `--trial`.
 
 Follow the field path in the validation message. Correct missing fields, unknown fields or duplicate keys before rebuilding.

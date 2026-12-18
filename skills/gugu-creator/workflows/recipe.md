@@ -26,6 +26,8 @@ App 的本机自动封面和相册替换图仅用于本机展示。导出后核�
 python3 scripts/pack_g4.py --wrap-recipe --title "晚风" --category color --cover chosen.jpg effect.g4n trial.g4r
 ```
 
+单节点配方准备发布时，封装命令需带 `--cover chosen.jpg --license recipe-terms.txt --cover-notice cover-credit.txt`。两份 UTF-8 文件分别写自己贡献部分的许可和封面来源、作者与许可，原节点的署名与许可也要保留。`--release` 会拒绝封装器自动填写的试装声明。
+
 保留用户选择的依据和候选图在制作目录之外。换图后重新校验包，确认没有把本机小图、占位图或未获许可的原图用于发布。
 
 ## 核对目标 App

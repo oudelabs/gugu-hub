@@ -4563,8 +4563,45 @@ def check_package(path, *, official=False, official_nodes=None, release=False):
         raise Invalid(f"Invalid manifest field type or package structure ({type(error).__name__}: {error})") from None
 
 
+TRIAL_RECIPE_LICENSE = "The recipe creator has not specified a license for their contributions."
+TRIAL_RECIPE_COVER = "Author-supplied 1280x960 cover image for recipe "
+
+
+def notice_text(data, key):
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise Invalid(key + ": expected a UTF-8 notice") from None
+    require(any(c.isprintable() and not c.isspace() for c in text), key + ": missing or empty notice")
+    require(TRIAL_RECIPE_LICENSE not in text, key + ": supply the recipe terms with --license")
+    require(TRIAL_RECIPE_COVER not in text, key + ": supply cover credits and terms with --cover-notice")
+    return text
+
+
+def check_release_notices(files, prefix="", *, nodes=(), cover=True):
+    """Follow verified package references, including nodes embedded in recipes."""
+    record = read_json(files[prefix + MANIFEST], prefix + MANIFEST)
+    paths = [record["license"]]
+    if cover:
+        require(record["license"] != "licenses/cover.txt", prefix + "Provide separate license and cover notices")
+        paths.append("licenses/cover.txt")
+    for path in paths:
+        key = prefix + path
+        notice_text(files.get(key, b""), key)
+    for node in nodes:
+        check_release_notices(files, f"{prefix}nodes/{node['id']}/{node['version']}/")
+
+
+COMMON_NOT_CHECKED = (
+    "Program compilation and execution (including WGSL source and bindings, WASM signatures and instructions)",
+    "Image and media decoding",
+    "PNG LUT and font contents",
+    "Image quality, performance, and delivery for all four uses",
+)
+
+
 def recipe_not_checked(report):
-    not_checked = []
+    not_checked = list(COMMON_NOT_CHECKED)
     if report["uncheckedParallelGeometry"]:
         not_checked.append("Main video route geometry for built-in nodes without geometry in the catalog. The app checks at import")
     if report["uncheckedConversionTailRuntime"]:
@@ -4588,12 +4625,12 @@ def inspect_package(path, *, official=False, official_nodes=None, release=False)
     require(MANIFEST in files, "Missing manifest.json at the package root")
     catalog = official_node_catalog(official_nodes) if kind == "recipe" else None
     notes = []
-    not_checked = ["Program compilation and execution (including WGSL source and bindings, WASM signatures and instructions)", "Image and media decoding", "PNG LUT and font contents"]
+    not_checked = list(COMMON_NOT_CHECKED)
     if kind == "node":
         report, _, _ = check_node(files, official=official, third_party=not official)
     elif kind == "recipe":
         report = check_recipe(files, official=official, catalog=catalog)
-        not_checked.extend(recipe_not_checked(report))
+        not_checked = recipe_not_checked(report)
         report.pop("uncheckedParallelGeometry")
         report.pop("uncheckedConversionTailRuntime")
     else:
@@ -4601,11 +4638,12 @@ def inspect_package(path, *, official=False, official_nodes=None, release=False)
     report["warnings"] = notes + report["warnings"]
     if release:
         require(not report["warnings"], "Release requires zero warnings: " + "; ".join(report["warnings"]))
+        check_release_notices(files, nodes=report.get("nodes", ()), cover=kind != "original")
         covers = [COVER] if COVER in files else []
         if kind == "recipe":
             covers.extend(f"nodes/{node['id']}/{node['version']}/{COVER}" for node in report["nodes"])
         for name in covers:
-            _, issues = inspect_jpeg_cover(files[name], repository=False)
+            _, issues = inspect_jpeg_cover(files[name], repository=True)
             require(not issues, f"{name}: " + "；".join(issues))
         if kind == "original":
             privacy_issues = []
@@ -4617,7 +4655,7 @@ def inspect_package(path, *, official=False, official_nodes=None, release=False)
         report["releaseGate"] = "passed"
     report.update({"bytes": len(data), "sha256": sha(data), "files": len(files),
                    "scope": "g4-structure-manifest-and-file-identity",
-                   "notChecked": not_checked + ["Image quality, performance, and delivery for all four uses"]})
+                   "notChecked": not_checked})
     return report
 
 
@@ -4625,7 +4663,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("package", help="G4 package to check (.g4n, .g4r, or .g4o)")
     parser.add_argument("--release", action="store_true",
-                        help="Require no warnings and a single cover JPEG without embedded thumbnails, trailing data, APP11 (including C2PA), EXIF, XMP, or nonempty IPTC or COM. Scan originals in .g4o for location and serial numbers")
+                        help="Require nonempty license and cover notices, no warnings and a single cover JPEG without embedded thumbnails, trailing data, APP11 (including C2PA), EXIF, XMP, or nonempty IPTC or COM. Scan originals in .g4o for location and serial numbers")
     parser.add_argument("--official", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--official-nodes", type=Path, metavar="JSON", help=argparse.SUPPRESS)
     options = parser.parse_args()

@@ -32,6 +32,9 @@ python3 scripts/camera_package.py check blue-trial.g4c
 python3 scripts/camera_package.py preview blue-trial.g4c blue.html
 ```
 
+先预览默认语言。换一个 HTML 输出文件名，追加 `--language en` 或 `--language zh-Hans` 查看相应机身文案。语言标签取自相机的 `localizations`，缺失的文案沿用默认语言。逐份查看 `recipeChecks` 中未验的着色器编译、媒体解码和交付等项目。
+
+
 用 `--trial N` 从原目录生成稳定的独立试装 ID 和试装修订 N，只改输出包的根清单。更新已装试用版时提高 N。分发时从原目录去掉该选项重新制包，使用源码中的 ID 和修订。 发布检查用 `--release`，它会拒绝试装身份，与 `--trial` 互斥。
 
 本地打开 HTML，可切换查看触区。预览按设计坐标绘制，用封面代替取景画面，实际状态、手势和动效在设备上确认。原样复建可直接用 `assets/cameras/field-m`、`assets/cameras/mms-03` 或 `assets/cameras/after-school` 作为源目录。另做新作品用 init 分配新相机 ID，保留署名并记录改动。修改内嵌配方时需另行处理配方身份和文件表。

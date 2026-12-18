@@ -6,6 +6,8 @@ Implement a new imaging capability as a reproducible `.g4n`. Follow the [node gu
 
 ## Quick start
 
+**Node cover** and **Recipe cover** remove metadata from the rendered JPEG before download. If the file still exceeds 512 KiB after compression, the preview shows an error and skips the download. Choose another frame. Check the result at full size before release.
+
 For a [conversion node](../references/node-guide.en.md#conversion-inputs-and-outlets), pack the `.g4n` with `pack_g4.py --prepare`. Bind the input, outlets and any subsequent conversions in the [recipe](../references/recipe-guide.en.md#conversion-node-bindings), then pack the `.g4r` with `--prepare`. On a host that supports this configuration, verify both the default capture results and workspace exports. The quick capture steps below apply to ordinary imaging nodes, audio-only nodes and [capture assistance nodes](../references/node-guide.en.md#capture-assistance).
 
 1. Write down the intended visual change, key settings, and missing capability. Decide how it will run in the viewfinder and in saved outputs. Choose pure WGSL first. Use WASM for dynamic preparation or CPU state when needed. Building WASM requires LLVM/Clang with a `wasm32` target. [Authoring interface](../references/g4_node.h)
@@ -18,7 +20,7 @@ For a [conversion node](../references/node-guide.en.md#conversion-inputs-and-out
 
    `--wrap-recipe` creates a G4 Level 2 recipe. For a trial, use a target app that supports G4 Level 2. When rebuilding an existing example, `--prepare` preserves the level declared in its manifest.
 
-   Add `--params params.json` or `--cover recipe-cover.jpg` for a previously chosen parameter set or cover. Without parameters, the recipe uses node defaults. Without a cover, the packer adds a temporary trial cover. Use representative work for publication and record its source and license. The packer's `--author` and `--license` apply to your recipe contribution. Preserve the original node's notices.
+   Add `--params params.json` or `--cover recipe-cover.jpg` for a previously chosen parameter set or cover. Without parameters, the recipe uses node defaults. Without a cover, the packer adds a temporary trial cover. Use representative work for publication and record its source and license. Use `--author` for your name. For release, add `--license recipe-terms.txt --cover-notice cover-credit.txt` with your recipe terms and the cover’s source, author and terms in separate UTF-8 files. Keep the original node’s notices. The release check rejects temporary notices.
 3. Read `warnings` and `notChecked`, then [import the same package on a phone](recipe.en.md#import-on-a-phone). When the user wants a node, run `python3 scripts/pack_g4.py --prepare /path/to/package out.g4n` and check the resulting node instead.
 
 GUGU for iOS compiles WGSL on import. Check support in the target GUGU version before delivering a custom node for Android.
