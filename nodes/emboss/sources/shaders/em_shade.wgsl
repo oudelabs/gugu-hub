@@ -4,7 +4,7 @@
 // Brightness is 0.18 + 0.67 × diffuse / sin(elevation), then scaled by recess occlusion. A flat surface stays at 0.85.
 // A small Blinn–Phong highlight suggests matte plaster or clay. Material alpha controls overlay opacity.
 // Parameters: relief, light_angle, light_height, color.
-@group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(4) var linear_clamp: sampler;
 @group(1) @binding(1) var source: texture_2d<f32>;
 @group(1) @binding(2) var slope: texture_2d<f32>;

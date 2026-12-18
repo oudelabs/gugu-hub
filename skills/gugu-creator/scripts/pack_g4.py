@@ -31,7 +31,6 @@ NODE_TO_RECIPE_CATEGORY = {
     "portrait": "beauty",
     "adjust": "color",
     "film": "vintage",
-    "optics": "optics",
     "creative": "art",
     "info": "decor",
     "other": "art",
@@ -163,7 +162,7 @@ def prepare_manifest(manifest, entries, kind, catalog):
     changed = manifest.get("files") != files
     manifest["files"] = files
     if kind == "node":
-        programs = manifest.get("programs")
+        programs = manifest.get("programs", {})
         g4_check.require(isinstance(programs, dict), "programs must be an object")
         for name, program in programs.items():
             if isinstance(program, dict) and program.get("type") == "wgsl":
@@ -341,8 +340,14 @@ def _node_instance_params(node_manifest, overrides=None, *, stage):
         pid = spec["id"]
         default = spec["default"]
         if spec["type"] == "material":
-            if default == "unselected":
+            if g4_check.material_list(spec) is not None:
+                params[pid] = g4_check.material_list_recipe_default(default)
+            elif default == "unselected":
                 params[pid] = "unselected"
+            elif g4_check.is_audio_none(default):
+                params[pid] = "none"
+            elif g4_check.is_system_font(default):
+                params[pid] = {"system": default["system"]}
             elif isinstance(default, dict):
                 value = {"package": "node", "path": default["path"]}
                 if "layout" in default:
@@ -364,7 +369,14 @@ def _node_instance_params(node_manifest, overrides=None, *, stage):
         for key, value in table.items():
             g4_check.require(key in params, f"--params includes an unknown or non-overridable node parameter: {key}")
             if key in photo_specs and isinstance(value, str) and value.startswith("data:"):
-                value = _stage_photo(value, photo_specs[key], stage)
+                spec = photo_specs[key]
+                g4_check.require("sources" not in spec or any(s != "node" for s in spec["sources"]),
+                                 f"{key} only accepts bundled photos")
+                value = _stage_photo(value, spec, stage)
+                if g4_check.material_list(spec) is not None:
+                    items = params[key]["items"]
+                    g4_check.require(len(items) < spec["list"]["max"], f"{key} is full")
+                    value = {"items": [*items, value], "selected": len(items)}
             params[key] = value
     return params
 
@@ -425,7 +437,7 @@ def wrap_node_as_recipe(
                     g4_check.COVER: make_placeholder_jpeg(640, 480),
                     cover_notice_path: original_notice + (b"\n\n" if original_notice else b"") + (
                         b"Auto-generated 640x480 placeholder cover for local preview/testing.\n"
-                        b"Replace media/cover.jpg with a real EXIF-free rendered result before public release.\n"
+                        b"Use actual output or an accurate thematic illustration without EXIF for the published node cover.\n"
                     ),
                 }
                 node_entries = [entry for entry in node_entries if entry[0] not in cover_files]
@@ -449,6 +461,9 @@ def wrap_node_as_recipe(
             manifest_raw = archive.read(g4_check.MANIFEST)
             node_digest = hashlib.sha256(manifest_raw).hexdigest()
             node_manifest = g4_check.read_json(manifest_raw, g4_check.MANIFEST)
+            g4_check.require(node_manifest.get("kind") != "conversion",
+                "Conversion nodes require a recipe manifest with uses.photo.conversion, "
+                "uses.video.conversion, or uses.motionPhoto.conversion. Pack that draft with --prepare.")
             node_id = node_manifest["id"]
             node_version = node_manifest["version"]
             g4_check.require(not node_id.startswith(g4_check.OFFICIAL_PREFIX),
@@ -519,7 +534,7 @@ def wrap_node_as_recipe(
         recipe_category = category or NODE_TO_RECIPE_CATEGORY.get(node_manifest.get("category"), "art")
         recipe_manifest = {
             "type": "ai.oude.recipe",
-            "abi": node_manifest.get("abi", 1),
+            "g4Level": g4_check.SUPPORTED_LEVEL,
             "id": recipe_id,
             "version": recipe_version,
             "category": recipe_category,
@@ -528,8 +543,6 @@ def wrap_node_as_recipe(
             "description": "recipe.description",
             "localizations": loc_map,
             "seed": int(node_digest[:8], 16),
-            "inputs": [{"id": "camera", "sources": ["system"]}],
-            "outputs": [{"id": "main"}],
             "nodes": [
                 {
                     "id": "effect",
@@ -541,19 +554,20 @@ def wrap_node_as_recipe(
             "routes": [
                 {
                     "id": "main",
-                    "input": "camera",
-                    "output": "main",
                     "nodes": ["effect"],
                 }
             ],
             "uses": {
-                "photo": {"route": "main"},
-                "motionPhoto": {"motion": "main"},
-                "video": {"route": "main"},
+                "photo": {"enabled": True, "route": "main"},
+                "motionPhoto": {"enabled": True, "route": "main"},
+                "video": {"enabled": True, "route": "main"},
             },
             "cover": "media/cover.jpg",
             "license": "licenses/license.txt",
         }
+        if node_manifest["kind"] == "assist":
+            # All uses share this preview route, even when the assistant supplies audio.
+            recipe_manifest["routes"] = [{"id": "main", "nodes": [], "assist": "effect"}]
         if author is not None:
             recipe_manifest["author"] = {"name": author}
         (stage / g4_check.MANIFEST).write_text(
@@ -565,14 +579,51 @@ def wrap_node_as_recipe(
         return report
 
 
+RECIPE_EXAMPLES = {
+    "last-train": ("after-school", "dcf6e829-e326-4a39-b486-5a39d78b4afe"),
+    "mms": ("mms-03", "9863e540-3b87-4495-90bc-b7b88a0a9378"),
+    "silver": ("mms-03", "01d87c4f-df07-4534-b648-8ff3b1aaaaf2"),
+}
+
+
+def init_recipe(example, destination):
+    """Make a new editable copy of one bundled recipe, retaining credit and provenance."""
+    camera, identifier = RECIPE_EXAMPLES[example]
+    base = Path(__file__).resolve().parents[1]
+    if not (base / "assets/cameras").is_dir():
+        base = base / "skills/gugu-creator"
+    source = base / "assets/cameras" / camera / "recipes" / identifier
+    g4_check.require(not destination.resolve().is_relative_to(source.resolve()), "Choose a directory outside the example")
+    files = {key: path.read_bytes() for key, path, _ in source_entries(source, None, "recipe")}
+    g4_check.require(g4_check.MANIFEST in files, "Missing example manifest")
+    report = g4_check.check_recipe(files)
+    g4_check.require(report["id"] == identifier and not report["warnings"], "Check the bundled recipe example")
+    draft = g4_check.read_json(files.pop(g4_check.MANIFEST), g4_check.MANIFEST)
+    parent = {key: report[key] for key in ("id", "version", "digest")}
+    draft["derivedFrom"] = [parent, *draft.get("derivedFrom", [])[:31]]
+    draft.pop("files")
+    draft.pop("author", None)
+    draft.update(id=str(uuid.uuid4()), version=1)
+    files[g4_check.MANIFEST] = json.dumps(draft, ensure_ascii=False, indent=2).encode()
+    destination.mkdir()
+    for key, data in files.items():
+        path = destination / key
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with path.open("xb") as out:
+            out.write(data)
+    return {"source": str(destination), "id": draft["id"], "version": 1, "derivedFrom": draft["derivedFrom"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--init-recipe", action="store_true",
+                        help="Create a new editable recipe: --init-recipe {last-train,mms,silver} NEW_DIRECTORY")
     parser.add_argument("--prepare", action="store_true", help="Compute the draft's manifest digests and write them only to the output package")
     parser.add_argument("--wrap-recipe", action="store_true",
                         help="Wrap a .g4n or node draft directory in an importable .g4r for trial shooting")
     parser.add_argument("--cover", type=Path, help="With --wrap-recipe: use a 1280×960 JPEG cover without EXIF. Omit to generate a trial cover")
     parser.add_argument("--params", type=Path, help="With --wrap-recipe: override node defaults using JSON, including exports from preview_g4.py")
-    parser.add_argument("--category", help="With --wrap-recipe: set the recipe category (beauty/color/vintage/optics/art/decor)")
+    parser.add_argument("--category", help=f"With --wrap-recipe: set the recipe category ({'/'.join(sorted(g4_check.RECIPE_CATEGORIES))})")
     parser.add_argument("--id", dest="recipe_id", help="With --wrap-recipe: set the recipe UUIDv4. Generated automatically by default")
     parser.add_argument("--version", dest="recipe_version", type=int, help="With --wrap-recipe: set the recipe revision (default 1)")
     parser.add_argument("--title", help="With --wrap-recipe: use one title across all languages. Defaults to localized node titles")
@@ -591,7 +642,11 @@ def main():
     ):
         parser.error("--cover/--params/--category/--id/--version/--title/--author/--license can only be used with --wrap-recipe.")
     try:
-        if args.wrap_recipe:
+        if args.init_recipe:
+            if args.prepare or args.wrap_recipe or args.official_nodes or str(args.directory) not in RECIPE_EXAMPLES:
+                parser.error("Use --init-recipe {last-train,mms,silver} NEW_DIRECTORY on its own")
+            report = init_recipe(str(args.directory), args.output)
+        elif args.wrap_recipe:
             report = wrap_node_as_recipe(
                 args.directory,
                 args.output,

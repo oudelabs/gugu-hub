@@ -4,6 +4,8 @@ English · [简体中文](CONTRIBUTING.zh-CN.md)
 
 Contribute an open-source node or recipe, an original media group you can publicly distribute, or an improvement to an existing example.
 
+**Sharing cameras.** Follow the [camera workflow](skills/gugu-creator/workflows/camera.en.md) to build and distribute your own `.g4c`. Check rights to artwork, audio, covers and bundled recipes, then verify import, controls and saving on a phone. The four example cameras ship with GUGU Creator. Suggest improvements in an issue or proposal PR. We currently accept no separate submissions of third-party camera packages.
+
 ## Get started
 
 - **Contribute work.** Prepare the files below, run the checks, and open a pull request.
@@ -19,7 +21,7 @@ Include a `README.md` at the root of each contribution. Explain its purpose, how
 
 | Directory | Required files and information |
 | --- | --- |
-| `nodes/<name>/` | Complete source, node license, and a representative landscape 640 × 480 JPEG with its source and license. Put pure WGSL drafts in `package/`. Use `sources/` for projects with WASM or build scripts. Use your own node ID. GUGU reserves the `ai.oude.node.` prefix for built-in nodes. |
+| `nodes/<name>/` | Complete source, node license, and a landscape 640 × 480 JPEG with its source and license. Use actual output or a thematic illustration that accurately represents the node. Put pure WGSL drafts in `package/`. Use `sources/` for projects with WASM or build scripts. Use your own node ID. GUGU reserves the `ai.oude.node.` prefix for built-in nodes. |
 | `recipes/<name>/` | `manifest.json`, strings for the default language, `media/cover.jpg` (landscape 1280 × 960 JPEG), `licenses/license.txt`, `licenses/cover.txt`, and the dependencies needed to rebuild. Reference built-in nodes by ID and version. |
 | `originals/<name>/` | `cover.jpg` (landscape 1280 × 960 JPEG) and `licenses/license.txt`. List the device, capture inputs, package identity, and SHA-256 in `README.md`. Include a download link to the `.g4o` exported from GUGU in the pull request. |
 
@@ -29,7 +31,7 @@ Git holds source and small assets, with a limit of 1 MiB per file. Binary files 
 
 ## Check locally
 
-Run the repository audit from the root. For a finished package, validate the candidate with `--release` and resolve all warnings.
+Run the repository audit from the root and check finished packages with `--release`. [Example references](skills/gugu-creator/workflows/recipe.en.md#start-on-a-computer) can be checked offline for G4 Level. Verify built-ins in GUGU. Include IDs, versions, warnings and unchecked items in your PR. Maintainers recheck with the matching private catalog. Publication requires zero warnings.
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .

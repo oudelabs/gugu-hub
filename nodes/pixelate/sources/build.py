@@ -26,7 +26,7 @@ def default_g4_include() -> Path:
     return HERE
 
 NODE_ID = "ai.oudelabs.node.pixelate"
-VERSION = "1.0.1"
+VERSION = "2.0.0"
 PROGRAMS = {
     "px_rows": ["block", "origin_x", "cols"],
     "px_cells": ["block", "origin_y", "rows"],
@@ -124,7 +124,7 @@ def main() -> None:
            for name, names in PROGRAMS.items()},
     }
     definition = {
-        "type": "ai.oude.node", "abi": 1, "id": NODE_ID, "version": VERSION,
+        "type": "ai.oude.node", "g4Level": 2, "id": NODE_ID, "version": VERSION,
         "category": "creative", "author": {"name": "OUDE"}, "defaultLanguage": "en",
         "title": "node.title", "description": "node.description",
         "localizations": loc_map,
@@ -141,10 +141,13 @@ def main() -> None:
                 {"program": "px_paint", "inputs": ["temp.cell_means"], "output": "output", "reads": "pixel"},
             ],
         }},
-        "variants": {
-            "photo": {"plan": "main", "capabilities": [], "hdr": "preserve"},
-            "preview": {"plan": "main", "capabilities": []},
-            "video": {"plan": "main", "capabilities": []},
+        "kind": "processing",
+        "definition": {
+            "variants": {
+                "photo": {"plan": "main", "hdr": "preserve"},
+                "preview": {"plan": "main"},
+                "video": {"plan": "main"},
+            },
         },
         "colorDomain": {"input": "display", "output": "display"},
         "cover": "media/cover.jpg", "license": "licenses/license.txt",

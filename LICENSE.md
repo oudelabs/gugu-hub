@@ -2,12 +2,15 @@
 
 English · [简体中文](LICENSE.zh-CN.md)
 
-Version: 2026-12-03. Published by OUDE (Hangzhou Oude Network Technology Company Limited). Copyright (c) 2026 杭州偶得网络科技有限公司.
+Version: 2026-12-18. Published by OUDE (Hangzhou Oude Network Technology Company Limited). Copyright (c) 2026 杭州偶得网络科技有限公司.
 
 | Content | License |
 | --- | --- |
+| `skills/gugu-creator/references/camera.schema.json`, camera manifests, body declarations and camera-level localization files under `skills/gugu-creator/assets/cameras/` | MIT |
+| Artwork, covers, original sounds and recipes under `skills/gugu-creator/assets/cameras/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by OUDE. The MMS 03 shutter sample by LamaMakesMusic is CC0. Keep the individual credits and licenses in each camera and recipe. |
+| `skills/gugu-creator/scripts/camera_*.py`, `skills/gugu-creator/scripts/camera_page.swift` and `skills/gugu-creator/references/camera-body-rules.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 | `CONTRIBUTING.md`, `SECURITY.md`, `README.md`, this file and their translations, plus the instructions, workflows, [standalone license](skills/gugu-creator/LICENSE.md), and specification snapshots in `skills/gugu-creator/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `skills/gugu-creator/scripts/preview_g4.py`, `recipes/*/build.py`, the root `.gitignore`, `.github/workflows/`, `.github/scripts/prepare_audit.py`, `.github/generated.json`, and the ABI files and manifest in `skills/gugu-creator/references/` (`g4-abi-1.wgsl`, `g4_node.h`, `source-manifest.json`) | MIT, reproduced below |
+| `skills/gugu-creator/scripts/preview_g4.py`, `recipes/*/build.py`, the root `.gitignore`, `.github/workflows/`, `.github/scripts/prepare_audit.py`, `.github/generated.json`, and the ABI files and manifest in `skills/gugu-creator/references/` (`g4-abi-1.wgsl`, `g4-abi-2.wgsl`, `g4-gradient-mask.wgsl`, `g4_node.h`, `source-manifest.json`) | MIT, reproduced below |
 | `g4_check.py`, `pack_g4.py`, and `serve_import_qr.py` under `skills/gugu-creator/scripts/`, and `.github/scripts/audit_repo.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0). Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司 |
 | `nodes/spektranode/` | Source: [GPL-3.0-only](nodes/spektranode/LICENSE). Baked spectral film and paper profiles from Andrea Volpato / Spektrafilm: [CC BY-SA 4.0](nodes/spektranode/SPEKTRAFILM_LICENSE.txt). See the node README and license files. |
 | `nodes/duotone/`, `nodes/pixelate/`, `nodes/emboss/`, and `nodes/crt/` | MIT source. See each directory's `LICENSE`. CRT's scanline and phosphor pattern model draws on Timothy Lottes's public-domain `crt-lottes.glsl`. |
@@ -27,7 +30,7 @@ The GUGU and GUGU Hub names and logos are excluded from the licenses above. You 
 
 ## Format origin and attribution
 
-If your product publicly supports reading, writing, converting, or previewing GUGU files (`.g4n`, `.g4r`, `.g4o`), please put “Compatible with [GUGU](https://gugu.cam/) file formats” in the feature description or About page.
+If your product publicly supports reading, writing, converting, or previewing GUGU files (`.g4n`, `.g4r`, `.g4o`, `.g4c`), please put “Compatible with [GUGU](https://gugu.cam/) file formats” in the feature description or About page.
 
 If you publish a format derived from the GUGU file formats, please state “This format draws on the [GUGU](https://gugu.cam/) file format specifications,” including when you give your format a different name.
 

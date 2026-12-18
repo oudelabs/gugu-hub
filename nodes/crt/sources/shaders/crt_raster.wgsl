@@ -4,7 +4,7 @@
 // Average premultiplied linear Rec.2020 with alpha, then unpremultiply at use. Point sampling photo-sized inputs would flicker or produce moiré.
 // Store the raster in linear Rec.709. Step 2 uses its channels as phosphors within Display P3 and sRGB.
 // Values up to 1 stay in gamut. Preserve negative channels for colors outside Rec.709 in the linear operations.
-@group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var source: texture_2d<f32>;
 
 // With raster short edge at least 120 and source edge at most 16384, each cell spans at most 137 pixels plus partial edge pixels.

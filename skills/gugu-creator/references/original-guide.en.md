@@ -1,8 +1,8 @@
-<!-- Generated reference from docs/originals.en.md. Reference set version 2026-12-04. Run commands from the skill directory. -->
+<!-- Generated reference from docs/originals.en.md. Reference set version 2026-12-18. Run commands from the skill directory. -->
 
 # Original media specification
 
-Version: 2026-12-04. English · [简体中文](original-guide.md)
+Version: 2026-12-18. English · [简体中文](original-guide.md)
 
 This specification defines original media, how to capture and verify it, and how to package and license a `.g4o`. Original media is genuine input before processing. Use it to compare nodes, reproduce recipes, and investigate problems. The app calls this the original media library. See the [G4 package format](g4.en.md) for common packaging, identity, and version rules.
 
@@ -19,7 +19,7 @@ Use only the phone app to capture and export original media. The app generates t
 1. **Choose material and confirm rights.** Capture what you are willing and entitled to share. State the redistribution license. Obtain the consent of identifiable people.
 2. **Capture and group.** Collect the originals in the phone app. Each group represents a scene, such as a backlit portrait, a night scene, highlights, saturated colors, or motion. Report missing RAW, Log, video, or Live Photo inputs. Renaming or synthesizing a file cannot supply a missing source type.
 3. **Verify the information.** The app uses the actual capture mode and decoded original to record type, source, dimensions, orientation, duration, and color. Leave unconfirmed information unknown. The file extension and appearance are insufficient to infer it. [Original-file precedence](#original-file-precedence)
-4. **Review privacy.** Check people and device details. The app writes no location data at capture. If an original contains EXIF GPS, XMP place data, or video location metadata, the app removes it from the export copy and verifies its removal before packaging. The local original is preserved. An original with no location can go straight into the package. Repeated exports of the same revision should yield the same package identity. Other metadata, such as camera serial number or photographer, may remain. Review it before sharing.
+4. **Review privacy.** Check people and device details. The app writes no location data at capture. If an original contains EXIF GPS, XMP place data, or video location metadata, export MUST remove it from the export copy and verify its removal before packaging; release validation (`--release`) also scans for and rejects location metadata and sensitive privacy fields such as camera or lens serial numbers, owner, and artist (ordinary local import does not reject solely because of location metadata). The local original is preserved. An original with no location can go straight into the package. Repeated exports of the same revision MUST preserve package identity. Other metadata, such as camera serial number or photographer, may remain on app export; review and strip it as needed before sharing or publishing. Check `title`, `author`, `assets[].source`, and the cover for identifying or location details that you lack permission to publish.
 5. **Export.** In the phone app's original media library, select the group and export `.g4o`. The app assigns the group an ID when it creates the group, following [ownership](g4.en.md#ownership). When you edit your own group, increment the revision by 1. [Recipe and original media revisions](g4.en.md#recipe-and-original-media-revisions)
 
 ## Original media package format
@@ -33,24 +33,30 @@ media/cover.jpg          optional cover derived from the originals
 licenses/                licenses and attribution
 ```
 
-- Location removal modifies only metadata on export copies. Preserve image encoding, still and motion pairing, orientation, timing, and information needed to interpret color. `files` records the sizes and digests of the actual packaged bytes.
-- Covers and thumbnails are derivative content. Do not label them as originals.
-- Exactly one entry in `assets` references each file under `originals/`.
+- No files or directories are permitted outside the root `manifest.json`, optional `media/cover.jpg`, `originals/`, and `licenses/`.
+- Location removal modifies only metadata on export copies. Preserve image encoding, still and motion pairing, orientation, timing, and information needed to interpret color. `files` records the sizes and digests of the actual packaged bytes. [Capture and export](#capture-and-export)
+- Covers and thumbnails are derivative content. Do not label them as originals. If `media/cover.jpg` is present, the manifest MUST declare `"cover": "media/cover.jpg"`, and vice versa.
+- Exactly one entry in `assets` references each file under `originals/`. `license` MUST reference a file under `licenses/`.
 
 ### `manifest.json`
 
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `type` | Yes | `ai.oude.original` |
-| `abi` | Yes | Format and interface level, currently `1`. [Version levels and unknown values](g4.en.md#abi) |
 | `id` | Yes | Group ID, a random lowercase UUIDv4 generated at creation. [ID format](g4.en.md#id-format) |
 | `version` | Yes | Revision. [Recipe and original media revisions](g4.en.md#recipe-and-original-media-revisions) |
-| `title` | No | Group name or scene, such as “Backlit portrait” |
+| `title` | No | Group name or scene, such as “Backlit portrait”; non-empty after trimming whitespace when present |
 | `author` | No | Photographer or contributor. [Author](g4.en.md#author) |
 | `assets` | Yes | List of 1–32 originals |
-| `cover` | No | `media/cover.jpg`, when provided |
-| `license` | Yes | Path to the license file |
+| `cover` | No | `media/cover.jpg` (MUST appear if and only if `media/cover.jpg` is packaged) |
+| `license` | Yes | Path to the license file under `licenses/` |
 | `files` | Yes | `bytes` and `sha256` of all packaged files except the root `manifest.json`. [G4 manifest](g4.en.md#manifest) |
+
+Original media packages use only `version` for the revision. The manifest MUST NOT include `g4Level`. Omit `abi` when creating a group or generating a manifest for a new revision. For compatibility with legacy packages, readers MUST accept manifests with `abi` absent or set to the integer `1`. Reject the entire package if `abi` has any other value or if `g4Level` is present.
+
+Later revisions retain the manifest structure and the meaning of the original media. Resolve unknown `inputSource` values from the original file. Reject unknown fields or media kinds. Incompatible changes require a separately defined format. A larger revision number cannot signal such a change or guarantee an update prompt in older apps.
+
+When exporting the same shared revision of your own group again, preserve the [original manifest bytes and package identity](g4.en.md#recipe-and-original-media-revisions), including any legacy `"abi": 1`. If exact reconstruction or the privacy check fails, keep the originals, stop the export, and explain why. To rewrite the manifest or replace a shared copy, first keep the group ID and increment the revision by 1. Omit both fields in the new manifest.
 
 `title` and `assets[].source` preserve the author's text directly, without localization.
 
@@ -60,10 +66,10 @@ Each entry in `assets` has the following fields.
 | --- | --- | --- |
 | `file` | Yes | Original file path under `originals/` |
 | `kind` | Yes | `photo` (including RAW), `video`, or `embeddedMotionPhoto` (a single photo file with an embedded motion clip, such as an Android motion photo) |
-| `inputSource` | No | Recipe source based on actual capture: `system`, `raw`, `linear-raw`, or `log`. See [inputs and outputs](recipe-guide.en.md#inputs-and-outputs) for meanings and [original-file precedence](#original-file-precedence) for import verification. See [G4 ABI](g4.en.md#abi) for unknown values. |
-| `source` | Yes | The real provenance of the capture, such as device and capture method. Say when it is unknown. |
-| `group` | No | Pairing object `{"id": …, "role": …}`. The `id` uses lowercase ASCII letters, digits, and hyphens. The `role` is `still` or `motion`. |
-| `width`, `height` | No | Dimensions in pixels. See the evidence table below. |
+| `inputSource` | No | Recipe source based on actual capture: `system`, `raw`, `linear-raw`, or `log` (`photo` MUST NOT use `log`; `video` and `embeddedMotionPhoto` MUST NOT use `raw` or `linear-raw`; reject the entire package on an invalid combination). See [inputs and outputs](recipe-guide.en.md#inputs-and-outputs) for meanings and [original-file precedence](#original-file-precedence) for import verification. See [Versions and unknown content](g4.en.md#versions-and-unknown-content) for unknown values. |
+| `source` | Yes | Non-empty text (after trimming whitespace) stating the real provenance of the capture, such as device and capture method. Say when it is unknown. |
+| `group` | No | Pairing object `{"id": …, "role": …}`. The `id` is a non-empty string of lowercase ASCII letters, digits, and hyphens (guidance for new packages: start with a letter or digit and keep it at most 64 characters, while readers continue accepting existing valid packages). The `role` is `still` (only `kind: "photo"`) or `motion` (only `kind: "video"`). |
+| `width`, `height` | No | Positive integer dimensions in pixels. See the evidence table below. |
 | `orientation` | No | EXIF orientation 1–8 for the still in `photo` and `embeddedMotionPhoto`. For `video`, the clockwise display rotation is 0, 90, 180, or 270 degrees. |
 | `duration` | No | Video track duration in seconds, a finite positive number. Applies only to `video` and `embeddedMotionPhoto`. All `photo` entries must omit it, including the still in a two-file motion photo. |
 
@@ -73,14 +79,14 @@ The decoded original establishes facts. Manifest values are declarations.
 
 | Field | Evidence in the original |
 | --- | --- |
-| `width`, `height` | DNG `DefaultCropSize`, primary-image HEIF `ispe`, decoded JPEG or PNG dimensions, or coded video track dimensions. All precede application of orientation. |
-| `orientation` | EXIF for JPEG and DNG. For HEIF, use `irot` and `imir` and ignore its EXIF orientation. For video, use rotation from the track transform and omit this field if the video is mirrored. |
-| `duration` | Video track duration. A difference of at most one frame from the declaration counts as a match. |
-| `inputSource` | A CFA DNG is `raw`, a linear DNG is `linear-raw`, video with a Log curve identifiable from metadata is `log`, and media confirmed decodable as a normal image or video is `system`. Leave the source unknown if the decode path cannot be determined. |
+| `width`, `height` | DNG `DefaultCropSize`, primary-image HEIF `ispe`, coded JPEG or PNG pixel dimensions, primary-still coded pixel dimensions for `embeddedMotionPhoto`, or coded video track dimensions. All precede application of orientation. |
+| `orientation` | EXIF for JPEG, DNG, and PNG (absent orientation metadata counts as upright `1`). For HEIF, use `irot` and `imir` and ignore its EXIF orientation. For video, use rotation from the track transform (`0` when unrotated) and omit this field if the video is mirrored (processing and rendering still apply orientation and mirroring from the original track transform). |
+| `duration` | Video track duration. A difference of at most one frame from the declaration (for variable frame rate, prefer the average frame interval `duration / frameCount`, falling back to the track's nominal frame interval when frame count is unavailable) counts as a match. |
+| `inputSource` | A CFA DNG is `raw`, a linear DNG is `linear-raw`, a video or embedded motion clip with a supported Log curve identifiable from metadata is `log`, and media confirmed decodable as a normal image or video (subject to the unknown-Log exception below) is `system`. Leave the source unknown if the decode path cannot be determined. |
 
 - Reject the entire import if the original establishes a fact that conflicts with a supported declaration.
 - If the original cannot establish a fact, use the supported declaration. If neither establishes it, keep it unknown. File names, extensions, and descriptions do not establish decoding facts.
-- Resolve `inputSource` from the original first, then from a supported declaration. Missing or unrecognized declarations leave the evidence from the original in effect. Use `system` only when correct decoding as a normal image or video is established. If the source is still unknown, the app flags it as unconfirmed and the asset cannot be selected as a recipe input.
+- Resolve `inputSource` from the original first, then from a supported declaration. Missing or unrecognized declarations leave the evidence from the original in effect. Use `system` only when correct decoding as a normal image or video is established. **Unknown-Log exception:** when a `video` or `embeddedMotionPhoto` manifest declares `inputSource: "log"` and the host cannot identify a supported Log curve from file metadata, do not treat generic video decodability as a `system` conflict; treat the file's own Log curve as undetermined, adopt the declared `log` source, and mark the asset unavailable for `log` routes (and ineligible as a `system` input) under the final rule below until a supporting decoder is available. If the source is still unknown, the app flags it as unconfirmed and the asset cannot be selected as a recipe input.
 - Different decoder capabilities can make a fact verifiable on one side and unknown on the other. This alone is not a conflict.
 - Use an original only with a recipe input that matches its resolved source. Select the route's `bySource` sequence accordingly. The source declaration does not supply missing decode data or capabilities. If the app cannot decode the original correctly for that source, the asset is unavailable for that route.
 
@@ -104,7 +110,15 @@ The app registers originals in the original media library for use as recipe inpu
 
 Before sharing, verify that each original decodes and that type, dimensions, orientation, color, and source are accurate. Check authentic Live Photo pairing, licensing, and permissions. State missing information and skipped checks. Original media can be shared separately or alongside a recipe.
 
-Before public release, run `g4_check.py --release` on the final `.g4o`, then extract that same package to a temporary directory and inspect the originals with ExifTool in read-only mode. Include both still and motion components.
+Before publication, run this check on the final export from the [GUGU Creator skill directory](../SKILL.md#tools-and-examples). Replace `group.g4o` with the path to your package.
+
+```sh
+python3 scripts/g4_check.py --release group.g4o
+```
+
+The release check matches the file contents to the extension and scans the entire file for known location markers, including video inside JPEGs. The check inspects EXIF and Photoshop metadata across JPEG images. Remove nonempty IPTC. It follows linked TIFF, DNG and EXIF directories and checks JPEG previews. Unverifiable directories or thumbnails block release. It checks PNG eXIf and rejects text, compressed profiles and other unverified chunks. HEIF files need a primary image with a verifiable data range. Each EXIF item is read at its declared location. Fragmented EXIF and JPEG items are unsupported. Movies need a video track and media data. A single-file motion photo must be a JPEG followed by a recognizable movie. If inspection stops, keep the original and export a verifiable copy. Check its color and orientation again.
+
+Review any items the report marks as unchecked. Extract that same package to a temporary directory. Use ExifTool in read-only mode to inspect every packaged original, including both components of each Live Photo. Substitute the path to the extracted `originals/` directory below.
 
 ```sh
 exiftool -r -a -G1 -s -ee /path/to/unpacked/originals/
@@ -115,10 +129,11 @@ exiftool -r -a -G1 -s -ee /path/to/unpacked/originals/
 
 ## Example
 
+This sample manifest describes a RAW photo and a paired Live Photo. The ID and author are examples. The file sizes and digests in `files` are placeholders. The app generates them from the actual files at export.
+
 ```json
 {
   "type": "ai.oude.original",
-  "abi": 1,
   "id": "7c1e4b2a-5d3f-4e8a-b6c9-2f0a1d3e5b77",
   "version": 1,
   "title": "Backlit portrait",

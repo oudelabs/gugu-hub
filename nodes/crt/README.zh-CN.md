@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-CRT（`ai.oudelabs.node.crt`，ABI `1`，分类 `creative`）模拟传统显像管屏幕的扫描线、荧光栅格和弧面。对输出像素覆盖范围积分，减少取景摩尔纹。
+CRT（`ai.oudelabs.node.crt`，G4 协议级别 2，分类 `creative`）模拟传统显像管屏幕的扫描线、荧光栅格和弧面。对输出像素覆盖范围积分，减少取景摩尔纹。
 
 ## 许可与署名
 
@@ -12,7 +12,7 @@ CRT（`ai.oudelabs.node.crt`，ABI `1`，分类 `creative`）模拟传统显像�
 
 ## 成品包
 
-当前源码构建 `1.0.1`，成品摘要见[英文登记表](README.md#package-identity)。此前的包见 [1.0.0 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/crt)。
+当前源码构建 `2.0.0`，成品摘要见[英文登记表](README.md#package-identity)。此前的包见 [1.0.1 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/crt)。
 
 ## 参数
 

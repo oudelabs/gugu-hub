@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Step 1: Write cols by input height, averaging the source pixels belonging to cell x on each row. Parameters: block, origin_x, cols.
-@group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var source: texture_2d<f32>;
 
 @compute @workgroup_size(8, 8, 1)

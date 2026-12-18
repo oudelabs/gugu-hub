@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-Emboss（`ai.oudelabs.node.emboss`，ABI `1`，分类 `creative`）从画面明暗生成多尺度浅浮雕，以单方向光表现细节、轮廓和体积。
+Emboss（`ai.oudelabs.node.emboss`，G4 协议级别 2，分类 `creative`）从画面明暗生成多尺度浅浮雕，以单方向光表现细节、轮廓和体积。
 
 ## 许可与署名
 
@@ -11,7 +11,7 @@ Emboss（`ai.oudelabs.node.emboss`，ABI `1`，分类 `creative`）从画面明�
 
 ## 成品包
 
-当前源码构建 `1.0.1`，成品摘要见[英文登记表](README.md#package-identity)。此前的包见 [1.0.0 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/emboss)。
+当前源码构建 `2.0.0`，成品摘要见[英文登记表](README.md#package-identity)。此前的包见 [1.0.1 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/emboss)。
 
 ## 参数
 

@@ -6,8 +6,11 @@
 
 | 内容 | 许可 |
 | --- | --- |
+| `references/camera.schema.json`、`assets/cameras/` 下的相机清单、机身声明及机身本地化文案 | MIT |
+| `assets/cameras/` 下的插画、封面、自制音效与配方 | OUDE 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。MMS 03 的快门采样由 LamaMakesMusic 以 CC0 提供。保留各相机与配方中的署名及许可。 |
+| `scripts/camera_*.py`、`scripts/camera_page.swift` 及 `references/camera-body-rules.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 | `SKILL.md`、`workflows/`、`references/` 下的 Markdown 文档及本文件 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `scripts/preview_g4.py`、`references/g4-abi-1.wgsl`、`references/g4_node.h`、`references/source-manifest.json` | MIT，全文见下文 |
+| `scripts/preview_g4.py`、`references/g4-abi-1.wgsl`、`references/g4-abi-2.wgsl`、`references/g4-gradient-mask.wgsl`、`references/g4_node.h`、`references/source-manifest.json` | MIT，全文见下文 |
 | `scripts/g4_check.py`、`scripts/pack_g4.py`、`scripts/serve_import_qr.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 
 Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司

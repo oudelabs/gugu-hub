@@ -1,0 +1,124 @@
+{
+  "width": 393,
+  "height": 852,
+  "layers": [
+    {
+      "type": "finder",
+      "id": "view",
+      "frame": [
+        16.5,
+        96,
+        360,
+        480
+      ],
+      "upright": true,
+      "focusMarker": {
+        "width": 56,
+        "height": 56,
+        "layers": [
+          {
+            "type": "shape",
+            "id": "focus",
+            "frame": [
+              1,
+              1,
+              54,
+              54
+            ],
+            "stroke": "accent",
+            "strokeWidth": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "image",
+      "id": "album",
+      "frame": [
+        40,
+        652,
+        56,
+        56
+      ],
+      "upright": true,
+      "radius": 10,
+      "preview": "album",
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "album"
+        }
+      }
+    },
+    {
+      "type": "shape",
+      "id": "release",
+      "frame": [
+        156.5,
+        640,
+        80,
+        80
+      ],
+      "shape": "circle",
+      "fill": "primary",
+      "interaction": {
+        "tap": {
+          "kind": "shutter"
+        }
+      }
+    },
+    {
+      "type": "shape",
+      "id": "busy",
+      "frame": [
+        190.5,
+        674,
+        12,
+        12
+      ],
+      "shape": "circle",
+      "fill": "accent",
+      "when": {
+        "phase": [
+          "waiting",
+          "capturing",
+          "finishing"
+        ]
+      }
+    },
+    {
+      "type": "shape",
+      "id": "stop",
+      "frame": [
+        183.5,
+        667,
+        26,
+        26
+      ],
+      "radius": 4,
+      "fill": "background",
+      "when": {
+        "host": "stoppable"
+      }
+    },
+    {
+      "type": "text",
+      "id": "settings",
+      "frame": [
+        297,
+        652,
+        56,
+        56
+      ],
+      "upright": true,
+      "icon": "settings",
+      "size": 22,
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "settings"
+        }
+      }
+    }
+  ]
+}

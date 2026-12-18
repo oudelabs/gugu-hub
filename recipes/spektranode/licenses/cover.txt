@@ -9,6 +9,7 @@ Original Photograph:
 
 Modifications:
   Center-cropped to 4:3 (1280x960 JPEG, EXIF/metadata stripped) and rendered with
-  Spektranode G4 Node v1.0.0 using the default P400 (portra-400) film preset
+  Spektranode recipe revision 4, system photo route, node v2.0.0, seed 20261202,
+  using the default P400 (portra-400) film preset
   (exposure=0.0, halation=1.0, grain=1.0).
   This derivative cover image is licensed under CC BY-SA 4.0.

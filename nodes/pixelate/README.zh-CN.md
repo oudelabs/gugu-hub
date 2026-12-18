@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-Pixelate（`ai.oudelabs.node.pixelate`，ABI `1`，分类 `creative`）将画面切分成可调大小的方块，每块颜色取内部像素的面积平均。
+Pixelate（`ai.oudelabs.node.pixelate`，G4 协议级别 2，分类 `creative`）将画面切分成可调大小的方块，每块颜色取内部像素的面积平均。
 
 ## 许可与署名
 
@@ -11,7 +11,7 @@ Pixelate（`ai.oudelabs.node.pixelate`，ABI `1`，分类 `creative`）将画面
 
 ## 成品包
 
-当前源码构建 `1.0.1`，成品摘要见[英文登记表](README.md#package-identity)。此前的包见 [1.0.0 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/pixelate)。
+当前源码构建 `2.0.0`，成品摘要见[英文登记表](README.md#package-identity)。此前的包见 [1.0.1 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/pixelate)。
 
 ## 参数
 

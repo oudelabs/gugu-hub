@@ -1,0 +1,17 @@
+{
+  "standard": {
+    "rows": [
+      {
+        "flexible": true,
+        "frame": [
+          0,
+          0,
+          390,
+          754
+        ],
+        "id": "sheet",
+        "maxWidth": 520
+      }
+    ]
+  }
+}

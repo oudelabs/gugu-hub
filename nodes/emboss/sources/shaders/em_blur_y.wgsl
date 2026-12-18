@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Step 3 (per pixel, height grid): vertical Gaussian blur at both scales from the previous step.
-@group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var blurred: texture_2d<f32>;
 
 @compute @workgroup_size(8, 8, 1)

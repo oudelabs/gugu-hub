@@ -2,8 +2,8 @@
  * Copyright (c) 2026 OUDE (Hangzhou Oude Network Technology Co., Ltd.)
  */
 /*
- * Shared header for CPU node programs (WASM): ABI 1 structs, per-phase linear allocation, and standard pointer exports.
- * See g4-abi-1.wgsl for the layouts and the WASM Programs section of node-interface.en.md for call order.
+ * Shared header for CPU node programs (WASM): G4 Level 2 structs, per-phase linear allocation, and standard pointer exports.
+ * See g4-abi-2.wgsl for the layouts and the WASM Programs section of node-interface.en.md for call order.
  *
  * Optionally define NL_HEAP_BYTES (default 1 MiB) before including this header. Use one macro for each required export, for example:
  *     #include "g4_node.h"
@@ -14,13 +14,16 @@
  * Compile with clang --target=wasm32 -nostdlib -Wl,--no-entry -Wl,--export-memory and set initial and maximum memory.
  * See the node workflow in the Skill (workflows/node.en.md) for complete commands and memory budgets.
  * For a 64 KiB linear-memory example, reduce NL_HEAP_BYTES to leave room for the stack and other static data.
- * Export only declared pointers. See Unused Content in node-guide.en.md.
+ * Export only declared pointers. See Unused content in nodes.en.md (node-guide.en.md in the creator skill).
+ * For timeline programs, define NL_HEAP_BYTES to at least (10 << 20) and use NL_EXPORT_TIMELINE_PARAMS, NL_EXPORT_TIMELINE, and NL_STAGE(map_timeline).
  */
 #ifndef G4_NODE_H
 #define G4_NODE_H
 
 typedef unsigned int nl_u32;
 typedef int nl_i32;
+typedef unsigned long long nl_u64;
+typedef long long nl_i64;
 
 /* Enumeration constants shared with the WGSL layout. */
 #define G4_EVENT_TOUCH 1u
@@ -48,6 +51,12 @@ typedef int nl_i32;
 #define G4_FLASH_AUTO 2u
 #define G4_DEPTH_METRIC 1u
 #define G4_DEPTH_RELATIVE 2u
+
+/* Timeline program limits and timescale (separate from per-frame ABI). */
+#define G4_TIMELINE_MAX_INPUTS 200000u
+#define G4_TIMELINE_CAPACITY 400000u
+#define G4_TIMELINE_TIMESCALE 600000u
+#define G4_TIMELINE_MAX_END_TICK 51840000000ULL
 
 /* G4Frame, 64 bytes. */
 typedef struct {
@@ -154,6 +163,14 @@ typedef struct { float bounds[4]; float pose[4]; float transform[16]; } G4Face;
 typedef struct { nl_u32 available, faceCount, reserved0, reserved1; G4Face faces[32]; } G4FaceLandmarks;
 /* face.mesh points contains faceCount × pointCount entries of x, y, z, 0. */
 typedef struct { nl_u32 available, faceCount, reserved0, pointCount; G4Face faces[32]; float points[][4]; } G4FaceMesh;
+/* G4 Level 2. One subject: box is x, y, width, height normalized to the node input. */
+typedef struct { float box[4]; nl_u32 track; float coverage; nl_u32 reserved0, reserved1; } G4SubjectBound;
+typedef struct { nl_u32 available, count, reserved0, reserved1; G4SubjectBound subjects[32]; } G4SubjectBounds;
+
+/* G4 Level 2 timeline program structures (separate from per-frame structs). */
+typedef struct { nl_u32 inputCount, outputCapacity, outputTimescale, outputCount; } G4TimelineHeader;
+typedef struct { nl_i64 value; nl_u32 timescale, reserved0; } G4TimelineInput;
+typedef struct { nl_u32 sourceIndex, reserved0; nl_u64 endTick; } G4TimelineOutput;
 
 _Static_assert(sizeof(G4Frame) == 64, "G4Frame");
 _Static_assert(sizeof(G4EventHeader) == 16 && sizeof(G4Event) == 48
@@ -172,6 +189,11 @@ _Static_assert(sizeof(G4DeviceRotationRate) == 32 && sizeof(G4DeviceAttitude) ==
 _Static_assert(sizeof(G4RecipeRawExposure) == 16, "recipe");
 _Static_assert(sizeof(G4Face) == 96 && sizeof(G4FaceLandmarks) == 3088, "face");
 _Static_assert(sizeof(G4FaceMesh) == 3088 && __builtin_offsetof(G4FaceMesh, points) == 3088, "face.mesh");
+_Static_assert(sizeof(G4SubjectBound) == 32 && sizeof(G4SubjectBounds) == 1040
+               && __builtin_offsetof(G4SubjectBounds, subjects) == 16, "subject.bounds");
+_Static_assert(sizeof(G4TimelineHeader) == 16 && sizeof(G4TimelineInput) == 16 && sizeof(G4TimelineOutput) == 16
+               && __builtin_offsetof(G4TimelineInput, timescale) == 8
+               && __builtin_offsetof(G4TimelineOutput, endTick) == 8, "timeline");
 
 /* Default linear heap: 1 MiB. For audio.samples (up to 1 MiB of PCM per batch), define at least (2 << 20) before including. */
 #ifndef NL_HEAP_BYTES
@@ -181,7 +203,7 @@ _Static_assert(sizeof(G4FaceMesh) == 3088 && __builtin_offsetof(G4FaceMesh, poin
 static unsigned char nl_heap[NL_HEAP_BYTES] __attribute__((aligned(16)));
 static nl_u32 nl_top;
 
-/* 16-byte aligned linear allocation. Return 0 on overflow, which the host treats as a failure. frame_ptr is called first and resets the heap. */
+/* 16-byte aligned linear allocation. Return 0 on overflow, which the host treats as a failure. frame_ptr (or params_ptr in timeline programs) is called first and resets the heap. */
 static inline void *nl_take(nl_i32 bytes) {
     nl_u32 at = (nl_top + 15u) & ~15u;
     if (bytes < 0 || at > NL_HEAP_BYTES || (nl_u32)bytes > NL_HEAP_BYTES - at) return 0;
@@ -208,6 +230,8 @@ static const G4EventHeader *nl_events;
 static const unsigned char *nl_data;
 static nl_u32 nl_data_bytes;
 static const float *nl_input;
+static G4TimelineHeader *nl_timeline;
+static nl_u32 nl_timeline_bytes;
 
 #define NL_EXPORT(name) __attribute__((export_name(#name)))
 
@@ -234,7 +258,34 @@ static const float *nl_input;
         if (index < 0 || index >= (count)) return 0; \
         nl_buffers[index] = nl_take(bytes); return (nl_i32)nl_buffers[index]; }
 
-/* Phase function: prepare, advance, or analyze. Return 0 on success. */
+/* Timeline programs export only params_ptr, timeline_ptr, and map_timeline (no frame_ptr).
+ * Define NL_HEAP_BYTES to at least (10 << 20) before including this header. */
+#define NL_EXPORT_TIMELINE_PARAMS \
+    NL_EXPORT(params_ptr) nl_i32 params_ptr(nl_i32 bytes) { \
+        nl_top = 0; nl_timeline = 0; nl_timeline_bytes = 0; nl_params = nl_take(bytes); return (nl_i32)nl_params; }
+#define NL_EXPORT_TIMELINE \
+    _Static_assert(NL_HEAP_BYTES >= (10 << 20), "timeline programs require NL_HEAP_BYTES >= (10 << 20)"); \
+    NL_EXPORT(timeline_ptr) nl_i32 timeline_ptr(nl_i32 bytes) { \
+        void *p = nl_take(bytes); nl_timeline = (G4TimelineHeader *)p; nl_timeline_bytes = p ? (nl_u32)bytes : 0u; return (nl_i32)p; }
+
+static inline const G4TimelineInput *nl_timeline_inputs(void) {
+    if (!nl_timeline || nl_timeline_bytes < (nl_u32)sizeof(G4TimelineHeader)) return 0;
+    nl_u32 count = nl_timeline->inputCount;
+    if (count == 0u || count > G4_TIMELINE_MAX_INPUTS) return 0;
+    nl_u32 inputs_end = (nl_u32)sizeof(G4TimelineHeader) + (count + 1u) * (nl_u32)sizeof(G4TimelineInput);
+    if (inputs_end > nl_timeline_bytes) return 0;
+    return (const G4TimelineInput *)(const void *)(nl_timeline + 1);
+}
+static inline G4TimelineOutput *nl_timeline_outputs(void) {
+    if (!nl_timeline_inputs()) return 0;
+    nl_u32 cap = nl_timeline->outputCapacity;
+    if (cap > G4_TIMELINE_CAPACITY) return 0;
+    nl_u32 out_offset = (nl_u32)sizeof(G4TimelineHeader) + (nl_timeline->inputCount + 1u) * (nl_u32)sizeof(G4TimelineInput);
+    if (cap * (nl_u32)sizeof(G4TimelineOutput) > nl_timeline_bytes - out_offset) return 0;
+    return (G4TimelineOutput *)(void *)((unsigned char *)nl_timeline + out_offset);
+}
+
+/* Phase function: prepare, advance, analyze, or map_timeline. Return 0 on success. */
 #define NL_STAGE(name) NL_EXPORT(name) nl_i32 name(void)
 
 /* Event at index, without a kind check. Returns 0 if the header is missing or the index is out of bounds. */

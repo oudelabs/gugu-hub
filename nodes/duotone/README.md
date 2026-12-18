@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Minimal, zero-compiler-dependency pure WGSL reference node (`ai.oudelabs.node.duotone`, v`1.0.1`, ABI `1`, category `adjust`) for the GUGU G4 imaging framework.
+Minimal, zero-compiler-dependency pure WGSL reference node (`ai.oudelabs.node.duotone`, v`2.0.0`, G4 Level 2, category `adjust`) for the GUGU G4 imaging framework.
 
 Unlike the WASM-assisted examples (`crt`, `emboss`, `pixelate`, `spektranode`), this node requires **only Python 3.11+** — no LLVM, no Clang, no Xcode, and no custom `build.py`. Edit `package/shaders/duotone.wgsl` or `package/manifest.json`, preview directly in a WebGPU browser with hot reload, and pack with `pack_g4.py --prepare`.
 
@@ -13,11 +13,11 @@ Unlike the WASM-assisted examples (`crt`, `emboss`, `pixelate`, `spektranode`), 
 
 ## Release Package
 
-The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/duotone).
+The source here builds 2.0.0. The table identifies the reference build. For the previous package, use the [1.0.1 source and checksums](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/duotone).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Package SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `duotone.g4n` | `ai.oudelabs.node.duotone` `1.0.1` | `7f3e81cb29a49cc14d6de276a580a61a8072b8cfc6f1ad46e2cc00cde4f9ad13` | `c21b03f9dfc10dee9e49a448644c93db91c9a10472390940b8c5d9f231d54c3a` | `244,896` bytes |
+| `duotone.g4n` | `ai.oudelabs.node.duotone` `2.0.0` | `40ceb16f4df67110943d0ea47e72e0afd52b6bdd1856c70a7dd76ac6df3f013d` | `2c7be180187f7ed9664771c2ffd36c4c6560a397688eb9fa7c6074f07914e6cc` | `244,903` bytes |
 
 ## Parameters
 
@@ -46,5 +46,5 @@ python3 ../../skills/gugu-creator/scripts/serve_import_qr.py release-out/duotone
 
 ## Architecture
 
-- **Single-pass pure WGSL compute shader**: Computes ITU-R BT.2020 luminance from premultiplied extended linear Rec.2020 input, applies a perceptual gamma + endpoint-preserving smoothstep S-curve, interpolates between `shadow_color` and `highlight_color` in linear space, blends by `amount`, and writes premultiplied RGBA32F output.
-- **Display-referred SDR (`hdr: "discard"`)**: Declares `colorDomain: {"input": "display", "output": "display"}` and `passthroughWhenZero: ["amount"]`. All three variants (`photo`, `preview`, `video`) share the same lightweight `main` plan.
+- **Single-pass pure WGSL compute shader**: Computes ITU-R BT.2020 luminance from premultiplied extended linear Rec.2020 input, applies a perceptual gamma + endpoint-preserving smoothstep S-curve, interpolates between `shadow_color` and `highlight_color` in linear space, blends by `amount`, and writes premultiplied RGBA16F output using f32 arithmetic. This plan runs on the full image. For a tiled variant, write to local coordinates `id.xy` and use the full-image position for reads.
+- **Display-referred SDR (`hdr: "discard"`)**: Declares `colorDomain: {"input": "display", "output": "display"}` and `bypassWhen: {"amount": 0}`. All three variants (`photo`, `preview`, `video`) share the same lightweight `main` plan.

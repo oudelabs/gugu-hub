@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-Duotone（`ai.oudelabs.node.duotone`，ABI `1`，分类 `adjust`）是纯 WGSL 入门范例。只需 Python 3.11+ 和支持 WebGPU 的浏览器。可直接编辑 `package/shaders/duotone.wgsl` 或 `package/manifest.json`，保存后浏览器热重载，用 `pack_g4.py --prepare` 制包。
+Duotone（`ai.oudelabs.node.duotone`，G4 协议级别 2，分类 `adjust`）是纯 WGSL 入门范例。只需 Python 3.11+ 和支持 WebGPU 的浏览器。可直接编辑 `package/shaders/duotone.wgsl` 或 `package/manifest.json`，保存后浏览器热重载，用 `pack_g4.py --prepare` 制包。
 
 ## 许可与署名
 
@@ -11,7 +11,7 @@ Duotone（`ai.oudelabs.node.duotone`，ABI `1`，分类 `adjust`）是纯 WGSL �
 
 ## 成品包
 
-当前源码构建 `1.0.1`，成品摘要见[英文登记表](README.md#release-package)。此前的包见 [1.0.0 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/duotone)。
+当前源码构建 `2.0.0`，成品摘要见[英文登记表](README.md#release-package)。此前的包见 [1.0.1 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/duotone)。
 
 ## 参数
 
@@ -42,6 +42,6 @@ python3 ../../skills/gugu-creator/scripts/serve_import_qr.py release-out/duotone
 
 ## 实现
 
-单遍 WGSL 计算着色器从预乘扩展线性 Rec.2020 输入求 BT.2020 亮度。将亮度转换到感知域，应用保端点的 S 曲线，再回到线性域，在暗部色与亮部色之间插值，并按 `amount` 与原图混合。输出为预乘 RGBA32F。
+单遍 WGSL 计算着色器从预乘扩展线性 Rec.2020 输入求 BT.2020 亮度。将亮度转换到感知域，应用保端点的 S 曲线，再回到线性域，在暗部色与亮部色之间插值，并按 `amount` 与原图混合。使用 f32 运算，输出预乘 RGBA16F。本示例按整图执行。改成分块计划时，写出用局部坐标 `id.xy`，读取时计算整图位置。
 
-`colorDomain` 的输入和输出均为 `display`，`hdr: "discard"`。`passthroughWhenZero` 列出 `amount`。`photo`、`preview`、`video` 共用轻量的 `main` 计划。
+`colorDomain` 的输入和输出均为 `display`，`hdr: "discard"`。`bypassWhen: {"amount": 0}` 表示数值为零时直通。`photo`、`preview`、`video` 共用轻量的 `main` 计划。

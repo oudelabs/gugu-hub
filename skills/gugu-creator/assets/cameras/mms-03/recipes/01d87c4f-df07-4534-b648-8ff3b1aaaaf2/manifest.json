@@ -1,0 +1,90 @@
+{
+  "author": {
+    "name": "OUDE"
+  },
+  "category": "vintage",
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "en",
+  "description": "recipe.description",
+  "files": {
+    "licenses/cover.txt": {
+      "bytes": 238,
+      "sha256": "c4d24fb38c9505c93c6faa265e00454d15282d09de82c4130be92058e5693768"
+    },
+    "licenses/license.txt": {
+      "bytes": 157,
+      "sha256": "5e60eee74caf50b86a9e3256a796f1f40ac2600024109b3d386afd0ee1299616"
+    },
+    "localizations/en.json": {
+      "bytes": 115,
+      "sha256": "df1dcdeda11152502c7606802e2748488e1481be8eee38a7b9cb42e9dfe84824"
+    },
+    "localizations/zh-hans.json": {
+      "bytes": 103,
+      "sha256": "12ea53f41a3fb0d1f91e90f70b9bff9bcbcc2e58e840acf4fd9aab2388fcb460"
+    },
+    "media/cover.jpg": {
+      "bytes": 400331,
+      "sha256": "c70acd1a62e6c2f8b5b9e4a1ab81716791719c579bb3ebb9abf615b157e5e2a5"
+    }
+  },
+  "g4Level": 2,
+  "id": "01d87c4f-df07-4534-b648-8ff3b1aaaaf2",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "nodes": [
+    {
+      "id": "fotufilm",
+      "node": {
+        "id": "ai.oude.node.fotufilm",
+        "version": "1.1.0"
+      },
+      "parameters": {
+        "film": "hp5plus400",
+        "grain": 0.94,
+        "halation": 0.8,
+        "stocks": {
+          "package": "node",
+          "path": "materials/stocks.f32"
+        }
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "main",
+      "nodes": [
+        "fotufilm"
+      ]
+    }
+  ],
+  "seed": 20261120,
+  "title": "recipe.title",
+  "type": "ai.oude.recipe",
+  "uses": {
+    "motionPhoto": {
+      "enabled": true,
+      "route": "main"
+    },
+    "photo": {
+      "enabled": true,
+      "route": "main",
+      "sources": [
+        "linear-raw",
+        "system"
+      ]
+    },
+    "video": {
+      "enabled": true,
+      "route": "main",
+      "sources": [
+        "log",
+        "system"
+      ]
+    }
+  },
+  "version": 1
+}

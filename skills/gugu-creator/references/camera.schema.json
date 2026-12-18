@@ -1,0 +1,1043 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "G4C Level 1 · 相机包清单",
+  "description": "G4C Level 1 相机清单。根对象校验 manifest.json。页面、组件、布局和文案分别使用 $defs 的 page、component、layout、strings。跨文件引用、资源预算和操作可达性由检查器与宿主继续校验。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "cameraLevel",
+    "id",
+    "version",
+    "defaultLanguage",
+    "title",
+    "description",
+    "localizations",
+    "cover",
+    "license",
+    "captureModes",
+    "recipes",
+    "body",
+    "files"
+  ],
+  "properties": {
+    "type": {"enum": ["ai.oude.camera"]},
+    "cameraLevel": {"type": "integer", "minimum": 1, "maximum": 1},
+    "id": {"$ref": "#/$defs/uuid"},
+    "version": {"$ref": "#/$defs/version"},
+    "defaultLanguage": {"$ref": "#/$defs/name"},
+    "title": {"$ref": "#/$defs/name"},
+    "description": {"$ref": "#/$defs/name"},
+    "localizations": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "string", "pattern": "^localizations/.+\\.json$"}
+    },
+    "cover": {"enum": ["media/cover.jpg"]},
+    "license": {"type": "string", "pattern": "^licenses/.+$"},
+    "captureModes": {
+      "type": "array",
+      "items": {"enum": ["photo", "motionPhoto", "video"]},
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "recipes": {"type": "array", "items": {"$ref": "#/$defs/reference"}, "maxItems": 16},
+    "body": {"$ref": "#/$defs/body"},
+    "files": {"type": "object", "minProperties": 1, "maxProperties": 9999, "additionalProperties": {"$ref": "#/$defs/file"}},
+    "allowsTimer": {"type": "boolean"},
+    "allowsLight": {"type": "boolean"},
+    "fixedFraming": {"enum": ["4:3", "16:9", "1:1"]},
+    "lensPolicy": {"enum": ["automatic", "physical"]},
+    "photoCycleMs": {"type": "integer", "minimum": 1, "maximum": 2500},
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {"name": {"type": "string", "pattern": "\\S"}, "url": {"type": "string", "pattern": "^https?://.+"}}
+    },
+    "derivedFrom": {"type": "array", "items": {"$ref": "#/$defs/reference"}, "minItems": 1, "maxItems": 32},
+    "tags": {"type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 1, "maxItems": 16}
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["body"],
+        "properties": {"body": {"required": ["stages"]}}
+      },
+      "then": {"required": ["photoCycleMs"]}
+    },
+    {"if": {"required": ["photoCycleMs"]}, "then": {"properties": {"captureModes": {"contains": {"enum": ["photo"]}}}}}
+  ],
+  "$defs": {
+    "name": {"type": "string", "minLength": 1},
+    "positive": {"type": "number", "exclusiveMinimum": 0, "maximum": 65536},
+    "count": {"type": "integer", "minimum": 1, "maximum": 65536},
+    "distance": {"type": "number", "minimum": 0, "maximum": 65536},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1},
+    "hex": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"},
+    "color": {"type": "string", "pattern": "^(background|surface|primary|secondary|accent|divider|[0-9A-Fa-f]{6})$"},
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["background", "surface", "primary", "secondary", "accent", "divider"],
+      "properties": {
+        "background": {"$ref": "#/$defs/hex"},
+        "surface": {"$ref": "#/$defs/hex"},
+        "primary": {"$ref": "#/$defs/hex"},
+        "secondary": {"$ref": "#/$defs/hex"},
+        "accent": {"$ref": "#/$defs/hex"},
+        "divider": {"$ref": "#/$defs/hex"}
+      }
+    },
+    "frame": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        {"type": "number", "minimum": -65536, "maximum": 65536},
+        {"type": "number", "minimum": -65536, "maximum": 65536},
+        {"$ref": "#/$defs/positive"},
+        {"$ref": "#/$defs/positive"}
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rows"],
+      "properties": {
+        "rows": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/band"}},
+        "rail": {"$ref": "#/$defs/band"},
+        "pane": {"$ref": "#/$defs/band"},
+        "fullBleed": {"type": "boolean"},
+        "align": {"enum": ["top", "center", "bottom"]},
+        "minWidth": {"$ref": "#/$defs/positive"},
+        "maxWidth": {"$ref": "#/$defs/positive"},
+        "top": {"$ref": "#/$defs/distance"},
+        "bottom": {"$ref": "#/$defs/distance"},
+        "extraGap": {"$ref": "#/$defs/distance"}
+      },
+      "not": {"required": ["rail", "pane"]}
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["standard"],
+      "properties": {"standard": {"$ref": "#/$defs/plan"}, "side": {"$ref": "#/$defs/plan"}, "split": {"$ref": "#/$defs/plan"}}
+    },
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "frame"],
+      "properties": {
+        "id": {"$ref": "#/$defs/name"},
+        "includes": {"type": "array", "items": {"$ref": "#/$defs/name"}},
+        "frame": {"$ref": "#/$defs/frame"},
+        "gap": {"$ref": "#/$defs/distance"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "maxWidth": {"$ref": "#/$defs/positive"},
+        "flexible": {"type": "boolean"},
+        "safeTop": {"type": "boolean"}
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "layers"],
+      "properties": {
+        "width": {"$ref": "#/$defs/positive"},
+        "height": {"$ref": "#/$defs/positive"},
+        "layers": {"type": "array", "items": {"$ref": "#/$defs/layer"}, "maxItems": 512}
+      }
+    },
+    "page": {
+      "allOf": [
+        {"$ref": "#/$defs/component"},
+        {
+          "properties": {
+            "width": {"type": "number", "minimum": 1, "maximum": 4096},
+            "height": {"type": "number", "minimum": 1, "maximum": 4096}
+          }
+        }
+      ]
+    },
+    "id": {"type": "string", "pattern": "^[a-z][a-zA-Z0-9_-]{0,63}$"},
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "digest"],
+      "properties": {"id": {"$ref": "#/$defs/uuid"}, "version": {"$ref": "#/$defs/version"}, "digest": {"$ref": "#/$defs/digest"}}
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {"bytes": {"type": "integer", "minimum": 1, "maximum": 536870912}, "sha256": {"$ref": "#/$defs/digest"}}
+    },
+    "componentPath": {"type": "string", "pattern": "^body/.+\\.json$"},
+    "componentSource": {"oneOf": [{"$ref": "#/$defs/component"}, {"$ref": "#/$defs/componentPath"}]},
+    "image": {"type": "string", "pattern": "^body/.+\\.(png|jpeg|jpg)$"},
+    "mask": {"type": "string", "pattern": "^body/.+\\.png$"},
+    "audio": {"type": "string", "pattern": "^body/.+\\.wav$"},
+    "param": {"enum": ["ev", "temperature", "iso", "shutterSpeed", "zoom"]},
+    "stages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["preparing", "presenting", "holding", "dismissing"],
+      "properties": {
+        "preparing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minimumMs"],
+          "properties": {
+            "soundDelayMs": {"type": "integer", "minimum": 0, "maximum": 2500},
+            "minimumMs": {"type": "integer", "minimum": 0, "maximum": 2500}
+          }
+        },
+        "presenting": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["durationMs"],
+          "properties": {"durationMs": {"type": "integer", "minimum": 1, "maximum": 2500}}
+        },
+        "holding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["until"],
+          "properties": {
+            "until": {"enum": ["dragRelease"]},
+            "threshold": {"type": "integer", "minimum": 1, "maximum": 120},
+            "returnMs": {"type": "integer", "minimum": 1, "maximum": 1000},
+            "autoDismissMs": {"type": "integer", "minimum": 250, "maximum": 30000},
+            "playback": {"enum": ["mutedOnce", "still"]},
+            "thumbnail": {"enum": ["onDismissal", "latest"]}
+          }
+        },
+        "dismissing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["durationMs"],
+          "properties": {"durationMs": {"type": "integer", "minimum": 1, "maximum": 1000}}
+        }
+      }
+    },
+    "indicators": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["videoTransition", "motionPhotoWaiting"],
+      "properties": {"videoTransition": {"enum": ["standard", "body"]}, "motionPhotoWaiting": {"enum": ["standard", "body"]}}
+    },
+    "haptics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"selectionChanged": {"enum": ["selection", "light"]}},
+      "required": ["selectionChanged"]
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["page", "theme"],
+      "properties": {
+        "fonts": {"type": "object", "minProperties": 1, "maxProperties": 4, "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "not": {"enum": ["system", "mono", "bold", "rounded", "logo"]}}, "additionalProperties": {"type": "string", "pattern": "^body/.+\\.(ttf|otf)$"}},
+        "states": {"type": "object", "minProperties": 1, "maxProperties": 16, "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "additionalProperties": {"type": "object", "additionalProperties": false, "required": ["values"], "properties": {"values": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "minItems": 2, "maxItems": 16, "uniqueItems": true}, "collapseOnCapture": {"type": "boolean"}}}},
+        "page": {"$ref": "#/$defs/componentPath"},
+        "theme": {"$ref": "#/$defs/theme"},
+        "layout": {"$ref": "#/$defs/componentPath"},
+        "gestureGuide": {"$ref": "#/$defs/name"},
+        "indicators": {"$ref": "#/$defs/indicators"},
+        "stages": {"$ref": "#/$defs/stages"},
+        "haptics": {"$ref": "#/$defs/haptics"},
+        "feedback": {"enum": ["standard", "symbols"]},
+        "shutterFlash": {"type": "boolean"},
+        "sounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "focusConfirmed": {"$ref": "#/$defs/audio"},
+            "shutterConfirmed": {"$ref": "#/$defs/audio"},
+            "arcDetent": {"$ref": "#/$defs/audio"},
+            "selectionChanged": {"$ref": "#/$defs/audio"},
+            "preparing": {"$ref": "#/$defs/audio"},
+            "presenting": {"$ref": "#/$defs/audio"},
+            "dismissing": {"$ref": "#/$defs/audio"}
+          },
+          "minProperties": 1
+        }
+      },
+      "if": {"required": ["stages"]},
+      "else": {
+        "properties": {
+          "sounds": {"not": {"anyOf": [{"required": ["preparing"]}, {"required": ["presenting"]}, {"required": ["dismissing"]}]}}
+        }
+      }
+    },
+    "drag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axis", "param", "step"],
+      "properties": {
+        "axis": {"enum": ["horizontal", "vertical", "angular"]},
+        "param": {"$ref": "#/$defs/param"},
+        "step": {"type": "number", "minimum": 0.001, "maximum": 65536},
+        "threshold": {"type": "integer", "minimum": 2, "maximum": 48},
+        "tickLimit": {"$ref": "#/$defs/count"},
+        "dragTravel": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "reversed": {"type": "boolean"}
+      },
+      "allOf": [
+        {
+          "if": {"required": ["tickLimit"]},
+          "then": {"required": ["axis"], "properties": {"axis": {"enum": ["angular"]}}}
+        },
+        {
+          "if": {"required": ["dragTravel"]},
+          "then": {"required": ["axis"], "properties": {"axis": {"enum": ["vertical"]}}}
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["kind", "state", "op", "value"], "properties": {"kind": {"enum": ["state"]}, "state": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "op": {"enum": ["set", "toggle"]}, "value": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "state", "op"], "properties": {"kind": {"enum": ["state"]}, "state": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "op": {"enum": ["cycle", "toggle"]}}},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"enum": ["shutter", "photo", "cancelCapture", "finishSegments"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target"],
+          "properties": {"kind": {"enum": ["open"]}, "target": {"enum": ["settings", "album", "lenses"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target"],
+          "properties": {"kind": {"enum": ["menu"]}, "target": {"enum": ["timer", "aspect"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "op"],
+          "properties": {"kind": {"enum": ["camera"]}, "op": {"enum": ["flash", "torch", "flip", "toggleManual"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "op", "param"],
+          "properties": {
+            "kind": {"enum": ["param"]},
+            "op": {"enum": ["reset", "increment", "decrement"]},
+            "param": {"$ref": "#/$defs/param"}
+          }
+        }
+      ]
+    },
+    "interaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tap": {"$ref": "#/$defs/action"},
+        "longPress": {"$ref": "#/$defs/action"},
+        "doubleTap": {"$ref": "#/$defs/action"},
+        "hold": {"enum": ["record"]},
+        "holdMs": {"type": "integer", "minimum": 200, "maximum": 2000},
+        "drag": {"$ref": "#/$defs/drag"}
+      },
+      "minProperties": 1,
+      "dependentRequired": {"doubleTap": ["drag"], "hold": ["tap"]},
+      "allOf": [
+        {"if": {"required": ["holdMs"]}, "then": {"oneOf": [{"required": ["longPress"]}, {"required": ["hold"]}]}},
+        {
+          "if": {"required": ["hold"]},
+          "then": {
+            "not": {"anyOf": [{"required": ["longPress"]}, {"required": ["doubleTap"]}]},
+            "properties": {
+              "tap": {"required": ["kind"], "properties": {"kind": {"enum": ["photo"]}}},
+              "drag": {"required": ["param"], "properties": {"param": {"enum": ["zoom"]}}}
+            }
+          }
+        },
+        {
+          "if": {"required": ["tap", "drag"]},
+          "then": {
+            "not": {"anyOf": [{"required": ["longPress"]}, {"required": ["doubleTap"]}]},
+            "properties": {"drag": {"required": ["axis"], "properties": {"axis": {"enum": ["vertical"]}}}}
+          }
+        },
+        {
+          "if": {
+            "required": ["tap"],
+            "properties": {"tap": {"required": ["kind"], "properties": {"kind": {"enum": ["menu"]}}}}
+          },
+          "then": {
+            "not": {
+              "anyOf": [{"required": ["hold"]}, {"required": ["longPress"]}, {"required": ["doubleTap"]}, {"required": ["drag"]}]
+            }
+          }
+        },
+        {
+          "if": {"required": ["drag"], "properties": {"drag": {"required": ["dragTravel"]}}},
+          "then": {"required": ["tap"]}
+        },
+        {
+          "properties": {
+            "doubleTap": {"not": {"properties": {"kind": {"enum": ["menu"]}}}},
+            "longPress": {"not": {"properties": {"kind": {"enum": ["menu", "photo", "shutter"]}}}}
+          }
+        },
+        {
+          "if": {"required": ["longPress"]},
+          "then": {
+            "anyOf": [
+              {"required": ["drag"]},
+              {
+                "required": ["tap"],
+                "properties": {"tap": {"not": {"properties": {"kind": {"enum": ["photo", "shutter", "menu"]}}}}}
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "motion": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "durationMs"],
+          "properties": {"kind": {"enum": ["rotate", "slide"]}, "durationMs": {"type": "integer", "minimum": 1, "maximum": 1000}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "durationMs", "minOpacity", "reducedOpacity"],
+          "properties": {
+            "kind": {"enum": ["pulse"]},
+            "durationMs": {"type": "integer", "minimum": 500, "maximum": 4000},
+            "minOpacity": {"$ref": "#/$defs/fraction"},
+            "reducedOpacity": {"$ref": "#/$defs/fraction"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"enum": ["curl"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target"],
+          "properties": {"kind": {"enum": ["moveTo"]}, "target": {"$ref": "#/$defs/id"}}
+        }
+      ]
+    },
+    "atom": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["phase"], "properties": {"phase": {"type": "array", "minItems": 1, "items": {"enum": ["idle", "waiting", "countdown", "capturing", "recording", "betweenSegments", "finishing", "failed"]}, "uniqueItems": true}}},
+        {"type": "object", "additionalProperties": false, "required": ["stage"], "properties": {"stage": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["preparing", "presenting", "holding", "dismissing"]}}}},
+        {"type": "object", "additionalProperties": false, "required": ["configuration"], "properties": {"configuration": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["ready", "configuring", "restoring", "failed"]}}}},
+        {"type": "object", "additionalProperties": false, "required": ["configurationTarget"], "properties": {"configurationTarget": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["lens", "mode", "recipe"]}}}},
+        {"type": "object", "additionalProperties": false, "required": ["itemKey"], "properties": {"itemKey": {"enum": ["live", "photo", "video", "negative", "zero", "positive", "lower", "higher"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["tickEvery"], "properties": {"tickEvery": {"$ref": "#/$defs/count"}}},
+        {"type": "object", "additionalProperties": false, "required": ["host"], "properties": {"host": {"enum": ["configuring", "motionPhoto", "recording", "preparingRecording", "focusLocked", "canFlip", "frontFacing", "timerSet", "manualPanelExpanded", "shutterPulse", "stoppable", "canCancel", "canFinish", "hasProgress", "horizonAvailable", "manualExposure"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["item"], "properties": {"item": {"enum": ["selected", "pending", "highlighted", "hasSymbol", "optical"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["control"], "properties": {"control": {"enum": ["pressed", "enabled"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["param", "is"], "properties": {"param": {"$ref": "#/$defs/param"}, "is": {"enum": ["supported", "adjustable", "unavailable", "adjusting"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["state", "is"], "properties": {"state": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "is": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}}},
+        {"type": "object", "additionalProperties": false, "required": ["state", "in"], "properties": {"state": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "in": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "minItems": 1, "maxItems": 16, "uniqueItems": true}}}
+      ]
+    },
+    "predicate": {
+      "oneOf": [
+        {"$ref": "#/$defs/atom"},
+        {"type": "object", "additionalProperties": false, "required": ["not"], "properties": {"not": {"$ref": "#/$defs/atom"}}},
+        {"type": "object", "additionalProperties": false, "required": ["all"], "properties": {"all": {"type": "array", "items": {"$ref": "#/$defs/atom"}, "minItems": 2, "maxItems": 8}}},
+        {"type": "object", "additionalProperties": false, "required": ["any"], "properties": {"any": {"type": "array", "items": {"$ref": "#/$defs/atom"}, "minItems": 2, "maxItems": 8}}}
+      ]
+    },
+    "when": {
+      "oneOf": [
+        {"$ref": "#/$defs/atom"},
+        {"type": "object", "additionalProperties": false, "required": ["not"], "properties": {"not": {"$ref": "#/$defs/predicate"}}},
+        {"type": "object", "additionalProperties": false, "required": ["all"], "properties": {"all": {"type": "array", "items": {"$ref": "#/$defs/predicate"}, "minItems": 2, "maxItems": 8}}},
+        {"type": "object", "additionalProperties": false, "required": ["any"], "properties": {"any": {"type": "array", "items": {"$ref": "#/$defs/predicate"}, "minItems": 2, "maxItems": 8}}}
+      ]
+    },
+    "bindingSource": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["capture"], "properties": {"capture": {"enum": ["progress"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["stage"], "properties": {"stage": {"enum": ["progress"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["param", "unit"], "properties": {"param": {"$ref": "#/$defs/param"}, "unit": {"enum": ["normalized", "tick"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["sensor"], "properties": {"sensor": {"enum": ["horizonTilt"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["meter"], "properties": {"meter": {"enum": ["exposureOffset"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["option"], "properties": {"option": {"enum": ["lenses", "rearLenses", "modes"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["control"], "properties": {"control": {"enum": ["pressed"]}}}
+      ]
+    },
+    "binding": {"type": "object", "additionalProperties": false, "required": ["source", "property", "from", "to"], "properties": {"source": {"$ref": "#/$defs/bindingSource"}, "property": {"enum": ["trim", "offsetX", "offsetY", "rotation", "scale", "scaleX", "scaleY", "opacity"]}, "from": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "to": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "clamp": {"type": "boolean"}}},
+    "albumFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "imageSide", "strokeWidth", "strokeOpacity", "imageOpacity", "pulseSeconds", "monochrome"],
+      "properties": {
+        "side": {"$ref": "#/$defs/positive"},
+        "imageSide": {"$ref": "#/$defs/positive"},
+        "strokeWidth": {"$ref": "#/$defs/positive"},
+        "strokeOpacity": {"$ref": "#/$defs/fraction"},
+        "imageOpacity": {"$ref": "#/$defs/fraction"},
+        "pulseSeconds": {"type": "number", "minimum": 1, "maximum": 10},
+        "monochrome": {"type": "boolean"},
+        "mask": {"$ref": "#/$defs/mask"}
+      }
+    },
+    "arc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "radius", "innerRadius"],
+      "properties": {
+        "start": {"type": "number", "minimum": -360, "maximum": 360},
+        "end": {"type": "number", "minimum": -360, "maximum": 360},
+        "radius": {"$ref": "#/$defs/positive"},
+        "innerRadius": {"$ref": "#/$defs/positive"},
+        "rotor": {"$ref": "#/$defs/image"},
+        "fullRing": {"type": "boolean"}
+      }
+    },
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axis", "from", "to"],
+      "properties": {
+        "state": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"},
+        "axis": {"enum": ["horizontal", "vertical"]},
+        "from": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "to": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "threshold": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "tap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spacing": {"$ref": "#/$defs/distance"},
+        "columns": {"$ref": "#/$defs/count"},
+        "limit": {"$ref": "#/$defs/count"},
+        "footer": {"$ref": "#/$defs/componentSource"}
+      }
+    },
+    "cycle": {"type": "object", "additionalProperties": false, "properties": {"limit": {"$ref": "#/$defs/count"}}},
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"limit": {"$ref": "#/$defs/count"}, "arc": {"$ref": "#/$defs/arc"}}
+    },
+    "snap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spacing": {"$ref": "#/$defs/distance"},
+        "threshold": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "sideScale": {"$ref": "#/$defs/fraction"},
+        "sideOpacity": {"$ref": "#/$defs/fraction"},
+        "edgeFade": {"$ref": "#/$defs/distance"},
+        "centerAction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"enum": ["photo", "shutter"]}}
+        }
+      }
+    },
+    "linear": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step"],
+      "properties": {"step": {"type": "number", "minimum": 0.001, "maximum": 65536}, "sideOpacity": {"$ref": "#/$defs/fraction"}}
+    },
+    "radial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["degreesPerStep"],
+      "properties": {
+        "degreesPerStep": {
+          "oneOf": [
+            {"type": "number", "minimum": -65536, "exclusiveMaximum": 0},
+            {"type": "number", "exclusiveMinimum": 0, "maximum": 65536}
+          ]
+        }
+      }
+    },
+    "layer": {
+      "oneOf": [
+        {"$ref": "#/$defs/groupLayer"},
+        {"$ref": "#/$defs/shapeLayer"},
+        {"$ref": "#/$defs/imageLayer"},
+        {"$ref": "#/$defs/textLayer"},
+        {"$ref": "#/$defs/finderLayer"},
+        {"$ref": "#/$defs/quickLayer"},
+        {"$ref": "#/$defs/repeatLayer"},
+        {"$ref": "#/$defs/scaleLayer"}
+      ]
+    },
+    "groupLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame"],
+      "properties": {
+        "type": {"enum": ["group"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "radius": {"$ref": "#/$defs/distance"},
+        "stroke": {"$ref": "#/$defs/color"},
+        "strokeWidth": {"$ref": "#/$defs/positive"},
+        "shadow": {"$ref": "#/$defs/distance"},
+        "mirrorX": {"type": "boolean"},
+        "disabledOpacity": {"$ref": "#/$defs/fraction"},
+        "rotation": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "mask": {"$ref": "#/$defs/mask"},
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/binding"}, "minItems": 1, "maxItems": 8},
+        "interaction": {"$ref": "#/$defs/interaction"},
+        "motion": {"$ref": "#/$defs/motion"},
+        "children": {"$ref": "#/$defs/component"},
+        "component": {"$ref": "#/$defs/componentPath"},
+        "slide": {"$ref": "#/$defs/slide"}
+      },
+      "dependentRequired": {"inset": ["onFinder"], "strokeWidth": ["stroke"], "disabledOpacity": ["interaction"]},
+      "oneOf": [{"required": ["children"]}, {"required": ["component"]}],
+      "allOf": [
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        },
+        {
+          "if": {
+            "required": ["motion"],
+            "properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse"]}}}}
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {"required": ["interaction"]},
+                {"required": ["bindings"]},
+                {"required": ["slide"]}
+              ]
+            }
+          }
+        },
+        {
+          "properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse", "slide", "moveTo"]}}}}
+        },
+        {"not": {"required": ["slide", "interaction"]}},
+        {"not": {"required": ["bindings", "interaction"]}},
+        {"not": {"required": ["bindings", "slide"]}},
+        {
+          "if": {"required": ["motion"], "properties": {"motion": {"properties": {"kind": {"enum": ["slide", "curl"]}}}}},
+          "then": {"required": ["bindings"]}
+        }
+      ]
+    },
+    "shapeLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame"],
+      "properties": {
+        "type": {"enum": ["shape"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "radius": {"$ref": "#/$defs/distance"},
+        "stroke": {"$ref": "#/$defs/color"},
+        "strokeWidth": {"$ref": "#/$defs/positive"},
+        "shadow": {"$ref": "#/$defs/distance"},
+        "mirrorX": {"type": "boolean"},
+        "disabledOpacity": {"$ref": "#/$defs/fraction"},
+        "rotation": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "mask": {"$ref": "#/$defs/mask"},
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/binding"}, "minItems": 1, "maxItems": 8},
+        "interaction": {"$ref": "#/$defs/interaction"},
+        "motion": {"$ref": "#/$defs/motion"},
+        "shape": {"enum": ["rect", "circle"]},
+        "dash": {"$ref": "#/$defs/positive"},
+        "fill": {"$ref": "#/$defs/color"}
+      },
+      "dependentRequired": {"inset": ["onFinder"], "strokeWidth": ["stroke"], "disabledOpacity": ["interaction"]},
+      "allOf": [
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        },
+        {
+          "if": {
+            "required": ["motion"],
+            "properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse"]}}}}
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {"required": ["interaction"]},
+                {"required": ["bindings"]},
+                {"required": ["slide"]}
+              ]
+            }
+          }
+        },
+        {"properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse", "slide"]}}}}},
+        {
+          "if": {"required": ["dash"]},
+          "then": {"required": ["shape", "stroke"], "properties": {"shape": {"enum": ["circle"]}}}
+        },
+        {
+          "if": {
+            "required": ["bindings"],
+            "properties": {"bindings": {"contains": {"properties": {"property": {"enum": ["trim"]}}}}}
+          },
+          "then": {"required": ["shape", "stroke"], "properties": {"shape": {"enum": ["circle"]}}}
+        },
+        {
+          "if": {"required": ["bindings", "interaction"]},
+          "then": {"properties": {"bindings": {"contains": {"properties": {"property": {"enum": ["trim"]}}}}}}
+        },
+        {
+          "if": {"required": ["motion"], "properties": {"motion": {"properties": {"kind": {"enum": ["slide", "curl"]}}}}},
+          "then": {"required": ["bindings"]}
+        }
+      ]
+    },
+    "imageLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame"],
+      "properties": {
+        "tint": {"$ref": "#/$defs/color"},
+        "type": {"enum": ["image"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "radius": {"$ref": "#/$defs/distance"},
+        "stroke": {"$ref": "#/$defs/color"},
+        "strokeWidth": {"$ref": "#/$defs/positive"},
+        "shadow": {"$ref": "#/$defs/distance"},
+        "mirrorX": {"type": "boolean"},
+        "disabledOpacity": {"$ref": "#/$defs/fraction"},
+        "rotation": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "mask": {"$ref": "#/$defs/mask"},
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/binding"}, "minItems": 1, "maxItems": 8},
+        "interaction": {"$ref": "#/$defs/interaction"},
+        "motion": {"$ref": "#/$defs/motion"},
+        "source": {"$ref": "#/$defs/image"},
+        "preview": {"enum": ["album", "recipe", "capture"]},
+        "contentMode": {"enum": ["fill", "tile"]},
+        "tileWidth": {"type": "number", "minimum": 0.001, "maximum": 65536},
+        "albumFrame": {"$ref": "#/$defs/albumFrame"},
+        "color": {"$ref": "#/$defs/color"}
+      },
+      "dependentRequired": {"inset": ["onFinder"], "strokeWidth": ["stroke"], "disabledOpacity": ["interaction"], "color": ["albumFrame"]},
+      "oneOf": [{"required": ["source"]}, {"required": ["preview"]}],
+      "allOf": [
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        },
+        {
+          "if": {
+            "required": ["motion"],
+            "properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse"]}}}}
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {"required": ["interaction"]},
+                {"required": ["bindings"]},
+                {"required": ["slide"]}
+              ]
+            }
+          }
+        },
+        {"properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse", "slide", "curl"]}}}}},
+        {
+          "if": {"required": ["albumFrame"]},
+          "then": {"required": ["preview"], "properties": {"preview": {"enum": ["album"]}}}
+        },
+        {
+          "if": {"required": ["contentMode"], "properties": {"contentMode": {"enum": ["tile"]}}},
+          "then": {"required": ["source", "tileWidth"]},
+          "else": {"not": {"required": ["tileWidth"]}}
+        },
+        {"not": {"required": ["bindings", "interaction"]}},
+        {
+          "if": {"required": ["motion"], "properties": {"motion": {"properties": {"kind": {"enum": ["slide", "curl"]}}}}},
+          "then": {"required": ["bindings"]}
+        }
+      ]
+    },
+    "textLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame"],
+      "properties": {
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/binding"}, "minItems": 1, "maxItems": 8},
+        "type": {"enum": ["text"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "shadow": {"$ref": "#/$defs/distance"},
+        "mirrorX": {"type": "boolean"},
+        "disabledOpacity": {"$ref": "#/$defs/fraction"},
+        "rotation": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "mask": {"$ref": "#/$defs/mask"},
+        "interaction": {"$ref": "#/$defs/interaction"},
+        "motion": {"$ref": "#/$defs/motion"},
+        "text": {"type": "string"},
+        "localizedText": {"$ref": "#/$defs/name"},
+        "readIcon": {"enum": ["flash", "itemSymbol"]},
+        "read": {
+          "enum": [
+            "ev",
+            "temperature",
+            "iso",
+            "shutterSpeed",
+            "zoom",
+            "lens",
+            "film",
+            "counter",
+            "mode",
+            "itemTitle",
+            "itemNumber",
+            "timer",
+            "aspect",
+            "countdown",
+            "elapsed",
+            "segments",
+            "date", "time", "focalLength", "exposureOffset", "progress"
+          ]
+        },
+        "align": {"enum": ["leading", "center", "trailing"]},
+        "dateFormat": {"enum": ["ymd", "mdy", "dmy", "ymd2"]},
+        "timeFormat": {"enum": ["hms24", "hm24", "hms12"]},
+        "font": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+        "tracking": {"type": "number", "minimum": -65536, "maximum": 65536},
+        "icon": {
+          "enum": [
+            "settings",
+            "album",
+            "filters",
+            "grid",
+            "swapCamera",
+            "cameraRotate",
+            "cycle",
+            "frontCamera",
+            "original",
+            "flashOff",
+            "flashAuto",
+            "flashOn",
+            "torch",
+            "timer",
+            "locked",
+            "motionOn",
+            "motionOff",
+            "up",
+            "down",
+            "expand",
+            "pointerDown",
+            "more",
+            "waiting",
+            "confirm",
+            "cancel",
+            "failed"
+          ]
+        },
+        "color": {"$ref": "#/$defs/color"},
+        "suffix": {"type": "string"},
+        "size": {"type": "number", "minimum": 0.001, "maximum": 65536}
+      },
+      "dependentRequired": {"inset": ["onFinder"], "disabledOpacity": ["interaction"]},
+      "oneOf": [
+        {"required": ["text"]},
+        {"required": ["localizedText"]},
+        {"required": ["readIcon"]},
+        {"required": ["read"]},
+        {"required": ["icon"]}
+      ],
+      "allOf": [
+        {"if": {"required": ["dateFormat"]}, "then": {"required": ["read"], "properties": {"read": {"enum": ["date"]}}}},
+        {"if": {"required": ["timeFormat"]}, "then": {"required": ["read"], "properties": {"read": {"enum": ["time"]}}}},
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        },
+        {
+          "if": {
+            "required": ["motion"],
+            "properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse"]}}}}
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {"required": ["interaction"]},
+                {"required": ["bindings"]},
+                {"required": ["slide"]}
+              ]
+            }
+          }
+        },
+        {"properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["pulse"]}}}}}
+      ]
+    },
+    "finderLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame"],
+      "properties": {
+        "type": {"enum": ["finder"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "radius": {"$ref": "#/$defs/distance"},
+        "stroke": {"$ref": "#/$defs/color"},
+        "strokeWidth": {"$ref": "#/$defs/positive"},
+        "allowLock": {"type": "boolean"},
+        "focusMarker": {"$ref": "#/$defs/componentSource"}
+      },
+      "dependentRequired": {"strokeWidth": ["stroke"]}
+    },
+    "quickLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame"],
+      "properties": {
+        "type": {"enum": ["quick"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"}
+      },
+      "dependentRequired": {"inset": ["onFinder"]},
+      "allOf": [
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        }
+      ]
+    },
+    "repeatLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame", "source", "select", "item"],
+      "properties": {
+        "type": {"enum": ["repeat"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "motion": {"$ref": "#/$defs/motion"},
+        "source": {"enum": ["lenses", "rearLenses", "physicalLenses", "modes", "timers", "aspects"]},
+        "select": {"enum": ["tap", "release", "cycle", "snap"]},
+        "item": {"$ref": "#/$defs/componentSource"},
+        "disabledOpacity": {"$ref": "#/$defs/fraction"},
+        "tap": {"$ref": "#/$defs/tap"},
+        "release": {"$ref": "#/$defs/release"},
+        "cycle": {"$ref": "#/$defs/cycle"},
+        "snap": {"$ref": "#/$defs/snap"}
+      },
+      "dependentRequired": {"inset": ["onFinder"]},
+      "allOf": [
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        },
+        {"properties": {"motion": {"required": ["kind"], "properties": {"kind": {"enum": ["rotate"]}}}}},
+        {"if": {"required": ["tap"]}, "then": {"required": ["select"], "properties": {"select": {"enum": ["tap"]}}}},
+        {
+          "if": {"required": ["release"]},
+          "then": {"required": ["select"], "properties": {"select": {"enum": ["release"]}}}
+        },
+        {"if": {"required": ["cycle"]}, "then": {"required": ["select"], "properties": {"select": {"enum": ["cycle"]}}}},
+        {"if": {"required": ["snap"]}, "then": {"required": ["select"], "properties": {"select": {"enum": ["snap"]}}}},
+        {
+          "if": {"required": ["disabledOpacity"]},
+          "then": {"required": ["select"], "properties": {"select": {"enum": ["cycle"]}}}
+        },
+        {
+          "if": {"required": ["motion"]},
+          "then": {"required": ["select"], "properties": {"select": {"enum": ["release"]}}}
+        }
+      ]
+    },
+    "scaleLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "frame", "param", "item"],
+      "properties": {
+        "type": {"enum": ["scale"]},
+        "id": {"$ref": "#/$defs/id"},
+        "frame": {"$ref": "#/$defs/frame"},
+        "region": {"$ref": "#/$defs/name"},
+        "pin": {"enum": ["center", "leading", "trailing", "top", "bottom", "bottomTrailing", "fit", "fill", "proportional"]},
+        "upright": {"type": "boolean"},
+        "onFinder": {"$ref": "#/$defs/name"},
+        "inset": {"$ref": "#/$defs/distance"},
+        "when": {"$ref": "#/$defs/when"},
+        "opacity": {"$ref": "#/$defs/fraction"},
+        "param": {"$ref": "#/$defs/param"},
+        "linear": {"$ref": "#/$defs/linear"},
+        "radial": {"$ref": "#/$defs/radial"},
+        "item": {"$ref": "#/$defs/componentSource"},
+        "rotation": {"type": "number", "minimum": -65536, "maximum": 65536}
+      },
+      "dependentRequired": {"inset": ["onFinder"]},
+      "oneOf": [{"required": ["linear"]}, {"required": ["radial"]}],
+      "allOf": [
+        {
+          "if": {"required": ["onFinder"]},
+          "then": {"not": {"required": ["pin"], "properties": {"pin": {"enum": ["fit", "proportional"]}}}}
+        }
+      ]
+    },
+    "strings": {"type": "object", "additionalProperties": {"type": "string"}}
+  }
+}

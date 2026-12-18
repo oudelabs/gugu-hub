@@ -6,6 +6,8 @@
 
 ## 快速试拍自制节点
 
+制作[转换节点](../references/node-guide.md#转换输入与出口)时，用 `pack_g4.py --prepare` 封装 `.g4n`。按[配方接线](../references/recipe-guide.md#转换节点绑定)绑定输入、出口和后续转换，再用 `--prepare` 封装 `.g4r`。在支持该配置的宿主上分别核对拍摄默认结果和工作区导出。下列快速试拍步骤适用于普通成像节点、纯音频节点和[拍摄辅助节点](../references/node-guide.md#拍摄辅助)。
+
 1. 确定目标画面与关键调值。为已有配方补节点时，写明现有节点做不到的处理或交互。先决定[取景是否需要轻量计划](#先设计取景计划)，再按[规范定义与实现](#3-按规范定义与实现)起草干净的 `package/`，按需要[选择控件](#画面控件选型)。纯 WGSL 优先。有动态准备或跨帧 CPU 状态需求时用 WASM（需支持 `wasm32` 的 LLVM/Clang，可复用 [WASM 头文件](../references/g4_node.h)）。
 2. 按需[在浏览器预览与调参](#电脑预览与调参)。想直接抬手试拍时，从 Skill 根目录把这个第三方节点封装成四用途单节点配方：
 
@@ -13,6 +15,8 @@
    python3 scripts/pack_g4.py --wrap-recipe /path/to/package out.g4r
    python3 scripts/g4_check.py out.g4r
    ```
+
+   `--wrap-recipe` 生成 G4 协议级别 2 配方，试拍使用支持 G4 协议级别 2 的目标 App。复现已有样例时，`--prepare` 沿用样例清单声明的级别。
 
    已有预览导出的参数与封面时，可加 `--params params.json --cover recipe-cover.jpg`。省略 `--params` 时沿用节点默认值。缺封面时封装器会补试拍用过渡封面。公开发布前用真实效果图，并在 `licenses/cover.txt` 写明封面作者、来源和许可。配方可用 `--author` 署名，用 `--license` 指定自己贡献部分的许可。沿用的节点内容保留原署名和许可。
 3. 查看静态报告的 `warnings` 和 `notChecked`，把同一个 `.g4r` [导入手机](recipe.md#手机导入)。只交节点时，改用 `python3 scripts/pack_g4.py --prepare /path/to/package out.g4n`，再运行 `python3 scripts/g4_check.py out.g4n`。按[交付清单](#6-交付发版与下一步)收口。
@@ -26,6 +30,8 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ```
 
 使用支持 WebGPU 的浏览器，在同一张图上查看编译报错、调参和对比原图。目录模式下保存源码可热重载。点 **Copy parameters** 复制参数，保存为 `params.json`。用到叠加图时选 **Export parameters and overlays**，以便制包时复用材料。预览能代表当前效果时，用 **Node cover** 下载 640×480 的 `cover.jpg` 并放进草稿的 `media/`，或用 **Recipe cover** 下载 1280×960 的 `recipe-cover.jpg`。依赖手机运行输入、运动状态或完整配方的效果到 GUGU 中核对。
+
+无图像计划的节点保留输入画面。姿势引导挂在取景路线的 `assist` 上，在目标 App 核验入口、停用和成片隔离。事件外放与成片音轨也在 App 核验。
 
 ## 1. 成熟实现与视觉基准先行
 
@@ -43,11 +49,11 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 
 | 方面 | 写清楚的内容 |
 | --- | --- |
-| 效果与身份 | 可观察目标、适用输入、参数用法、已知坏例，原模型版本或自研依据，节点 ID、版本、分类、作者、派生来源和适用 `abi` |
-| 各用途 | 取景、照片、Live Photo、视频分别采用的计划及完整、简化或直通方式。Live Photo 核对静动态配对。把导入照片、视频与 Live Photo 在无传感器、无快门检查点时的效果单列，声明 `offlineTrigger` 或合同允许的无交互直通。见[四种用途](../references/node-guide.md#四种用途) |
+| 效果与身份 | 可观察目标、适用输入、参数用法、已知坏例，原模型版本或自研依据，节点 ID、版本、[功能分类](../references/node-guide.md#身份与分类)、作者、派生来源和适用 `g4Level` |
+| 各用途 | 取景、照片、Live Photo、视频分别采用的计划及完整、简化或直通方式。Live Photo 核对静动态配对。把导入照片、视频与 Live Photo 在无传感器、无快门检查点时的效果单列，核对初始画面及工作项真实事件的回放。见[四种用途](../references/node-guide.md#四种用途) |
 | 参数与材料 | 稳定 ID、默认与重置、范围与单位、选项编码、文字长度、材料类型、程序编码换算、色样用途和组合效果 |
 | 执行与资源 | WGSL 入口、绑定、调度、`reads` 和分块，`prepare`、`advance`、步骤和 WASM 分工，`temp`／`history` 格式、尺寸与持久性、循环和读取上限、中间资源的峰值及帧率目标 |
-| 运行输入与状态 | 各用途实际输入与事件、`missing`／`empty` 与取景年龄、`requiredBy`、方向／裁切与几何映射、`inputPlane`、检查点与转屏接续、`time`、`deltaTime` 和 `seed`。缺失、损坏和提供者失败按各自规则记录 |
+| 运行输入与状态 | 各用途实际输入与事件、缺失策略、空结果与取景时效、`requiredBy`、方向／裁切与几何映射、`inputPlane`、检查点与转屏接续、`time`、`deltaTime` 和 `seed`。缺失、损坏和提供者失败按各自规则记录 |
 | 空间与许可 | 短边相关的尺度、精度目标、包与重建链、WGSL 源、封面、样张、材料和上游的实际来源与许可 |
 
 照片核对本拍原件，设备能力以实际执行为准，运行输入依任务权限提供。拍摄日期、位置、EXIF 和人脸分析仅用于本次执行，测试照片留在校样记录。节点包与配方只保存作品的实际依赖和设计材料。
@@ -55,13 +61,13 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ### 先设计取景计划
 
 1. 写下目标设备、镜头、取景规格和[帧率目标](../references/review-evidence.md#四用途真机与性能指标)。估算常驻 `history`、同时存活的中间图和每帧的采样、迭代与分析开销。轻量方案满足预算时可共用同一计划。
-2. 预算吃紧时先单设 `variants.preview`。例如光晕用更小的内部工作图或更少的抽样，合成时保留底图尺寸和按画面短边计算的光晕尺度。`variants.photo` 保留精细算法，Live Photo 动态片段和视频成片使用 `variants.video`。可构建的参照是 GUGU Hub 的 `nodes/spektranode`，它用独立的取景计划计算光晕与其它成像阶段。
+2. 预算吃紧时先单设 `definition.variants.preview`。例如光晕用更小的内部工作图或更少的抽样，合成时保留底图尺寸和按画面短边计算的光晕尺度。`definition.variants.photo` 保留精细算法，Live Photo 动态片段和视频成片使用 `definition.variants.video`。可构建的参照是 GUGU Hub 的 `nodes/spektranode`，它用独立的取景计划计算光晕与其它成像阶段。
 3. 记录取景可牺牲的细节与必须保住的观感。预先选定亮点、暗部和人物等校样，固定参数对照光晕尺度、影调、构图与动态行为。有状态节点按[执行阶段](../references/node-guide.md#执行阶段)共用推进逻辑和状态布局。若整条配方仍过重，再[调整配方取景路线](recipe.md#2-五场景覆盖路线与取景性能设计)。
 
 ### 颜色、精度与验证
 
 - 沿来源和解码、计算和累加、中间存储和采样、最终编码逐层登记格式、位深、数值范围和类型转换。颜色参数说明原色、白点、传递函数、参照域和 alpha，非 RGB 数据说明单位与范围。分别核对 LUT 编码、DOMAIN、插值与表精度，蒙版以及胶片曝光或密度按各自数值语义处理。
-- 公开 Float32 交换规则只约束该交换边界。`rgba16float` 存储舍入无法靠后续 f32 恢复。降低精度、尺寸或采样密度前，记录最坏中间量并与 f32 及独立参考对照，单列计算、量化和编码误差，核对串联漂移和资源收益。见[颜色与精度](../references/node-guide.md#颜色与精度)。
+- 节点间交换图像与默认 `temp`／`history` 采用 `rgba16float` 存储、着色器内以 Float32（`f32`）运算；`rgba16float` 的存储舍入无法靠后续 f32 恢复，写出前须保证有限值落在 ±65 504 以内。多帧累积、物理状态、坐标、排序键等需要高精度或非颜色数据的内部槽显式声明 `rgba32float` 或 `r32float`。降低中间精度、尺寸或采样密度前，记录最坏中间量并与 f32 及独立参考对照，单列计算、量化和编码误差，核对串联漂移和资源收益。见[颜色与精度](../references/node-guide.md#颜色与精度)。
 - 先定误差公式、门槛和依据。按风险覆盖除零、近零归一化、`log`／`sqrt`、非有限值、阈值和量化，以及近黑、负值、超白、渐变或透明边缘。记录最终文件及原像素问题区，核对默认、边界、枚举、重置和合同约定的零值透传。
 - 对照源码重建、实际包与摘要及导入导出往返。用目标设备、系统、App、输入输出规格、效果配置与持续时长定义实拍和性能验收。缺少必需输入、执行器或设备时，记录可验证范围和仍缺的证据。 [校样与复核证据](../references/review-evidence.md)
 
@@ -113,9 +119,9 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ### 参数与控件
 
 - 按 [参数与控件](../references/node-guide.md#参数与控件) 定义：每个参数有稳定 `id`、合法默认值，数值写 `min`／`max` 与 `step`（App 按步长推算读数位数；未写时滑杆连续、读数两位），`unit` 只用规定单位表。
-- `choice` 的 `code` 发布后不再改变或复用；程序收到的是 `code`，选项顺序可调，删除选项是不兼容变化。
+- `choice` 的 `value` 与 `code` 发布后不再改变或复用；配方存 `value`、程序收 `code`，只调整选项顺序属补丁，新增或删除选项属次版本（失效取值由 App 回退为默认值）。
 - 用户输入的文字用 `text` 参数，只经 `text.raster` 模板的 `{parameter.<id>}` 使用，不进入程序，见 [文字](../references/node-interface.md#文字)。
-- 材料按 `kind` 声明绑定方式，PNG LUT 引用必须写 `layout`，见 [材料](../references/node-interface.md#材料) 与 [PNG LUT 排布](../references/node-interface.md#png-lut-排布)。3D LUT 节点用两个无条件 `choice` 参数选两端编码时，在 `file` 控件写 `control.encodings` 并核对可解码区间，见 [LUT 编码声明](../references/node-guide.md#lut-编码声明)。
+- 材料按 `kind` 声明绑定方式，PNG LUT 引用必须写 `layout`，见 [材料](../references/node-interface.md#材料) 与 [PNG LUT 排布](../references/node-interface.md#png-lut-排布)。3D LUT 节点用两个 `choice` 参数选两端编码时，在参数上写 `encodings` 并核对可解码区间，见 [LUT 编码声明](../references/node-guide.md#lut-编码声明)。
 - 带 `control` 的 `kind: "image"` 材料为用户照片，默认值写 `"unselected"`；未选也需执行时声明 `runWhenUnselected: true`，可用 `control.unselectedPhoto` 自定义未选提示与清除文案。
 - 要在画面上直接移动、缩放或调整作用范围时，先按[画面控件选型](#画面控件选型)选用现有组件。
 - 作品需要取景操作时，订阅 `touch`，在 `advance` 中按 `pointer` 跟踪每根手指从按下到结束或取消的轨迹。最多同时五指，只需单指的效果可自行选定活动触点。取景操作层与命中检测共用画面坐标，照片和视频只绘制应交付的内容。核对手势与相机对焦是否冲突，以及有状态照片按 SDR 交付是否符合目标。见[公共事件目录](../references/node-interface.md#公共事件目录)与[源高光声明](../references/node-guide.md#源高光声明)。
@@ -132,7 +138,7 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 | --- | --- |
 | 在完整画面上移动一个对象，并等比缩放或旋转（取景小窗、贴图、文字、水印） | `layout` 的 `overlay`。用中心 `point` 引用 `scale`、`angle` 中需要编辑的参数。 |
 | 从输入画面中选取要保留的区域 | `crop`。在中心 `point` 上通过 `control.crop.size` 引用宽、高百分比。裁剪界面围绕选区调整编辑视图。 |
-| 移动圆形或条带，调整作用范围与过渡（局部效果、渐变） | `layout` 的 `region`。用中心 `point` 引用 `range`，按需补 `transition` 或 `angle`。 |
+| 在画面局部应用效果，调整单边线性、双边条带或圆形径向的渐变范围与羽化 | 独立的 [`mask` 控件](../references/node-guide.md#渐变蒙版控件)。在定位 `point` 参数上引用形状和过渡宽度，按形状声明范围和角度；多于一种形状时形状参数带 `picker`。节点程序使用同一套 `0–1` 权重。 |
 | 从画面中央等比调整框的大小 | `layout` 的 `frame`。用一个宽高共用的百分比。 |
 | 在画面上移动一个锚点 | `point`。只写回位置。 |
 
@@ -165,32 +171,32 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
   ```wgsl
   @group(0) @binding(0) var<uniform> frame: G4Frame;
   @group(0) @binding(1) var<storage, read> params: array<f32>;
-  @group(0) @binding(2) var outputTexture: texture_storage_2d<rgba32float, write>;
+  @group(0) @binding(2) var outputTexture: texture_storage_2d<rgba16float, write>;
   @group(1) @binding(0) var<storage, read> regions: array<G4Region>;
   @group(1) @binding(1) var inputTexture: texture_2d<f32>;
 
   @compute @workgroup_size(8, 8, 1)
   fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
       if any(id.xy >= vec2<u32>(frame.outputExtent)) { return; }
-      let dst = vec2<u32>(frame.outputOrigin) + id.xy;
-      let src = g4_load(inputTexture, regions[0], vec2<i32>(dst));
+      let pixel = vec2<u32>(frame.outputOrigin) + id.xy;
+      let src = g4_load(inputTexture, regions[0], vec2<i32>(pixel));
       let a = clamp(src.a, 0.0, 1.0);
-      let rgb = select(vec3<f32>(0.0), src.rgb / a, a > 1e-6);
+      let rgb = select(vec3<f32>(0.0), src.rgb / max(a, 1e-6), a > 1e-6);
       let out_rgb = rgb * exp2(params[0]); // 例：params[0] 为 EV
-      textureStore(outputTexture, dst, vec4<f32>(out_rgb * a, a));
+      textureStore(outputTexture, id.xy, vec4<f32>(out_rgb * a, a));
   }
   ```
 - **自制节点内的 LUT 采样**。普通 LUT 调色走[内置 LUT 配方](recipe.md#快速试拍内置节点配方)。用户明确需要把查表封装进自制节点，或算法需要内置 LUT 节点无法提供的采样逻辑时，可将 `.cube` 或 PNG LUT 放入 `materials/`，声明 `type: "material", kind: "lut3d"` 和 `strength`。WGSL 的线性采样器用 `@group(0) @binding(4)`（`3` 为最近邻），3D LUT 可用 `@group(2) @binding(0) var lut: texture_3d<f32>;`。用 `vec3<f32>(textureDimensions(lut))` 取实际边长，按 `(clamp(encoded, 0.0, 1.0) * (dim - 1.0) + 0.5) / dim` 取半纹素中心。取景或视频中大于 33³ 的表会被重采样到 33³。若节点输入输出为预乘扩展线性 Rec.2020、LUT 两端是 sRGB，采样前转换到 sRGB，采样后转回线性 Rec.2020，再按 `strength` 混合。
 - **常见速配：纯 WGSL 多遍低频光晕／柔光／模糊模式（免 WASM、零全尺寸中间图）**：
-  1. `input`（`rgba32float`）不可硬件线性过滤，第一步降采提取高光须用 `g4_bilinear`（可配合 Karis 亮度加权防视频高光闪烁）；
+  1. 节点交换的 `input` 为 `rgba16float`：非分块步骤或 `reads: "whole"` 时整图绑定，可用 `@group(0) @binding(4)` 做硬件线性过滤（`textureSampleLevel`）；分块步骤中按区域绑定的输入须先按 `regions` 换算局部坐标或用 `g4_bilinear` 采样（降采提取高光可配合 Karis 亮度加权防视频高光闪烁）；
   2. 声明固定 `size`（如 `[320, 320]` / `[128, 128]`）的 `rgba16float` 中间贴图（`temp`）：这类 `temp` **一律整图绑定且支持硬件线性过滤**（`@group(0) @binding(4)`），可直接用 `textureSampleLevel` 写分离高斯 `blur_h` + `blur_v`；
-  3. 避免用 `downscale` 动态 `temp` 配全图 UV 采样（`downscale` 按区域绑定，分块会错位），且固定正方形 `temp` 须按输入短边做各向异性步长补偿（例如水平步长乘 `short_side / in_w`、垂直乘 `short_side / in_h`），确保横竖拍与 48MP／1080p 光晕均为正圆且物理尺度一致；
-  4. 最后一步全分辨率合成同时读取 `input` 与固定 `size` 光晕 `temp`，保持 `reads: "pixel"`，即可流式分块执行、在 48MP 照片下保持极低峰值显存。
+  3. 避免对省略 `size` 的同画布动态 `temp` 做全图 UV 采样（[分块](../references/node-guide.md#分块)时这类 `temp` 按区域绑定，直接用 UV 会错位），且固定正方形 `temp` 须按输入短边做各向异性步长补偿（例如水平步长乘 `short_side / in_w`、垂直乘 `short_side / in_h`），确保横竖拍与 48MP／1080p 光晕均为正圆且物理尺度一致；
+  4. 最后一步全分辨率合成同时读取 `input` 与固定 `size` 光晕 `temp`，保持 `reads: "pixel"`；全尺寸贴图只有输入与输出，48MP 照片的峰值显存也很低。
 - GPU 程序为 WGSL 计算着色器，按[程序字段](../references/node-guide.md#程序与执行步骤)写 `entry` 与 `source`。包内 WGSL 包含作者选用的共用模块，`pack_g4.py --prepare` 对这些源码计算摘要。App 导入编译和电脑预览时在源码前拼入 ABI 布局。作者定义的标识符不得以 `G4`／`g4_`／`G4_` 开头，`@workgroup_size` 写字面量，枚举值用布局文件的 `G4_*` 常量。见[GPU 程序](../references/node-interface.md#gpu-程序)。
-- 绑定槽位按 [绑定](../references/node-interface.md#绑定) 固定；同一程序在所有步骤与用途中的绑定布局必须一致，需要不同布局时定义不同程序。`@workgroup_size` 只写字面量，不使用 `override`。
-- `pixel` 调度写入 `outputOrigin + global_invocation_id.xy` 并检查 `global_invocation_id.xy < outputExtent`，`@workgroup_size` 的 z 为 1；`row` 调度为 `(N, 1, 1)` 并检查行号，见 [调度](../references/node-interface.md#调度)。分块执行时只写本次区域，按整图坐标读取。
+- 绑定槽位按 [绑定](../references/node-interface.md#绑定) 固定；同一程序在所有步骤与用途中的绑定布局必须一致，需要不同布局时定义不同程序。`@workgroup_size` 只写字面量，模块内不得使用 `override` 声明。
+- `pixel` 调度先检查 `id.xy < outputExtent`，写当前贴图用局部坐标 `id.xy`，读图和计算位置用整图坐标 `outputOrigin + id.xy`，`@workgroup_size` 的 z 为 1；`row` 调度为 `(N, 1, 1)` 并检查行号，见 [调度](../references/node-interface.md#调度)。整图预览原点为零，无法暴露分块时重复加偏移的问题。
 - **`row` 调度陷阱**：每行仅一个调用顺序扫完整行，耗时由最慢的那一行决定。只把真正前后依赖的递推（如 IIR、按行事件流）放进 `row` 步骤；位移、噪声、解调等逐像素可算工作（哪怕只在少数几行）拆到 `pixel` 步骤。行内读取成块预取，块内循环不写 `break`、下标为常量，便于展开与寄存器驻留。
-- **分辨率分层与步骤合并**：全分辨率步骤只做必须在全分辨率完成的工作（如放大、与原图混合），相邻且不依赖邻域的 `"pixel"` 步骤尽量合并，减少全分辨率 `rgba32float` 读写带宽与命令编码开销；颜色转换、模糊、光晕与低频信号放在内部低分辨率层完成，已降采到极低频的图层不必升回全尺寸或首级尺寸，止步在低一级 `rgba16float` 由合成步硬件双线性采样，既省 Pass 又压低高分辨率层并发存活张数。
+- **分辨率分层与步骤合并**：全分辨率步骤只做必须在全分辨率完成的工作（如放大、与原图混合），相邻且不依赖邻域的 `"pixel"` 步骤尽量合并，减少全分辨率读写带宽与命令编码开销；颜色转换、模糊、光晕与低频信号放在内部低分辨率层完成，已降采到极低频的图层不必升回全尺寸或首级尺寸，止步在低一级 `rgba16float` 由合成步硬件双线性采样，既省 Pass 又压低高分辨率层并发存活张数。
 - **无原子操作的粒子方案**：可采用“排序分格 + 逐像素收集”：以粒子所在格子为键做归并排序（merge path 二分定位），每格下界二分求区间，逐像素只看周围一圈格子，用顺序无关覆盖率 1 − Π(1 − wᵢ) 合成。
 - **常见边界坑**：
   - 使用工作组共享内存（`var<workgroup>`，最多 31 个变量、逐变量向上 16 字节对齐后总计 ≤ 16 384 字节）并配合 `workgroupBarrier()` 时，**不得在任何 `workgroupBarrier()` 之前对越界线程提前 `return`**（须先让整个工作组共同到达屏障，再在 `textureStore` 前判断边界），否则图像尺寸非工作组整数倍时会在手机 GPU 死锁超时；共享内存按需申请，避免无谓开满 16 KiB 拉低驻留并行度或放大零初始化开销。
@@ -215,23 +221,23 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ### 执行计划、资源、五场景覆盖与取景性能
 
 - `prepare` 只依赖参数、输入尺寸与最大输出尺寸；`advance` 每个源帧推进一次；步骤按序执行，最后一步写 `output`，见 [执行阶段](../references/node-guide.md#执行阶段)。每个 `temp` 在一份计划中只由一个步骤写入（多轮迭代各用独立 `temp` 或用 `history` 加 `repeat`）。
-- `reads` 如实声明读取范围，决定能否 [分块](../references/node-guide.md#分块)；写 `history`、`row` 调度、整图统计，以及输出与输入非恒等／缩放／`affine` 映射的步骤必须写 `"whole"`。`affine` 计划须同时声明 `outputSize` 与 `content`，见 [几何](../references/node-guide.md#几何)。
-- 严控全尺寸中间图同时存活数量（48MP 下每张 `rgba32float` 约 780 MB）：同规格 `temp` 在最后读取后可复用；合同精度分析允许且核对最小累加增量相对 `fp16` ULP 不引入漂移、并与 f32 对照登记误差后，可选用 `rgba16float` 降峰值。`repeat = 0` 仅适用于写 `history` 或无下游读者的步骤，不可用于跳过仍有下游读取的 `temp`（否则宿主因输入未生成报错）；当某参数归零（如雾度、光晕为 0）无需整条中间链路时，由 `prepare` 把相关 `temp` 尺寸退化为 `1×1`（首步对 `1×1` 早退写 0）以安全省去显存与算力。节点不自行降低成片尺寸。
-- 遵守各项 [上限](../references/node-interface.md#上限)：每份计划 1…64 步、`history` 8 项、`stateBytes` 16 MiB、每程序缓冲输出 6 项合计 16 MiB、`advance` 读 `history` ≤ 131 072 像素、照片 WASM 读 `temp` ≤ 1 048 576 像素、每步 storage buffer ≤ 8 与采样贴图 ≤ 16；`temp` 与 `history` 不重名。
-- **取景、照片、Live Photo、视频全覆盖**：`variants` 必须齐全 `preview`、`photo`、`video` 三项；Live Photo 动态片段走 `video` 计划，静态照片走 `photo` 计划或关键帧，见 [四种用途](../references/node-guide.md#四种用途)。
-- **导入媒体后期编辑也要成立**：用单张照片检查零状态首次推进的基础画面，再用视频看从首帧开始的变化。纯交互触发的效果可声明 `offlineTrigger`，用宿主合成的轻点、划动或摇晃校样，此时照片按声明推进到动作中途。对各用途实际缺失的输入，写明节点怎样处理。见[有状态与动态效果](../references/node-guide.md#有状态与动态效果)。
+- `reads` 如实声明读取范围（高分辨率照片计划按[分块](../references/node-guide.md#分块)规则可声明 `"tileable": true`）；写 `history`、`row` 调度、读取 `conversion.*`、整图统计，以及输出与输入非恒等／缩放／`affine` 映射的步骤必须写 `"whole"`。`affine` 计划须同时声明 `outputSize` 与 `content`，见 [几何](../references/node-guide.md#几何)。
+- 严控全尺寸中间图同时存活数量（48MP 下每张默认 `rgba16float` 约 390 MB、`rgba32float` 约 780 MB）：同规格 `temp` 在最后读取后可复用；默认 `rgba16float` 须核对有限范围（±65 504）及最小累加增量相对 `fp16` ULP 不引入漂移，确实需要全精度或存放非颜色数据时再显式声明 `rgba32float`／`r32float`。`repeat = 0` 仅适用于写 `history` 或无下游读者的步骤，不可用于跳过仍有下游读取的 `temp`（否则宿主因输入未生成报错）；当某参数归零（如雾度、光晕为 0）无需整条中间链路时，由 `prepare` 把相关 `temp` 尺寸退化为 `1×1`（首步对 `1×1` 早退写 0）以安全省去显存与算力。节点不自行降低成片尺寸。
+- 遵守各项 [上限](../references/node-interface.md#上限)：每份图像计划含 1…64 步。拍摄辅助、纯音频处理和所有出口均同类直通的转换节点按[节点清单](../references/node-guide.md#manifestjson)省略 `programs`、`execution` 和 `runtimeInputs`，不放 `shaders/`。`history` 8 项、`stateBytes` 16 MiB、每程序缓冲输出 6 项合计 16 MiB、`advance` 读 `history` ≤ 131 072 像素、照片 WASM 读 `temp` ≤ 1 048 576 像素、每步 storage buffer ≤ 8 与采样贴图 ≤ 16。`temp` 与 `history` 不重名。
+- **取景、照片、Live Photo、视频全覆盖**：图像处理节点的 `definition.variants` 必须齐全 `preview`、`photo`、`video` 三项；Live Photo 动态片段走 `video` 计划，静态照片走 `photo` 计划或关键帧，见 [四种用途](../references/node-guide.md#四种用途)。
+- **导入媒体后期编辑也要成立**：用单张照片检查零状态首次推进的基础画面，再用视频看从首帧开始的变化。纯交互效果在首个真实事件前交付初始画面。用工作项实际录制的轻点、划动或摇晃核对事件回放，照片取用户选定时刻。对各用途实际缺失的输入，写明节点怎样处理。见[有状态与动态效果](../references/node-guide.md#有状态与动态效果)。
 - **取景链路性能实现**。按[取景设计](#先设计取景计划)落实已选计划与预算。
   - 有状态节点做数百步冷启动预热时，CPU 物理仍应走满步数以保持最终状态一致，向 GPU 提交的历史微步可在前段适度合并（`stride > 1`）、末段保持逐帧（`stride = 1`），显著压缩首帧缓冲体积与 GPU 缓存抖动，稳态仍逐帧推进。
   - 编译与材料解码由工具或 App 准备，静态查找表可随包提供。仅依赖参数与尺寸的程序计算放在 `prepare`，低频效果在允许的画质差异内使用较低分辨率工作图。
   - WASM 在移动端按解释器执行，逐帧 `advance` 须严控耗时与 `history` 读取量；重像素分析绝不放进 WASM。
-  - 合理声明 `maximumAgeMilliseconds`（取景中可复用近期人脸／蒙版／深度结果）、`requiredBy` 与 `passthroughWhenZero`，参数归零或未启用某能力时跳过无谓分析与渲染。
-- 按完整照片计划的输出声明 `variants.photo.hdr`。例如，同样经过有界的印相曲线，最终以纸白封顶的计划写 `discard`（省略也按此处理）；若计划无状态且无 `advance`，在印相后仍能依据真实源高光按目标余量延展，可在验证后写 `preserve`。用带源高光的原片检查 SDR 基图、真实亮部与无高光对照，核对文字等自绘区域保持原亮度。见[源高光声明](../references/node-guide.md#源高光声明)。
+  - 合理声明 `maximumAgeMilliseconds`（取景中可复用近期人脸／蒙版／深度结果）、`omitWhen`、`requiredBy` 与 `bypassWhen`，参数处于不起作用的取值或未启用某能力时跳过无谓分析与渲染。
+- 按完整照片计划的输出声明 `definition.variants.photo.hdr`。例如，同样经过有界的印相曲线，最终以纸白封顶的计划写 `discard`（省略也按此处理）；若计划无状态且无 `advance`，在印相后仍能依据真实源高光按目标余量延展，可在验证后写 `preserve`。用带源高光的原片检查 SDR 基图、真实亮部与无高光对照，核对文字等自绘区域保持原亮度。见[源高光声明](../references/node-guide.md#源高光声明)。
 
 ### 运行输入、事件与状态时序
 
-- 需要的数据在 `capabilities` 声明并在各用途的 `variants.<用途>.capabilities` 启用，见 [节点的声明](../references/node-interface.md#节点的声明)。
-- 用 `requiredBy` 声明参数对运行数据的依赖（同一 `whenNonzero` 中其他独立参数在省略数据时仍须照常生效）；仅无状态且满足整节点零值恒等直通时声明 `passthroughWhenZero`，见 [直通承诺](../references/node-interface.md#直通承诺)。
-- 按语义选择 `missing`（`reject`／`omit`／`bypass`，其中 `bypass` 仅用于 `preserve` 计划，逐帧用途仍推进状态并沿用上一帧 `history`）、`maximumAgeMilliseconds`（仅用于 `face.*`、`*.mask`、`depth.map`）与 `empty`，见 [不可用时的处理](../references/node-interface.md#不可用时的处理)。
+- 需要的数据在顶层 `runtimeInputs` 声明并在各用途的 `definition.variants.<用途>.runtimeInputs` 启用，见 [节点的声明](../references/node-interface.md#节点的声明)。
+- `requiredBy` 列出依赖该输入的参数 ID，须为本项 `omitWhen` 所列参数的子集。`omitWhen` 与 `bypassWhen` 使用参数取值映射，选项写 `value`。无状态处理节点在所列有效参数均命中时逐像素等于输入，才可声明 `bypassWhen`。见[直通承诺](../references/node-interface.md#直通承诺)。
+- `missing` 默认 `omit`，仅可安全直通的 `preserve` 处理计划可用 `bypass`。事件只用 `omit`。分析项的 `maximumAgeMilliseconds` 只控制取景时效。区分已确认缺失、正在计算、空结果和失败，见[不可用时的处理](../references/node-interface.md#不可用时的处理)。
 - 不混用不同语义的蒙版或点位（人物／前景／皮肤／天空／人脸各归其位）；宿主未提供时如实走缺失逻辑，不在节点里加启发式掩盖宿主问题。
 - 声音驱动的效果按需要选输入。响度或频段驱动读 `audio.levels`，逐个消费本批短窗；需要在声响开始时触发动作的有状态取景或视频计划可订阅 `audio.onset`；需要原始波形时再读 `audio.samples`。若同时用电平突升和稍后确认的起音驱动同一动作，按源时刻关联，避免一次轻拍触发两次。已采得的静音是有效输入。导入视频无音轨或取景时麦克风未获授权，各按 `missing` 处理。见[声音](../references/node-interface.md#声音)。
 - 先分清一次冲量、整段拖动的位移和按秒持续的作用。一帧内收到多段事件或积分多个物理子步时，一次按下的总冲量只施加一次。固定步长模拟可累积 `deltaTime` 并保留不足一步的余量，使发射、运动和衰减共用源时间。`deltaTime` 最多为 0.25 秒，长时间缺帧后按设计检查恢复过程。
@@ -240,13 +246,13 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 
 ### 颜色、精度、空间尺度与包
 
-- 节点间交换扩展线性 Rec.2020／D65、预乘 RGBA Float32；内部可换色域但须正确换回，非 RGB 数据按自身语义处理，见 [颜色与精度](../references/node-guide.md#颜色与精度)。计算默认 f32，数值验证以 f32 路径及原模型／独立公式为基准：
+- 节点间交换扩展线性 Rec.2020／D65、预乘 RGBA Float16（`rgba16float`）存储、着色器内以 Float32（`f32`）运算（写出前保持在 ±65 504 有限范围内）；内部可换色域但须正确换回，非 RGB 或高精度中间数据显式声明 `rgba32float`／`r32float`，见 [颜色与精度](../references/node-guide.md#颜色与精度)。计算默认 f32，数值验证以 f32 路径及原模型／独立公式为基准：
   - 降采样前先确定要平均的量。缩小彩色影像时先在线性预乘空间平均，再做显示编码。若低分辨率图存的是由每个样本的曝光经非线性曲线算出的胶片抑制量，应先求各样本的响应再平均；用亮暗硬边检查更换次序造成的亮边或暗边。
   - 阴影、颗粒、锐化等加性负偏移须防止把暗部非负通道拉成非法负光值（避免经符号对称解码污染串联下游），但不要粗暴 `max(rgb, 0.0)` 裁掉广色域在目标基色下原有的合法负通道（负偏移时用 `max(shaded, min(orig, 0.0))` 保护）。
   - 常数偏置、反光或底雾叠加须乘以对应 `alpha`，保证全透明区域保持零值不泛灰。
 - 颗粒、笔触、点格、光晕等风格大小按输入短边比例或参考短边定义，见 [空间尺度](../references/node-guide.md#空间尺度)。
 - 带 GPU 程序的节点为每个程序放入 `shaders/<程序名>.wgsl`。文件包含已拼入的共用模块，截止于添加 ABI 布局之前。其字节数与 SHA-256 对应程序的 `source`，文件列入清单 `files`。App 在导入时本机编译，包可跨平台；App 不加载第三方包里的 `builds/`，不必随附。WASM 随包放编译后的模块，生成脚本与 C／Rust 工程源码留在工程中。解开后 ≤ 256 MiB、文件数 ≤ 10 000。见[节点包格式](../references/node-guide.md#节点包格式)与[GPU 程序编译](../references/node-guide.md#gpu-程序编译)。
-- 封面 `media/cover.jpg`：JPEG、横向 4:3、640×480、≤ 512 KiB、无标题或水印、剥离 EXIF/XMP/IPTC/非空注释/APP11（含 C2PA）/MPF/内嵌缩略图与尾载，真实展示当前版本默认效果，素材具备合规授权并在 `licenses/` 注明来源，见 [封面](../references/node-guide.md#封面)。首轮上机试拍前没有真实成片时，可先用一张合规的 640×480 无 EXIF 过渡图通过 `pack_g4.py`，手机实拍定稿后再替换为真实封面。
+- 封面 `media/cover.jpg`：JPEG、横向 4:3、640×480、≤ 512 KiB、无标题或水印、剥离 EXIF/XMP/IPTC/非空注释/APP11（含 C2PA）/MPF/内嵌缩略图与尾载，使用当前版本的真实输出或准确表达功能的主题示意图，素材具备合规授权并在 `licenses/` 注明来源，见 [封面](../references/node-guide.md#封面)。首轮上机试拍前没有真实成片时，可先用一张合规的 640×480 无 EXIF 过渡图通过 `pack_g4.py`，发布前换成真实输出或符合规范的主题示意图。
   - **导出与清理元数据**：单帧预览能代表默认效果时，直接用 `preview_g4.py` 界面一键导出 `640×480` 无 EXIF 封面；若使用手机实拍图或手工拼接的左右对比图，务必**重新编码像素**（仅删 EXIF 往往会残留 APP11／MPF／缩略图或注释段），同时保留合法的 `ICC_PROFILE` 避免 Display P3 实拍图偏色：
     ```sh
     # ImageMagick（推荐：剥离非 ICC 元数据，保留 Display P3/sRGB ICC，并限制体积 ≤ 500 KiB）
@@ -270,7 +276,7 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 
 ## 5. 校验、预览与试拍自检
 
-1. **静态校验**：每次生成 `.g4n` 后执行 `python3 scripts/g4_check.py <包>`，查看报告中的 `warnings` 和 `notChecked`。报告提示保留 ID、缺少 `shaders/` 或带有 `builds/` 时，先修正并重打包，再交付手机试拍。
+1. **静态校验**：每次生成 `.g4n` 后执行 `python3 scripts/g4_check.py <包>`，查看报告中的 `warnings` 和 `notChecked`。报告提示保留 ID、已声明的 GPU 程序缺少源码或带有 `builds/` 时，先修正并重打包，再交付手机试拍。
 2. **尺寸与方向检查**：用实际 `prepare` 输出核对横拍、竖拍与极端宽高比（避免把“短边”误写成“高度”），动态视频输入至少包含一段带旋转矩阵（`preferredTransform` 非单位）的实拍片段。
 3. **电脑 WebGPU 预览与排错**：按[电脑预览步骤](#电脑预览与调参)查 WGSL 编译、调参和对比图。依赖推进、运行输入或照片分析的画面用完整执行器或手机核对。见[预览范围](../references/g4.md#制作分发与检查)。
 4. **手机真机试拍与编辑（扫码或文件导入）**：看效果以手机为准。用 `scripts/serve_import_qr.py` 生成导入码，或用文件、AirDrop 把校验过的 `.g4n` 发到手机，核对导入编译成功，再实测：

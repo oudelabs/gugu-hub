@@ -1,0 +1,16 @@
+{
+  "standard": {
+    "fullBleed": true,
+    "rows": [
+      {
+        "frame": [
+          20,
+          66,
+          360,
+          672
+        ],
+        "id": "body"
+      }
+    ]
+  }
+}

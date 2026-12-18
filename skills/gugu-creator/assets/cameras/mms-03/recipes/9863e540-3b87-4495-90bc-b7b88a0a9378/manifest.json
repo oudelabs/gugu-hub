@@ -1,0 +1,106 @@
+{
+  "author": {
+    "name": "OUDE"
+  },
+  "category": "art",
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "en",
+  "description": "recipe.description",
+  "files": {
+    "licenses/cover.txt": {
+      "bytes": 287,
+      "sha256": "dbed5adfede903ba6bb9860bea0a953cd5e1d30394435e666ec9d9a45e6242ac"
+    },
+    "licenses/license.txt": {
+      "bytes": 154,
+      "sha256": "ac1cbb696dcb04d7800f4590535eec6e5d501e013cf7cda97aa368428554f5b2"
+    },
+    "localizations/en.json": {
+      "bytes": 133,
+      "sha256": "539c3f5406b1da886080e3006bad13096286cb73ad23659f4bf6e82feadb4d3d"
+    },
+    "localizations/zh-hans.json": {
+      "bytes": 136,
+      "sha256": "d6ff80adf3133d3fc512aba6cb3fd635de33b89582ea50b799fc084cc948b2e6"
+    },
+    "media/cover.jpg": {
+      "bytes": 521487,
+      "sha256": "f385edc59e49551c9f19151b1f5fe9ab56d9c4f47606098523c74e569a893833"
+    }
+  },
+  "g4Level": 2,
+  "id": "9863e540-3b87-4495-90bc-b7b88a0a9378",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "nodes": [
+    {
+      "id": "tone",
+      "node": {
+        "id": "ai.oude.node.tone",
+        "version": "1.0.1"
+      },
+      "parameters": {
+        "blacks": -12,
+        "contrast": 24,
+        "ev": 0,
+        "highlights": 0,
+        "shadows": 0,
+        "whites": 16
+      }
+    },
+    {
+      "id": "rgb-split",
+      "node": {
+        "id": "ai.oude.node.rgb-split",
+        "version": "1.0.1"
+      },
+      "parameters": {
+        "angle": 0,
+        "distance": 0.2
+      }
+    },
+    {
+      "id": "grain",
+      "node": {
+        "id": "ai.oude.node.grain",
+        "version": "1.0.1"
+      },
+      "parameters": {
+        "amount": 1.24,
+        "color": 0.71,
+        "size": 1.68
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "main",
+      "nodes": [
+        "tone",
+        "rgb-split",
+        "grain"
+      ]
+    }
+  ],
+  "seed": 20261120,
+  "title": "recipe.title",
+  "type": "ai.oude.recipe",
+  "uses": {
+    "motionPhoto": {
+      "enabled": true,
+      "route": "main"
+    },
+    "photo": {
+      "enabled": true,
+      "route": "main"
+    },
+    "video": {
+      "enabled": true,
+      "route": "main"
+    }
+  },
+  "version": 1
+}

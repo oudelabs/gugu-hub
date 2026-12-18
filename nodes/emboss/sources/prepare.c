@@ -4,7 +4,7 @@
  *
  * Use a short edge of 960 for the height grid, one cell per reference pixel, for the same relief scale in viewfinder and final images.
  * Use the input size below 960. Round the long edge by aspect ratio to at least one cell.
- * The grid must fit in the memory left after allocating the full-size rgba32float input and output.
+ * The grid must fit in the memory left after allocating the full-size rgba16float input and output.
  * Outputs: grid_width and grid_height.
  */
 #define NL_HEAP_BYTES 256

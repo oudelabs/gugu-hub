@@ -1,32 +1,35 @@
-<!-- Generated reference from docs/node-interface.en.md. Reference set version 2026-12-04. Run commands from the skill directory. -->
+<!-- Generated reference from docs/node-interface.en.md. Reference set version 2026-12-18. Run commands from the skill directory. -->
 
 # Node runtime interface
 
-Version: 2026-12-04. English · [简体中文](node-interface.md)
+Version: 2026-12-15. English · [简体中文](node-interface.md)
 
-This specification defines the interface between node programs and the app: ABI levels, parameters and frame information, runtime data and events, GPU and WASM calls, time and random seeds, state transitions, and resource limits. See the [node specification](node-guide.en.md) for node definitions, execution plans, and packaging, and [G4 package terminology](g4.en.md#normative-language) for shared terms.
+**G4 Level 2 is not yet released.** Check the [level table](g4.en.md#level-table) and verify that your tools and target app support the features you use.
 
-The GPU and WASM share the binary layout defined in [`g4-abi-1.wgsl`](g4-abi-1.wgsl) and exposed to C in [`g4_node.h`](g4_node.h). Refer to those files for field offsets.
+This specification defines the interface between node programs and the app: G4 Levels, parameters and frame information, runtime data and events, GPU and WASM calls, time and random seeds, state transitions, and resource limits. See the [node specification](node-guide.en.md) for node definitions, execution plans, and packaging, and [G4 package terminology](g4.en.md#normative-language) for shared terms.
+
+GPU and WASM share the [35 G4 Level 2 frame structures](g4.en.md#frame-layout). A separate [timeline program](#timeline-program) leaves frame layouts intact.
 
 ## Version
 
-A node manifest declares the minimum [format and interface level](g4.en.md#abi) it requires in `abi`, a positive integer shared by all three package types. The current node interface is ABI `1`. ABI `2` adds recipe features and retains the ABI 1 node layout.
+The runtime interface, node format, and recipe format share the same [G4 Level](g4.en.md#versions-and-unknown-content). A node manifest declares the minimum level it requires in `g4Level`. This specification defines the runtime interface for G4 Level 2. See the [level table](g4.en.md#level-table) for the corresponding layout.
 
-- The runtime ABI covers layouts, binding rules, numerical conventions, call order, WASM exports, and the vocabulary available to nodes: runtime data and event types, parameter types, material kinds, and values such as `geometry`, `reads`, and `dispatch`. ABI 1 uses the layouts and vocabulary published at launch. Additions after launch require a new level.
-- An app that supports a level supports all earlier levels. The app rejects imports above its supported level and prompts the user to update it.
-- ABI 1 freezes field offsets, sizes, array strides, and header sizes, including for structs with runtime-sized arrays. New layouts require an explicit opt-in through a new struct, input, or binding and a higher `abi`. The host continues to provide the former layouts for existing declarations. The event `eventSize` and data `byteLength` allow readers to advance between entries while keeping each existing layout fixed.
-- The sole exception is a struct with a `present` bitmask. A higher `abi` may assign new bits to enable its reserved fields. Older nodes ignore unknown bits and continue to treat those fields as reserved. Existing fields and bits retain their meaning.
+- For the runtime interface, the level covers layouts, binding rules, numerical conventions, call order and timing, WASM exports, runtime inputs, event types, parameter types, material kinds, and values such as `geometry`, `reads`, and `dispatch`. Once G4 Level 2 is published, extending these capabilities requires a higher level.
+- The host follows the [level table and its upgrade rules](g4.en.md#level-table). If a node's `g4Level` exceeds the highest level the app supports, the app rejects the import and prompts the user to update.
+- Publication of G4 Level 2 freezes field offsets, sizes, array strides, and header sizes, including for structs with runtime-sized arrays. New layouts require a higher level and an explicit opt-in through a new struct, input, or binding. Hosts supporting higher levels MUST retain the layouts for every published level starting at 2. The event `eventSize` and data `byteLength` allow readers to advance between entries while keeping each existing layout fixed.
+- The sole exception is that a higher G4 Level may give reserved fields a meaning. For structs the host writes and nodes read, the host fills those fields only for nodes that declare that level or higher and keeps writing 0 for lower-level nodes, so the bytes they receive do not change. When a new field can be missing, mark it with a `present` bit: enable a new bit in an existing `present` bitmask, or define the first reserved word used as the struct's `present`. Existing fields and bits retain their meaning. For structs that nodes write and the host reads, such as advance buffer headers and timeline output entries, the host interprets those fields according to the node's declared level and still requires 0 from lower-level nodes. Any other value fails the execution.
+- Layout files are frozen per level. A level that adds structs or gives reserved fields a meaning introduces a new binary layout file named `g4-abi-<level>.wgsl`. Published layout files never change. A level without layout changes keeps the previous file.
 - Published behavior is fixed. Introduce new behavior through a new value that nodes opt into. Use a new function name when correcting a public function.
 
 ## Terminology
 
-- **Use** means Viewfinder, Photo, Video, or Live Photo. See the [recipe routes for all four uses](recipe-guide.en.md#four-uses).
-- A **source stream** is a continuous viewfinder session or a single imported video or motion clip. See [time and seeds](#time-and-seeds) for stream boundaries.
+- A **use** is viewfinder, photo, Live Photo or video. [Recipe uses](recipe-guide.en.md#four-uses) determine the delivery use. [Node uses](node-guide.en.md#four-uses) determine the image processing plan.
+- A **source stream** is a continuous viewfinder session, an imported video or motion clip, or an interval selected at workspace input. See [time and seeds](#time-and-seeds).
 - A **source frame** is a frame in a source stream, numbered in presentation order by `frameIndex`.
 - An **execution context** owns node state for a viewfinder, recording, or media processing task. See [execution context and inheritance](#execution-context-and-inheritance).
-- A **logical frame** is one source frame processed in an execution context. Redraws, retries, tiles, and substeps for that source frame share one logical frame. They advance and commit it at most once.
-- A **geometry anchor** is the image entering the recipe or the output of the nearest preceding `warp` node. The host analyzes faces and masks at the anchor, then maps them to each node's input coordinates.
-- **Camera space** is right-handed. Its x-axis points right and its y-axis points up in the recipe input image in the saved upright orientation, without mirroring. Its z-axis points toward the lens, and the camera looks along −z. The axes rotate in 90° increments with the saved orientation. Nodes declaring `inputPlane: "sensor"` use their own [input plane](#input-planes). Face transforms and 3D motion data use the same camera space for a given source frame. After a `warp`, a face transform is guaranteed to agree only with the geometry anchor the host analyzed.
+- A **logical frame** is the unit evaluated once per frame within an execution context. [Segment clocks](#segment-clocks) determine its index. Redraws, retries, tiles and substeps share that logical frame. Advance and commit it successfully at most once. Two reordered output frames referencing the same source frame are distinct logical frames downstream.
+- The **geometry anchor** is the current segment’s input image (`recipe.input`) or the output of the nearest preceding `warp` node in that segment. The host analyzes faces and masks at that anchor and maps the results to each node’s input coordinates.
+- **Camera space** is right-handed. Its x-axis points right and its y-axis points up in the current segment’s input image in the saved upright orientation, without mirroring. Its z-axis points toward the lens, and the camera looks along −z. The axes rotate in 90° increments with the saved orientation. Nodes declaring `inputPlane: "sensor"` use their own [input plane](#input-planes). Face transforms and 3D motion data use the same camera space for a given source frame. After a `warp`, a face transform is guaranteed to agree only with the geometry anchor the host analyzed.
 
 ## Frame Information
 
@@ -38,15 +41,16 @@ Fields of `G4Frame`:
 | `outputSize` | Full width and height of this step's output resource |
 | `outputOrigin`, `outputExtent` | Top-left corner and size of the current write region, or 0 and `outputSize` for an untiled write |
 | `maximumOutputSize` | Maximum output dimensions the app permits for the device and use |
-| `time`, `deltaTime`, `frameIndex`, `seed` | See [time and seeds](#time-and-seeds). `frameIndex` contains the low 32 bits of the source-frame number |
-| `takeTime` | Seconds since the first frame of this recording or motion clip. It is 0 for viewfinder and ordinary photos. A Live Photo still uses the value of its corresponding motion frame. It is always 0 during `advance` |
+| `time`, `deltaTime`, `frameIndex`, `seed` | `frameIndex` is the low 32 bits of the logical frame index. Use the [source frame index](#time-and-seeds) on the main route. For conversions and subsequent processing, [segment clocks](#segment-clocks) determine the index, time and seed. |
+| `takeTime` | Always 0 during `advance`. In other phases of a conversion plan, it equals `time`. During regular recording, use seconds since the first frame of the recording or motion clip. A Live Photo still uses its paired motion frame’s value. Use 0 for the viewfinder and ordinary photos. |
 | `substep` | Zero-based substep index within this frame |
 
 During `prepare`, only `inputSize` and `maximumOutputSize` are valid. All other fields are zero. During `advance` and WASM steps, `outputSize`, `outputOrigin`, and `outputExtent` are zero.
 
-- Frame information has no use field. `variants` selects the plan for viewfinder, photo, and video. See the [recipe rules for all four uses](recipe-guide.en.md#four-uses). The still and motion clip of a Live Photo share the capture facts.
+- Frame information has no use field. `definition.variants` selects the plan for viewfinder, photo, and video. See the [recipe rules for all four uses](recipe-guide.en.md#four-uses). The still and motion clip of a Live Photo share the capture facts.
 - Use `frameIndex` to identify frames and `time` to compute elapsed time. A difference in frame numbers provides no measure of elapsed time.
 - The main image follows the [color and precision rules](node-guide.en.md#color-and-precision) for color and alpha. Numeric masks and meshes bypass image color management.
+- Conversions derive `time`, `frameIndex`, and `seed` from [segment clocks](#segment-clocks).
 
 ## Input Planes
 
@@ -58,7 +62,7 @@ A node manifest may declare `inputPlane` at the top level. Effects such as rain,
 | `sensor` | Unmirrored storage orientation. The sensor orientation for camera capture, or stored pixels before orientation metadata is applied for imported media. Changes in capture orientation preserve the input orientation and state |
 
 - For `sensor`, all plans must use `preserve` or `warp`, with output dimensions matching the input. The host applies orientation and mirroring changes around the node and delivers the saved upright image.
-- Runtime data and events follow the node's input plane. Gravity, acceleration, and touch use that plane. Masks, faces, depth, and motion vectors are mapped to it. Camera space and `cameraToImage` are relative to it.
+- Runtime data and events follow the node's input plane. Gravity, acceleration, and touch use that plane. Masks, faces, subject bounds, depth, motion vectors, and `recipe.input` are mapped to it. Camera space and `cameraToImage` are relative to it.
 - Stateful instances inherit checkpoints across uses in the same plane.
 
 ## Parameters
@@ -87,9 +91,9 @@ A size, radius, or count returned by `prepare` or `advance` must be exactly inte
 | `reads` radius | 0…1,024 |
 | `repeat` | 0…64 |
 
-`content` and `rotation` may be fractional. `mirror` must be 0 or 1.
+`content` and `rotation` may be fractional, with `content` width and height (`cw`, `ch`) finite and strictly positive (`cw > 0`, `ch > 0`). `mirror` must be 0 or 1.
 
-For a temporary resource, `downscale: n` uses an integer n in 1…64 and produces dimensions of `ceil(node output width / n) × ceil(node output height / n)`. For tiled execution the host maps regions using the actual width and height ratios.
+For a temporary resource, `downscale: n` uses an integer n in 1…64 and produces dimensions of `ceil(node output width / n) × ceil(node output height / n)`. A `temp` with `downscale > 1` stays fully bound even when later steps run in tiles.
 
 Execution fails if any numeric output from WASM is NaN or infinite.
 
@@ -103,9 +107,18 @@ For an `affine` node, the center `p = (x + 0.5, y + 0.5)` of an output pixel map
 
 `[cx, cy, cw, ch]` is `content`, and `r` is `rotation`. In coordinates with a top-left origin and y pointing down, `R(θ) = [[cos θ, −sin θ], [sin θ, cos θ]]` turns clockwise by θ. With `mirror: 1`, `M = diag(−1, 1)`. Otherwise M is the identity. Without `rotation` and `mirror`, the formula reduces to `((x + 0.5 − cx) × input width / cw, (y + 0.5 − cy) × input height / ch)`. Set `mirror` to 1 and add 180° to `rotation` for vertical mirroring.
 
+### Output Canvas
+
+G4 Level 2 uses the existing `affine` fields. `outputSize` gives the canvas dimensions and `content` describes the input image's position and size on that canvas. The next node receives the actual canvas dimensions as `inputSize`. Compute each route independently. After conversion, continue from the selected output's canvas. Fit the viewfinder image proportionally. Space outside the displayed image never enters processing or delivery.
+
+Photos use the final canvas. Derive video and Live Photo motion dimensions from the final aspect ratio, allowing proportional scaling within size limits and rounding for the encoder. Keep the paired still and motion component framed alike. Hosts must never crop, stretch, or add black bars to restore the capture aspect ratio.
+
 ### Consistent Framing Across Uses
 
-Plans with the same input aspect ratio must describe the same framing. Map the four output corners by the formula above and normalize by input dimensions. When measured in pixels of the smaller input, corresponding corners may differ by at most 2 pixels. `rotation` may differ by at most 0.01°, and `mirror` must match. The mapped corners determine framing and aspect ratio, so there is no separate comparison of output aspect ratios. Each plan rounds positions and lengths to whole pixels. Each may round by up to half a pixel, with another half pixel for the short edge of a fixed-aspect-ratio output. Each plan's corners can therefore shift by up to 1 pixel, yielding a 2-pixel tolerance. The app checks this when executing another use's plan in the same source stream and fails execution if it falls outside tolerance.
+Within the same source stream, when executing an `affine` plan for another use of the same instance with the same parameters and input aspect ratio, the host must check both conditions below. Fail execution if either fails. Compare plan canvases before encoding scale and rounding.
+
+1. **Output aspect ratio.** For `outputSize` values `(w1, h1)` and `(w2, h2)`, require `abs(w1 × h2 − w2 × h1) ≤ 2 × max(w1, h1, w2, h2)`. Scale the larger canvas proportionally until its long edge matches the corresponding dimension of the other canvas. The other dimension may differ by at most 2 pixels. Matching mapped corners alone is insufficient.
+2. **Framing and orientation.** Substitute each canvas corner `(0,0)`, `(w,0)`, `(0,h)` and `(w,h)` for `p` in the formula above. Normalize by input width and height and scale to the smaller input dimensions. Each coordinate of each corresponding pair may differ by at most 2 pixels. `rotation` may differ by at most 0.01° modulo 360° (shortest angular difference) and `mirror` must match.
 
 ## Runtime Inputs and Events
 
@@ -115,75 +128,76 @@ A node declares its needs. The recipe executor combines them for the active rout
 
 Each execution receives the image, frame information, and data. `advance` also receives events. The app prepares only declared inputs. Nodes manage their own author parameters, packaged LUTs, models, fonts, static images, and internal history.
 
-For example, a character-art node requests a foreground mask when its subject-only control is enabled.
+This manifest fragment for a character-art node omits the boolean `subject_only` parameter and the `execution.main` plan that reads `data.foreground`.
 
 ```json
 {
-  "capabilities": [
+  "runtimeInputs": [
     {
       "alias": "foreground",
       "semantic": "foreground.mask",
-      "missing": "reject",
-      "empty": "allow",
+      "missing": "omit",
       "maximumAgeMilliseconds": 250,
-      "whenNonzero": ["subject_only"]
+      "omitWhen": {"subject_only": false}
     }
   ],
-  "variants": {
-    "preview": {"plan": "main", "capabilities": ["foreground"]},
-    "photo": {"plan": "main", "capabilities": ["foreground"]},
-    "video": {"plan": "main", "capabilities": ["foreground"]}
-  }
+  "kind": "processing",
+  "definition": {"variants": {
+    "preview": {"plan": "main", "runtimeInputs": ["foreground"]},
+    "photo": {"plan": "main", "runtimeInputs": ["foreground"]},
+    "video": {"plan": "main", "runtimeInputs": ["foreground"]}
+  }}
 }
 ```
 
-- The host prepares no mask while `subject_only` is 0.
+- The host prepares no mask while `subject_only` is off.
 - The viewfinder may reuse a mask up to 250 ms old.
 - A frame with no subject produces a valid empty result. The node still runs.
-- An unavailable mask provider causes the node to report an error. The app provides no replacement black image.
+- A confirmed unavailable mask carries an unavailable flag. The program applies its fallback.
 
 ### Node Declarations
 
-Declare each input in `capabilities`. List the aliases enabled for each use in `variants.<use>.capabilities`. The recipe has no separate declaration list.
+Declare unique aliases in the root `runtimeInputs`. List enabled aliases per use or conversion plan output. Omission enables none. Reject unknown, duplicate and unused aliases.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
 | `alias` | Yes | Name used inside the node. See [parameters and controls](node-guide.en.md#parameters-and-controls). Multiple aliases may refer to the same semantic |
 | `semantic` | Yes | Type identifier from the [public data catalog](#public-data-catalog) or [public event catalog](#public-event-catalog) |
-| `missing` | Yes | Policy for unavailable data: `reject` fails, `omit` executes with `available=0`, and `bypass` passes through. See [handling unavailable inputs](#handling-unavailable-inputs) |
-| `empty` | No | Policy for a ready result with no content: `allow` (default) supplies the empty result, and `reject` fails. Applies only to `face.*`, `*.mask`, `depth.map`, and `text.raster` |
-| `maximumAgeMilliseconds` | No | Maximum result age in viewfinder, 0…120,000. The default of 0 requires the same source frame. Set a positive number to permit reuse. Analysis may lag the viewfinder. If no result is available, the host applies `missing`. Only for `face.*`, `*.mask`, and `depth.map` |
-| `maximumResults` | No | Maximum number of results, 1…32, default 1. Only for faces |
-| `whenNonzero` | No | Enables the input when any listed parameter is nonzero. Values must be `number`, `integer`, `boolean`, or `choice`. The host tests a `choice` by its selected `code` |
-| `requiredBy` | No | Subset of `whenNonzero` listing parameters that have no effect without this input. The remaining parameters in `whenNonzero` must be independent of this input. See the [pass-through contract](#pass-through-contract) |
+| `missing` | No | Default `omit`. Only safe `preserve` processing plans may use `bypass`. Events allow `omit` only. |
+| `maximumAgeMilliseconds` | No | Maximum age in milliseconds (0–120000) for viewfinder reuse; valid only for the eight visual analysis inputs: `face.landmarks`, `face.mesh`, `person.mask`, `foreground.mask`, `skin.mask`, `sky.mask`, `depth.map`, and `subject.bounds`. Default 0 requires the same frame. |
+| `maximumResults` | No | Maximum number of results, 1…32, default 1. Only for faces and `subject.bounds` |
+| `omitWhen` | No | Parameter value map `{"<parameter-id>": <value>}`. The input is disabled while every listed parameter equals its value; without it the input is always enabled. Key and value rules are in the [pass-through contract](#pass-through-contract). |
+| `requiredBy` | No | Nonempty array of distinct parameter IDs that is a subset of `omitWhen` and lists the parameters having no effect without this input. The remaining parameters in `omitWhen` must be independent of this input. See the [pass-through contract](#pass-through-contract) |
 | `topology` | Required for `face.mesh` | Mesh topology. The only current value is `mediapipe-478` |
-| `text`, `font`, `fontSize`, `locale` | For `text.raster` | See [text](#text) |
+| `text`, `font`, `fontSize`, `locale` | Text raster only | Require the first three, default `locale` to `en`. See [text](#text). |
 | `depthKind` | No | For `depth.map` only. See [depth](#depth) |
 
-- Refer to data as `data.<alias>` in a step's or `advance`'s `inputs`. The alias must be enabled for that use. Only `advance` receives events.
+- Refer to data as `data.<alias>` in a step's or `advance`'s `inputs`. The alias must be enabled for that use. Only `advance` receives events through `events_ptr`. Event aliases must not appear in step or `advance` `inputs`, and a plan without `advance` must not enable events for its use.
 - Data without a texture may be bound in `advance.inputs` for the current use. A stateful photo reads a checkpoint under [state and capture](#state-and-capture). Newly bound photo metadata leaves that state unchanged.
-- An input disabled by `whenNonzero` or missing under `omit` retains its binding layout. Its logical data length is the fixed header and `available` is 0. The host pads GPU storage to the minimum binding length required by any runtime-sized array. Texture-bound inputs receive a 1×1 zero texture.
-- Age is based on source-frame time. Photo, video, Live Photo delivery, and imported media tasks wait for and use required analysis results for the same source frame. `maximumAgeMilliseconds` applies only to the viewfinder.
+- An input disabled by `omitWhen` or missing under `omit` retains its binding layout. Its logical data length is the fixed header and `available` is 0. The host pads GPU storage to the minimum binding length required by any runtime-sized array. Texture-bound inputs receive a 1×1 zero texture.
+- Measure age on the source clock. Delivery analysis requires the matching frame.
 - Reused viewfinder masks are aligned to the current frame. If reliable alignment is unavailable, the host marks the result as unavailable. A node sampling the current image within a mask region can rely on that alignment.
 - Face data is delivered at its original position even when reused in the viewfinder. It may lag by up to `maximumAgeMilliseconds`. Set this to 0 when the position must match the current frame exactly.
 - Face and mask analysis uses the most recent [geometry anchor](#terminology) and maps it to the node's input coordinates. Earlier color or tone adjustments leave analysis unchanged.
 
 #### Pass-through Contract
 
-Authors may specify when the host can skip an input and when it can pass through the whole node.
+Authors may specify when the host can skip an input and when it can pass through the whole node. Both are parameter value maps `{"<parameter-id>": <value>}`, and the host applies them as follows.
 
-- `requiredBy` lists the parameters that have no effect without this input. It must be a subset of the same declaration's `whenNonzero`. Every remaining parameter in `whenNonzero` must behave the same with or without this input.
-- The top-level `passthroughWhenZero` may list distinct `number`, `integer`, `boolean`, or `choice` parameters. Only stateless nodes can declare it. With every listed parameter at zero, the node's output equals its input.
-- If `requiredBy` is explicit and every parameter it lists is zero, the app may skip the input and bind it as disabled (`available` is 0, without applying `missing`).
-- To evaluate `passthroughWhenZero`, treat each parameter in `requiredBy` as zero if the relevant input is disabled, unavailable, or ready but empty, such as when there is no face. This affects only the pass-through decision. If the app passes through, it may skip the node and suppress `missing` and `empty` errors.
+- A map has at least one entry. Keys must be `number`, `integer`, `boolean`, or `choice` parameters. Each value must be valid for its parameter: a number within `min`–`max` (an integer for `integer`), `true` or `false` for a boolean, or an option's `value` (not its `code`) for a choice. Usually this is the value at which the parameter has no effect, such as strength 0, a factor of 1, or 6500 K.
+- A parameter listed both in the top-level `bypassWhen` and in an input's `omitWhen` must have the same value in both.
+- `requiredBy` lists the parameters that have no effect without this input. It must be a nonempty array of distinct parameter IDs that is a subset of the same declaration's `omitWhen` (an empty array `[]` is invalid). Every remaining parameter in `omitWhen` must behave the same with or without this input.
+- Only stateless nodes can declare the top-level `bypassWhen`. With every listed parameter at its value, the node's image output equals its input. `bypassWhen` applies to image pass-through only and does not silence node [`audio`](node-guide.en.md#audio).
+- If `requiredBy` is explicit and every parameter it lists equals its value in the same `omitWhen`, the app may skip the input and bind it as disabled (`available` is 0, without applying `missing`).
+- Only disabled, confirmed unavailable or ready-but-empty demands allow `requiredBy` parameters to count as their `omitWhen` values for `bypassWhen`. Keep actual values. Never infer pass-through from pending analysis.
 
 ```json
 {
-  "passthroughWhenZero": ["lip_amount", "brightening"],
-  "capabilities": [
+  "bypassWhen": {"lip_amount": 0, "brightening": 0},
+  "runtimeInputs": [
     {"alias": "mesh", "semantic": "face.mesh", "topology": "mediapipe-478", "missing": "omit",
-     "whenNonzero": ["lip_amount", "brightening"], "requiredBy": ["lip_amount"]},
-    {"alias": "skin", "semantic": "skin.mask", "missing": "omit", "whenNonzero": ["lip_amount", "brightening"]}
+     "omitWhen": {"lip_amount": 0, "brightening": 0}, "requiredBy": ["lip_amount"]},
+    {"alias": "skin", "semantic": "skin.mask", "missing": "omit", "omitWhen": {"lip_amount": 0, "brightening": 0}}
   ]
 }
 ```
@@ -192,19 +206,27 @@ Authors may specify when the host can skip an input and when it can pass through
 - With only brightening enabled, the viewfinder can skip mesh detection because brightening is independent of the mesh. The node still runs for a frame without faces.
 - With only lip color enabled and no face in the frame, the app can skip the node.
 
-To verify `requiredBy`, set the dependent parameters to zero, leave the independent effect active, and compare results for the same image with and without the data. With brightening alone, both runs must brighten the image identically. To verify `passthroughWhenZero`, compute the effective values by the rules above. Pixel-for-pixel identity with the input is required when every effective value is zero. For a stateful node triggered by `missing: "bypass"`, see [advancement and commit](#advancement-and-commit).
+To verify `requiredBy`, set the dependent parameters to their `omitWhen` values, leave the independent effect active, and compare results for the same image with and without the data. With brightening alone, both runs must brighten the image identically. To verify `bypassWhen`, compute the effective values by the rules above. Pixel-for-pixel identity with the input is required when every effective value equals its listed value. For a stateful node triggered by `missing: "bypass"`, see [advancement and commit](#advancement-and-commit).
 
 #### Handling Unavailable Inputs
+
+G4 Level 2 defines depth maps, sky masks and motion vectors without guaranteeing that the host can supply them. Use these auxiliary inputs at this level only if the fallback still delivers the advertised effect. For example, a color grade can skip optional blur when depth is unavailable. If the primary effect requires a depth provider, wait for a higher level that defines mandatory host capabilities. Both the node and recipes referencing it must declare at least that level. Neither `missing` nor `requiredBy` declares a minimum host capability.
+
+Hosts guarantee primary media, size, color, time and required bindings. Missing guarantees and provider failure are errors. The following concerns auxiliary inputs.
 
 | Status | Result |
 | --- | --- |
 | Ready with content | Deliver the result |
-| Ready without content, such as no face | Fail on `empty: "reject"`; otherwise deliver an empty result |
-| Unavailable because it expired, the device lacks support, permission is missing, or the provider is temporarily unavailable | Apply `missing` |
-| Provider error or damaged data | Report the failure |
+| Ready but empty | Deliver a valid empty result. Keep other independent effects. |
+| Pending | For delivery, wait for the same frame’s analysis. In the viewfinder, honor the declared maximum age. |
+| Confirmed unavailable | Apply `missing` for denied access, absent device capability or missing source records. |
+| No new event of a kind | Keep the event header, other kinds and scheduled advancement. |
+| Provider error or damaged data | Report the failure; do not treat as missing |
 
-- Only a plan with `preserve` geometry may enable a `bypass` input. Packaging and import check this. With `omit`, an `affine` or `warp` plan still executes with its declared canvas and geometry. See [advancement and commit](#advancement-and-commit) for interframe behavior during bypass.
-- If multiple inputs are unavailable for an execution, any `reject` fails the execution. Otherwise any `bypass` causes pass-through. If neither applies, deliver unavailable inputs under `omit`.
+For delivery analysis requiring a matching frame, the host sets a finite waiting budget before requesting analysis. While the result is pending within that budget, do not bypass it as missing or empty. If the budget expires, fail the attempt as a provider error. Do not commit the frame or incomplete deliverable. Discard late results for that attempt. The host owns the deadline. Node packages do not specify it.
+
+- First exclude unnecessary requests using real values and `omitWhen`. For remaining requests failure takes precedence over absence. Any confirmed missing input with a valid `bypass` passes the image through. Follow [commit rules](#advancement-and-commit) and evaluate audio separately. For `omit` provide zero placeholders and `available = 0`. Events use headers and records only.
+- Never bypass a conversion or change media type, geometry or delivery count due to missing auxiliary inputs.
 - The app reports node execution errors. It must never disable the node or substitute default values on the author's behalf. Devices supply catalog data and events according to their capabilities.
 
 ### Naming Identifiers
@@ -219,7 +241,7 @@ A `semantic` is a dot-separated identifier with lower-case starts and camelCase 
 | Node image | `image.<item>` | `image.presentation`, `image.inputDomain`, `image.headroom` |
 | Recipe | `recipe.<item>` | `recipe.input`, `recipe.rawExposure` |
 | Audio | `audio.<item>` | `audio.samples`, `audio.levels`, `audio.onset` |
-| Analysis | `<subject>.<representation>` | `face.mesh`, `person.mask`, `text.raster`, `depth.map` |
+| Analysis | `<subject>.<representation>` | `face.mesh`, `person.mask`, `text.raster`, `depth.map`, `subject.bounds` |
 | Events | Named after the input source | `touch` (screen), `device.shake` (motion), `audio.onset` (audio onset) |
 
 - Representations of one subject share the subject name, as in `face.landmarks` and `face.mesh`. A representation shared by several subjects uses the same suffix, as in `*.mask`.
@@ -228,7 +250,7 @@ A `semantic` is a dot-separated identifier with lower-case starts and camelCase 
 
 ### Public Data Catalog
 
-See the table and layout files for each struct. Its first word is `available`: 0 if disabled or unavailable, and 1 if ready. A ready result can be empty, indicated by a zero count or all-zero contents. Field presence is independent of a valid zero value.
+See the table and the [frame layout](g4.en.md#frame-layout). The first word `available` is 1 for a ready result, including an empty result indicated by a zero count or all-zero payload. It is 0 for a disabled input or one unavailable for this invocation. This flag describes the value supplied to the program. It cannot classify pending analysis as missing. Field presence is independent of a valid zero value.
 
 | Identifier | Layout | Texture | Contents |
 | --- | --- | --- | --- |
@@ -258,8 +280,9 @@ See the table and layout files for each struct. Its first word is `available`: 0
 | `depth.map` | `G4DepthData` | Filterable rg16float `texture_2d<f32>`; r is depth and g is confidence | Scene depth. See [depth](#depth) |
 | `motion.vectors` | `G4MotionData` | Filterable rgba16float `texture_2d<f32>`; r and g are displacement and b is confidence | Motion relative to the previous frame. See [motion vectors](#motion-vectors) |
 | `text.raster` | `G4TextRaster` | Filterable r16float `texture_2d<f32>`; r is linear coverage | A laid-out single line of text. The node program chooses its color |
-| `recipe.input` | `G4RecipeInput` | Unfilterable rgba32float `texture_2d<f32>` | The recipe input image for this execution |
+| `recipe.input` | `G4RecipeInput` | Filterable rgba16float `texture_2d<f32>` | The input image of the [current segment](#segment-clocks) |
 | `recipe.rawExposure` | `G4RecipeRawExposure` | — | Actual RAW development exposure offset in EV |
+| `subject.bounds` | `G4SubjectBounds` | — | Visible bounds, tracking IDs, and coverage for up to 32 foreground instances (G4 Level 2 and later). See [subjects](#subjects) |
 
 - A 2D position uses normalized node-input coordinates, with the origin at top left, x right, and y down. Angles are in radians. Each mask semantic describes different coverage and must be used for its declared subject.
 - Only GPU steps may consume texture-backed data. Keep it out of `advance.inputs`. Use a small `history` resource when `advance` needs image data. See [reading history from advance](#reading-history-from-advance).
@@ -268,38 +291,43 @@ See the table and layout files for each struct. Its first word is `available`: 0
 
 #### Availability by Use
 
-**Current GUGU iOS support.** `camera.state` supplies the known camera position, exposure (ISO, shutter speed, aperture), white balance (correlated color temperature and Duv), and light fields per source frame. Photo exposure fields come from actual EXIF. `cameraToImage`, `focusPoint`, and `zoomFactor` are currently unavailable. ABI 1 defines `device.rotationRate`, `device.attitude`, `depth.map`, `sky.mask`, and `motion.vectors`. GUGU currently treats these inputs as unavailable for every use. Nodes may declare these identifiers. If enabled, they follow the declared [`missing` policy](#handling-unavailable-inputs).
-
-The table specifies sources when the host exposes the corresponding data. “—” means unavailable for that use. A device without support, permission, or currently available data applies `missing`.
+The table lists sources for each use. “—” means that the use provides no such input. Apply `missing` for unsupported hardware, lack of permission or a confirmed absence of records. For delivery, wait for pending analysis of the same frame. Report timeouts or provider failures as [errors](#handling-unavailable-inputs).
 
 | Identifier | Viewfinder | Photo (including Live Photo still) | Video and Live Photo motion clip | Imported media |
 | --- | --- | --- | --- | --- |
 | `capture.datetime`, `capture.random`, `capture.location` | See [capture time and location](#capture-time-and-location) | Same | Same | Same |
 | `capture.exposure` | See [exposure intent](#exposure-intent) | Same | Same | Same |
 | `capture.source` | Actual source. See [image sources](#image-sources) | Same | Same | Same |
-| `capture.exif` | — | EXIF from the source photo file, or — without one | — | File EXIF for photos, — for video |
+| `capture.exif` | Approximate camera readings for ISO, shutter speed, aperture, and 35 mm equivalent focal length, plus the host model. Physical focal length and flash are absent. Values may be rate limited. | EXIF from the source photo file, or — without one | Approximate viewfinder readings frozen at the start of capture and unchanged for the clip, with the same fields as viewfinder | Photos use file EXIF. Both components of a Live Photo use the paired key photo’s EXIF. Standalone video has no photo EXIF. |
 | `camera.state` | Current source frame | Actual capture settings with projection and focus point for the photo image | Frozen per source frame at acquisition | Fields available from file metadata |
 | `image.presentation` | Current capture orientation and mirroring | Frozen at shutter acceptance | Frozen at capture acceptance | Known output orientation |
 | `image.inputDomain` | Actual node-input domain | Same | Same | Same |
-| `image.headroom` | 1.0 (SDR) | 1.0 for the SDR pass. The HDR candidate pass receives the target headroom (> 1.0) | 1.0 (SDR) | 1.0 (SDR) |
-| `audio.samples`, `audio.levels` | Selected audio source | Data frozen for the shutter frame | Frozen per source frame | The selected media track for video, or missing for single images and files without an audio track |
-| `audio.onset` | Stateful plans | Read the shutter checkpoint. Declaration cannot be enabled | Stateful plans, frozen per source frame | Calculated with the same timing rules for media with audio |
-| `device.gravity`, `device.acceleration`, `device.rotationRate`, `device.attitude`, `device.heading` | Current source frame | Values recorded for the shutter source frame | Frozen with each frame at capture | — without sensor records |
+| `image.headroom` | 1.0 (SDR) | 1.0 for the SDR pass. The HDR candidate pass receives the target headroom (> 1.0) | 1.0 (SDR) | As for photos on eligible single-photo exports, otherwise 1.0 (SDR) |
+| `audio.samples`, `audio.levels` | Selected audio source | Data frozen for the shutter frame | Frozen per source frame | For moving inputs, use an applied interaction recording or the media track under [Audio](#audio). Missing for single photos or when no source is available. |
+| `audio.onset` | Stateful plans | Read the shutter checkpoint. Declaration cannot be enabled | Stateful plans, frozen per source frame | Stateful video plans only, on the same audio timeline. Disabled for still photos. |
+| `device.gravity`, `device.acceleration`, `device.rotationRate`, `device.attitude`, `device.heading` | Current source frame | Values recorded for the shutter source frame | Frozen with each frame at capture | The media workspace replays `device.gravity` and `device.acceleration` from an interaction recording. For photos, replay through the selected still frame and retain that state. If no frame was selected, use the last replay frame. Other inputs are unavailable. |
 | `face.*`, `*.mask`, `depth.map` | May reuse an older source frame within `maximumAgeMilliseconds` | Same source frame | Same source frame | Same source frame |
+| `subject.bounds` | May reuse an older source frame within `maximumAgeMilliseconds` | Same source frame | Same source frame | Same source frame |
 | `motion.vectors` | Current source frame | Shutter source frame | Current source frame | Current source frame for video, — for photos |
 | `text.raster`, `recipe.input` | Available | Available | Available | Available |
 | `recipe.rawExposure` | — | Available for RAW sources after development is applied | — | Same as Photo |
-| `touch` | Live | Ready with zero events | Events frozen at acquisition | No touch channel during editing |
-| `device.shake` | Stateful plans only | Cannot be enabled | Stateful plans only, with events frozen at capture | — without sensor records |
+| `touch` | Live | Ready with zero events | Events frozen at capture | The workspace replays recorded touches. With no recording, photos and Live Photo stills have a ready empty list. Video and Live Photo motion clips have no touch input. |
+| `device.shake` | Stateful plans only | Cannot be enabled | Stateful plans only, with events frozen at capture | In the media workspace, stateful plans replay recorded events. Without a recording, —. |
 
 #### Audio
 
-The host shares capture or decoding and analysis across consumers of the same audio source, timeline, and analysis configuration. Each execution context consumes immutable per-frame inputs independently. Redraws and retries use the original batch. When there are no subscribers, the host releases audio-effect resources. Video recording follows its own sound settings. Only authorized capture sources can drive nodes. Imported media uses its selected audio track. Without an explicit selection, prefer tracks marked default or enabled by the container. Choose the first of those tracks in file order, or the first track if none is marked. Apply `missing` when permission, a track, or usable samples are absent. All-zero acquired PCM is valid silence and may produce zero levels and zero onsets. Muting playback leaves selected-track analysis active. Silent Live Photo capture follows the microphone setting for that use.
+The host shares capture or decoding and analysis across consumers of the same audio source, timeline, and analysis configuration. Each execution context consumes immutable per-frame inputs independently. Redraws and retries use the original batch. When there are no subscribers, the host releases audio-effect resources. Video recording follows its own sound settings. Only authorized capture sources can drive nodes. Imported moving media defaults to its selected audio track. Without an explicit selection, prefer tracks marked default or enabled by the container. Choose the first of those tracks in file order, or the first track if none is marked. Apply `missing` only if no usable input remains after source selection. All-zero acquired PCM is valid silence and may produce zero levels and zero onsets. Muting playback leaves selected-track analysis active. Silent Live Photo capture follows the microphone setting for that use.
+
+**Workspace interaction audio.** For video and Live Photo the user can apply an authorized microphone recording. Freeze the recording, its actual interval and the choice to retain original audio in the work item. Use the selected source track if only touch or motion was recorded, if no recording was applied, or if microphone access was denied at capture. Replaying an applied recording requires no new capture. Exclude the recording and its settings from the recipe.
+
+- Retain existing source audio by default. Align the selected track and recording to segment time. Mix both during the recorded interval and use only source audio elsewhere. If retention is off or there is no source track, use the recording alone within its interval and valid silence elsewhere. Exclude auxiliary tracks from analysis and omit them from delivery when retention is off.
+- The first recording frame sets the time origin and supplies a ready, empty sample interval. Reuse that origin for replay, reopening and export. Derive `audio.samples`, `audio.levels` and any permitted `audio.onset` events from this primary track. Mark batches containing recorded microphone samples as microphone data. The Live Photo still uses the checkpoint at the paired key time. Single photos do not use interaction audio.
+- Treat this primary track and retained auxiliary tracks as [original audio](#track-runtime-rules) for delivery. Node tracks and original audio gain affect only the final mix and never feed back into audio analysis. Reordering or producing a still terminates the recording together with the rest of the original audio.
 
 - **Samples.** The header is 64 bytes. `firstSampleLow/High` is the unsigned 64-bit index of the first sample frame in the contiguous segment. `sourceTimeNanosLow/High` is that sample's signed 64-bit time in nanoseconds on the source media clock. `frameZeroSourceNanosLow/High` is the same clock's nanosecond time at the node's logical time zero. Subtract the two 64-bit times before converting to seconds to preserve precision in long viewfinder sessions. `sampleRateLow/High` holds the actual sample rate as its full IEEE 754 binary64 bit pattern, low word first. `sampleRate` gives the f32 approximation for GPU use. The sample index and actual sample rate locate subsequent samples. After the header, the original channel order is preserved with one u32 tag per channel. Each tag is the WAVE speaker-mask bit index plus one. Common values are 1 front left, 2 front right, 3 center or mono, 4 low-frequency effects, 5 back left, 6 back right, and 0 unknown. When the container supplies no layout, mono defaults to 3 and stereo to 1 and 2. The remaining words store finite, signed f32 PCM relative to digital full scale, interleaved by sample frame. A sample frame contains one sample per channel. The valid PCM length is `4 × frameCount × channelCount` bytes. A ready result with zero samples still includes the channel tags, with logical length `64 + 4 × channelCount`. An unavailable result is a 64-byte all-zero header. Each PCM batch is limited to 1 MiB. On overflow, keep the most recent contiguous whole sample frames and flag a gap. Read only the valid length, ignoring alignment padding. WGSL must use `channelCount` and `frameCount` instead of `arrayLength()`. Use `bitcast<f32>` for PCM sample words in `words`. WASM consumers of `audio.samples` that use `g4_node.h` must set `NL_HEAP_BYTES` to at least 2 MiB. The default 1 MiB cannot hold a full PCM batch and other inputs.
 - **Continuity.** In both audio data headers, the low bit of `flags` (mask 1) marks a new segment or gap at the start of the batch. Mask 2 identifies microphone data. All other bits are zero. Each sample belongs to one source-frame interval. A change in sample rate, channel layout, source, or a clock discontinuity starts a new segment. Buffering is bounded and unavailable history is marked as a gap. If only the PCM exceeds its byte limit, the gap is recorded only in `audio.samples`. Previously computed levels and onsets keep their timing. Late audio is delivered in source order without updating committed frame snapshots.
-- **Levels.** The header is 16 bytes. `count` gives the number of observation windows that ended between advances. `stride` is fixed at 272 in ABI 1 for reader validation. Each observation's `time` is the end of its window on the `G4Frame.time` timebase. Prior windows may have a negative relative time when the frame time is near zero. Use cumulative boundaries `round((w + 1) × sampleRate × 0.01)` for drift-free windows of about 10 ms. Estimate DC separately for each channel with a first-order low-pass filter and coefficient `1 − exp(−2π × 25 / sampleRate)`, initialized to zero at the start of a segment. Update the estimate and subtract it from the current sample. RMS is the square root of the average across channels of the mean squares of the DC-removed samples. Peak is the largest absolute raw PCM value across all channels in the window. Compute the spectrum from the last 2,048 raw PCM samples up to the same time, zero-padded at segment start, with a periodic Hann window. For each channel compute a one-sided power spectrum, normalize by `N × Σw²`, and double bins except DC and Nyquist. Average the channel spectra, then add power to each band in proportion to its overlap with bin k's representative interval `[(k − 0.5)·fs/N, (k + 0.5)·fs/N] ∩ [0, fs/2]`. The 65 band edges are 0 followed by `40 × 500^((j − 1) / 63)` Hz for j from 1 to 64, covering 0–20 kHz. Energy above Nyquist is zero. With zero observations, the logical length is 16 bytes. A ready result uses stride 272 and an unavailable result has an all-zero header. GPU buffers reserve space for at least one tail element, so `samples` binds at least 80 B and `levels` at least 288 B. Exclude padding from the sample and observation counts, and use `count` instead of `arrayLength()` in WGSL. Each band value is linear mean-square power and may be converted to dB.
-- **Onsets.** See the [public event catalog](#public-event-catalog). The platform detects actual onsets in source time. Overall strength and low-, mid-, and high-band contributions are in 0…1. Multiple bands can contribute to one onset. Overall strength is at least the largest band strength. There is no time signature, tempo, or instrument classification. An onset-only subscription may use time-domain filters and skip FFT for the unsubscribed spectrum.
+- **Levels.** The header is 16 bytes. `count` gives the number of observation windows that ended between advances. `stride` is fixed at 272 in G4 Level 2 for reader validation and does not alter the struct size. Each observation's `time` is the end of its window on the `G4Frame.time` timebase. Prior windows may have a negative relative time when the frame time is near zero. Use cumulative boundaries `round((w + 1) × sampleRate × 0.01)` for drift-free windows of about 10 ms. Estimate DC separately for each channel with a first-order low-pass filter and coefficient `1 − exp(−2π × 25 / sampleRate)`, initialized to zero at the start of a segment. Update the estimate and subtract it from the current sample. RMS is the square root of the average across channels of the mean squares of the DC-removed samples. Peak is the largest absolute raw PCM value across all channels in the window. Compute the spectrum from the last 2,048 raw PCM samples up to the same time, zero-padded at segment start, with a periodic Hann window. For each channel compute a one-sided power spectrum, normalize by `N × Σw²`, and double bins except DC and Nyquist. Average the channel spectra, then add power to each band in proportion to its overlap with bin k's representative interval `[(k − 0.5)·fs/N, (k + 0.5)·fs/N] ∩ [0, fs/2]`. The 65 band edges are 0 followed by `40 × 500^((j − 1) / 63)` Hz for j from 1 to 64, covering 0–20 kHz. Energy above Nyquist is zero. With zero observations, the logical length is 16 bytes. A ready result uses stride 272 and an unavailable result has an all-zero header. GPU buffers reserve space for at least one tail element and round up to a 16-byte multiple, so `samples` binds at least 80 B and `levels` at least 288 B. Exclude padding from the sample and observation counts, and use `count` instead of `arrayLength()` in WGSL. Each band value is linear mean-square power and may be converted to dB.
+- **Onsets.** See the [public event catalog](#public-event-catalog). The platform detects actual onsets in source time. Overall strength and low-, mid-, and high-band contributions are in 0…1. Multiple bands can contribute to one onset. Overall strength is at least the largest band strength. There is no time signature, tempo, or instrument classification. Plans that support onset events can subscribe to `audio.onset` without subscribing to `audio.levels`.
 
 #### Faces
 
@@ -308,7 +336,7 @@ The host shares capture or decoding and analysis across consumers of the same au
 - **Transform.** `transform` maps canonical face-model coordinates in centimeters into unmirrored, right-handed camera space, with x right, y up, and the camera looking along −z. The matrix is stored by rows and acts on column vectors, `p_camera = M × [x,y,z,1]ᵀ`. `M = [sR,t; 0,0,0,1]`, where `s > 0` is uniform scale and `R` is a pure rotation. See [MediaPipe Face Geometry](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/protos/face_geometry.proto).
 - **Mirroring.** `bounds` and mesh points are mapped into the node input. For horizontal mirroring, `x′ = 1 − x` for a point and `x′ = 1 − x − width` for the box. Depth is unchanged. `transform` and `pose` stay in unmirrored camera space. Keep 2D reflections out of the rotation matrix.
 - **Pose.** The definition below uses standard active right-handed matrices `Rx`, `Ry`, and `Rz`, applied right to left. Positive roll turns clockwise in the unmirrored image, positive yaw turns the face to the right of the image, and positive pitch tilts it upward.
-- **Projection agreement.** When `cameraToImage` is present, the face `transform` uses its camera space. Mapping canonical face points through the transform and projection must agree with the box and mesh points within the rigid-fit residual, excluding expression changes.
+- **Projection agreement.** When `cameraToImage` is present, the face `transform` uses its camera space. Canonical face points transformed by `transform` and projected by `cameraToImage` SHOULD align with `bounds` and the mesh points within the rigid-fit residual, excluding changes due to expression.
 - **Ordering.** Sort by descending box area, with the largest face first. Deliver at most `maximumResults`.
 - **Mesh points.** Each `face.mesh` point is x, y, z, 0. x and y use normalized node-input coordinates. z is relative depth with 0 at the head center, scaled like x by input width, and smaller closer to the lens. This is the MediaPipe convention, with sign opposite to camera-space z.
 
@@ -328,18 +356,30 @@ c ≤ 10⁻⁶:
 
 Normalize `roll` and `yaw` to `[−π, π)`. `pitch` is within `[−π/2, π/2]`. Remove uniform scale when extracting pose but keep it in `transform`. Do not deliver nonuniform scale, shear, or reflection.
 
+#### Subjects
+
+`subject.bounds` describes up to 32 independent foreground subjects on the same image used for the foreground mask.
+
+- **Bounds** `box`: the smallest axis-aligned rectangle `[x, y, width, height]` around the instance's visible coverage, normalized to this node's input with the origin at the top left. The host analyzes the [geometry anchor](#terminology) and maps the result through mirroring, cropping, and preceding affine transforms. Instances with no coverage after mapping are removed.
+- **Order**: sort by descending visible coverage area and deliver the first `maximumResults`. Ties are ordered by ascending `y`, `x`, `width`, then `height`.
+- **Tracking ID** `track`: a positive integer that stays stable within a source stream. Zero is unused. The app matches all current instances to those from the previous analysis by bounding-box intersection over union. Matched instances keep their ID, and others receive a new ID. IDs are assigned before truncation to `maximumResults`, so nodes declaring different counts see the same ID for the same subject. IDs restart when the source stream or recipe changes or the capture orientation changes. A single photo numbers its instances from 1 in sort order. Array position reflects only the order within the current frame. Use `track` to follow the same subject across frames.
+- **Coverage** `coverage`: the instance's visible coverage area as a fraction of this node's input area, 0…1.
+- **Empty result**: `count` is 0 when the frame contains no subject.
+- As with faces, bounds receive no motion alignment. A viewfinder result reused from an older source frame keeps its original position and can lag by up to `maximumAgeMilliseconds`.
+
 #### Text
 
 A declaration for `text.raster` also specifies the following fields.
 
 | Field | Meaning |
 | --- | --- |
-| `text` | Template of at most 256 Unicode code points. Allowed placeholders: `{parameter.<id>}`, `{capture.datetime:<LDML date pattern>}`, `{capture.exif.<field>}`, `{capture.exif.camera}`, `{capture.location.altitude}`, `{capture.address.city}`, and `{capture.address.text}` |
-| `font` | The `id` of a font `material` parameter |
+| `text` | Template of at most 256 Unicode code points. Allowed placeholders: `{parameter.<id>}`, `{capture.datetime:<LDML date pattern>}`, `{capture.exif.<field>}`, `{capture.exif.camera}`, `{capture.location.altitude}`, `{capture.address.city}`, `{capture.address.text}` |
+| `font` | The `id` of a font `material` parameter. Its value is a font file or the system font |
 | `fontSize` | Parameter `id` or numeric font size (em) as a fraction of the node input's short edge |
 | `locale` | BCP 47 tag for date formatting and address names. Default `en`. Capture-setting numbers are locale independent |
 
-The app lays out a single line using the specified font, with no wrapping or fallback font. A missing character uses the font's missing-glyph symbol. Texture width is the advance width. Height is the font ascent plus descent. `G4TextRaster.baseline` gives the baseline position.
+- With a font file, the app lays out a single line using that font, with no wrapping or fallback font. A missing character uses the font's missing-glyph symbol. Texture width is the advance width. Height is the font ascent plus descent. `G4TextRaster.baseline` gives the baseline position.
+- With the **system font** `{"system":"<weight>"}` (G4 Level 2 and later), the app lays out a single line, without wrapping, in the platform's system UI font at that weight: `regular`, `medium`, `semibold`, or `bold`. Characters missing from the system font come from the platform's system font cascade, such as PingFang for Chinese on iOS, so glyphs and widths can differ across platforms and system versions. Texture height is the line's actual ascent plus descent, including cascaded fonts. Width is the advance width. A node can show text in any language without bundling a font. Bundle a font file when the glyphs must stay fixed.
 
 All numeric placeholders use ASCII digits and `.`, with units supplied by the template, as in `ISO {capture.exif.iso}` and `{capture.exif.focalLength35mmMM}mm`.
 
@@ -369,9 +409,13 @@ The bound time and random values depend on the use. Redraws and retries keep the
 | --- | --- | --- |
 | Viewfinder | Current clock time for each frame | Generated on viewfinder entry, refreshed after each capture is accepted |
 | Photo | Time the shutter is pressed | Viewfinder values at shutter acceptance, so the photo matches the viewfinder |
-| Imported media | Media time. Missing metadata stays missing. If only local time is known, `present` leaves the offset unknown. If only the absolute time is known, compute calendar fields in UTC, set `utcOffsetSeconds` to 0, and mark only the absolute time as known in `present` | Generated once at import and saved |
+| Imported media | Media time. Both components of an imported Live Photo use the key photo’s capture time, falling back to the paired movie’s creation time. If the source has no timestamp, leave it missing without substituting the current clock. If only local time is known, `present` is 0 (both absolute time and UTC offset unknown) while local calendar fields remain valid. If only the absolute time is known, compute calendar fields in UTC, set `utcOffsetSeconds` to 0, and mark only the absolute time as known in `present` | Generated once at import and saved |
 | Video | Start of recording, fixed throughout | Viewfinder values at recording start, fixed throughout |
 | Live Photo | Time the shutter is pressed, shared by still and motion clip | Viewfinder values at shutter acceptance, shared by both |
+
+Editor proofs derive `capture.random` from the selected sample. For nodes that declare it, the app may offer a reroll that previews another capture with a new set of values. These values are for preview only and are never written to the recipe.
+
+Every conversion inherits known capture facts. If capture time is absent, deliver unavailable. Never substitute import or export time. Keep the chosen random values through redraws, retries and recovery. Reroll changes preview `capture.random` alone, leaving `seed` unchanged.
 
 The app supplies location only when enabled by the user and permitted by the system. A declaration alone never prompts for permission. Unavailable location follows `missing`.
 
@@ -410,7 +454,7 @@ A node with its own metering can use the camera rendering's luminance to match t
 | `whiteLevel` | Linear value at source clipping in the working color space. 1 for SDR, 0 for scene-referred, or the nominal peak relative to SDR reference white for HDR display-referred sources |
 
 - The viewfinder uses the actual current frame source. Photo, Live Photo, and Video use the actual execution source. Imported media uses the verified original source.
-- Use the actual original's primaries for SDR. Ordinary photos use the embedded color profile, or 0 if it cannot be read. With unknown primaries, use a clipping test that recognizes both sRGB and P3. For example, convert to BT.709 primaries and test the maximum channel against `whiteLevel`. A color clipped in P3 has at least one BT.709 channel at or above 1. Each conversion matrix row sums to 1, so a clipped color may convert very close to 1. Allow a relative tolerance of about 10⁻⁴.
+- Use the actual original's primaries for SDR. Ordinary photos use the embedded color profile, or 0 if it cannot be read. With unknown primaries, the node SHOULD use a clipping test that recognizes both sRGB and P3. For example, convert to BT.709 primaries and test the maximum channel against `whiteLevel`. A color clipped in P3 has at least one BT.709 channel at or above 1. Each conversion matrix row sums to 1, so a clipped color may convert very close to 1. The comparison SHOULD allow a relative tolerance of about 10⁻⁴.
 
 #### Image Orientation
 
@@ -422,12 +466,13 @@ When ready, `down` is a unit vector aligned with one input-image axis, with x ri
 
 `image.headroom` gives the target linear peak for the current render as a multiple of SDR reference white (`1.0`). It informs standard reference-domain bridging and transforms such as film and LUT nodes that need the target dynamic-range limit.
 
-- SDR viewfinder, video, Live Photo, imported media, and the photo SDR base pass supply `available = 1` and `headroom = 1.0`.
-- A photo HDR candidate pass supplies `available = 1` and the capture's selected `headroom > 1.0`, within the host delivery limit.
+- Viewfinder, video, Live Photo, SDR workspace renders, and the photo SDR base pass supply `available = 1` and `headroom = 1.0`.
+- A photo HDR candidate pass, including an eligible single-photo export from the workspace, supplies `available = 1` and the capture's selected `headroom > 1.0`, within the host delivery limit.
 - With `available = 0` or `headroom <= 1.0`, the node must run at SDR (`1.0`), identical to execution without the declaration.
 - For `headroom > 1.0`, any pixel whose result at `headroom = 1.0` has a linear peak of at most `0.80` must be bit-identical to that SDR result. The remaining pixels may extend toward target headroom. The result must be continuous and monotonic with respect to the input and stay at or below `headroom`.
+  - Exception: a component that spreads light into the neighborhood (halation, soft glow, starburst, and similar) MAY use a substituted spread source for `headroom > 1.0` as described in the [node specification](node-guide.en.md#color-and-precision), and that component need not match `headroom = 1.0`. It must then satisfy this: when two inputs at the same headroom differ only in pixels whose peak exceeds `0.80`, the outputs differ only in those pixels.
 - Extension can come only from genuine highlights above SDR: the portion above reference white for display-referred inputs or above scene white for scene-referred inputs. Display-referred input pixels in the SDR range must retain their SDR brightness.
-- Built-in nodes provide one example. Compute the normal SDR result, then apply a highlight gain blended in with smoothstep across result peaks of 0.8 to 1.0. For display-referred input, gain is the input peak relative to reference white. For scene-referred input, gain begins 4.5 stops above middle gray at 0.6 output stops per scene stop, using a 1-stop-wide quadratic transition. Above `(1 + headroom) / 2`, a C¹ soft ceiling approaches `headroom` asymptotically. With the same rule in all nodes, forward and inverse transforms in the HDR candidate pass invert each other and preserve the source highlight headroom when chained.
+- **Guidance for node authors.** One approach is to compute the SDR result, then apply gain to real highlights with a smoothstep transition between result peaks of 0.8 and 1.0. Display-referred input may use the peak relative to reference white. Scene-referred input may use the gain and soft ceiling of the [host bridge](#reference-domain-bridging). The bridge formulas bind the host only.
 
 #### Heading and Altitude
 
@@ -460,7 +505,7 @@ When ready, `down` is a unit vector aligned with one input-image axis, with x ri
 - **Metric depth** (`kind: G4_DEPTH_METRIC`). r is the scene distance from the camera along the optical axis, in meters.
 - **Relative inverse depth** (`kind: G4_DEPTH_RELATIVE`). r is 0…1, with larger values closer. Relative ordering is defined within a result. Scale may differ between frames.
 - g is confidence, 0…1, or 1 if the provider supplies no confidence estimate. Confidence may be lower at edges such as hair or transparent objects, where blur effects can use it to reduce artifacts. An invalid pixel is zero in both r and g.
-- `depthKind` is available only on `depth.map` declarations. `metric` requires metric depth and applies `missing` if unavailable. `any` (default) accepts both kinds, which the node distinguishes by `kind`. Packaging and import reject other values. An all-invalid texture is an empty result and follows `empty`.
+- `depthKind` is available only on `depth.map` declarations. `metric` requires metric depth and applies `missing` if unavailable. `any` (default) accepts both kinds, which the node distinguishes by `kind`. Packaging and import reject other values. Deliver a texture with all pixels invalid (both r and g zero) as [ready but empty](#handling-unavailable-inputs), with `available` set to 1.
 - Like masks, depth is analyzed at the geometry anchor and mapped into the node input. Reused viewfinder results are first aligned to the current frame. The host obtains depth according to device capability without exposing the acquisition method in the data.
 
 #### Sky Masks
@@ -471,17 +516,19 @@ When ready, `down` is a unit vector aligned with one input-image axis, with x ri
 #### Motion Vectors
 
 - The reference is the previous processed source frame of the same stream. For Photo, it is the last processed viewfinder frame before the shutter source frame. A motion clip's first frame is unavailable without a reference. r and g contain the point's position in the reference minus its position in the current frame, both mapped by the current frame's preceding geometry into normalized node-input coordinates. Add the displacement to the current coordinate to sample the reference. Velocity is `−displacement / deltaSeconds`.
-- Displacement is total motion in the recipe input, including both camera motion and object motion. With acquisition stabilization, motion is calculated after stabilization, which cancels most handheld shake.
+- Displacement is total motion in the current segment’s input, including both camera motion and object motion. With acquisition stabilization, motion is calculated after stabilization, which cancels most handheld shake.
 - b is confidence, from 0 to 1, or 1 if the provider gives no estimate. It may be lower for occlusions, newly visible regions, or regions without texture. a is 0.
-- Motion vectors are calculated at the geometry anchor from the current and reference frames. Older results are never reused and `maximumAgeMilliseconds` does not apply. Without a reference, including at the start of a stream, the input is unavailable.
+- Motion vectors are calculated at the geometry anchor from the current and reference frames. Older results are never reused and `maximumAgeMilliseconds` does not apply. Without a reference, including at the start of a stream, motion vectors are unavailable. Apply `missing` without waiting.
 
 ### Public Event Catalog
 
-Only `advance` receives events. Declare `touch`, `device.shake`, or `audio.onset` in `capabilities`, typically with `missing: "omit"`. Only types enabled for the use are delivered. Events share a `G4EventHeader` and an array of 48-byte `G4Event` entries. Use `eventSize` to advance and skip unrecognized `kind` values. Each event's `startTime` and `endTime` use the frame's `time` timebase.
+Only `advance` receives events. Declare `touch`, `device.shake`, or `audio.onset` in `runtimeInputs`, typically with `missing: "omit"`. Only types enabled for the use are delivered. Events share a `G4EventHeader` and an array of 48-byte `G4Event` entries. Use `eventSize` to advance and skip unrecognized `kind` values. Each event's `startTime` and `endTime` use the frame's `time` timebase.
 
-A `touch` has `kind: G4_EVENT_TOUCH`. The host delivers up to five simultaneous real touches. A touch begins in a free `pointer` slot from 0 to 4 and holds that slot until it ends or is cancelled. Extra fingers are ignored until lifted. Only a new physical press can reuse a free slot. Coordinates are normalized to the node input, with origin at top left, x right, and y down. The app inverts letterboxing, orientation, mirroring, cropping, and the `affine` geometry from this node through the rest of the route, including this node's own geometry. This mapping excludes `warp` distortion. Coordinates outside the node input are still delivered, for example for touches on a border added later in the route. The node handles values below 0 or above 1.
+A `touch` has `kind: G4_EVENT_TOUCH`. The host delivers up to five simultaneous real touches. A touch begins in a free `pointer` slot from 0 to 4 and holds that slot until it ends or is cancelled. Extra fingers are ignored until lifted. Only a new physical press can reuse a free slot. Coordinates are normalized to the node input, with origin at top left, x right, and y down. The host first removes the effects of display letterboxing, orientation, mirroring and cropping. Map from the processing sequence's output back to this node's input, inverting `affine` for this node and all subsequent nodes in this sequence, excluding `warp`. Coordinates outside the node input are still delivered, for example for touches on a border added later in the route. The node handles values below 0 or above 1.
 
-During video and Live Photo capture, the app freezes the touch events in normalized coordinates relative to the route output displayed in the viewfinder. At delivery it remaps them using the delivery route's `affine` geometry from the current node onward. Every delivery-route instance that declares `touch` receives the frozen batch, including instances absent from the viewfinder route. For imported media, Video and Live Photo motion routes apply the missing policy to `touch`. Photo routes get a ready empty event list.
+During video and Live Photo capture, freeze touch positions normalized to the viewfinder route output. The workspace replays recorded touches. The main route and each outlet's `after` are separate processing sequences. For each sequence with a corresponding record, interpret the frozen position relative to that sequence's output. Invert geometry only within the sequence. Never cross a conversion binding, even for `from: "input"`. Each subscriber in a shared prefix consumes the event once. Outlet-specific mirroring or cropping cannot change upstream events. This also applies to delivery instances absent from the viewfinder.
+
+Pass-through and moving plans retaining one-to-one source frames, order and frame intervals carry the corresponding frame records forward. Trimming keeps only retained frames. Shift event times to the segment clock. A `timeline` or a still result stops propagation of upstream events. `sourceIndex` selects an image only (with `secondary: "reference"`, the reference image is selected at the same `sourceIndex`). Downstream `after` permits stateless processing only (including stateless `advance`), replaying that segment's own interaction recording once on its frame indices and clock when present; any subsequent `next` conversion manages its own state independently. For main-route workspace replay of an unconverted still original, a photo uses the selected still frame's state, defaulting to the last replay frame, and a Live Photo still uses the state at the paired motion frame. Without a corresponding recording, stills receive a ready empty event list and motion clips apply `omit`.
 
 Each `touch` event is a segment with phase (begin, move, end, cancel), pointer ID, pressure, and start and end coordinates. A begin has both positions at the initial press. An end or cancel has both at the last position and pressure 0. Pressure is 0…1, or 1 while held if the device lacks pressure. Begin, end, and cancel have equal start and end times. A move may use the interval to compute swipe velocity. With `reset: 1`, first end all prior touches. On end or cancel, stop the corresponding continuous effect.
 
@@ -491,31 +538,46 @@ A `device.shake` has `kind: G4_EVENT_SHAKE`. `startTime` and `endTime` delimit t
 
 Disabling the touch requirement, losing the touch channel, or re-enabling it sets `reset = 1` for each affected active execution context's next `advance`. End any old touches first. Retain the flag while execution is suspended until it resumes or the context ends. Events during the disabled interval are discarded. After re-enabling, wait for a new physical press. A separate audio interruption uses the audio gap flag. Previously delivered touches continue their own lifecycles.
 
-Photo may enable `touch` only, with a ready empty list that never invokes the missing policy. If the Photo plan runs `advance`, the event header's `count` is always 0.
+Of the event types, photo plans may enable only `touch`. They must not enable `device.shake` or `audio.onset`. A photo plan receives a ready empty touch list and does not apply `missing`. If the Photo plan runs `advance`, the event header's `count` is always 0.
 
 Editing controls and gestures update author parameters without generating additional runtime events.
 
 ## Reference Domain Bridging
 
-The host inserts an implicit `scene ↔ display` bridge under the [recipe reference-domain rules](recipe-guide.en.md#inputs-and-outputs). All platforms use the same per-pixel formulas. Input and output use extended linear Rec.2020/D65 premultiplied RGBA Float32. Alpha ≤ 0 outputs all zeros. Compute in linear Display P3/D65 and convert the result back to Rec.2020.
+The host inserts an implicit `scene ↔ display` bridge under the [recipe reference-domain rules](recipe-guide.en.md#inputs-and-outputs). All platforms evaluate the same per-pixel formulas in Float32. G4 Level 2 retains the formulas and constants below. They remain fixed after publication. A new bridge is added as a new value at a higher G4 Level. Exchanged inputs and outputs use extended linear Rec.2020/D65 premultiplied RGBA Float16 (`rgba16float`); within fused color segments the host keeps values in Float32 registers and reads or writes textures only at segment boundaries. Alpha ≤ 0 outputs all zeros. For positive alpha, unpremultiply first, convert to linear Display P3/D65 using the SMPTE RP 177 linear primary matrices for D65 (row-major, acting on column vector `[r, g, b]ᵀ`), compute in Display P3, then convert back to Rec.2020 and premultiply by the original alpha:
 
-- **Forward gamut compression and inverse decompression.** Use ACES 1.3 Reference Gamut Compression (RGC) with thresholds `(0.8, 0.8, 0.8)`, limits `(1.3266, 1.0619, 1.0183)`, and power `1.2`. Clamp the inverse distance ratio to `[0, 0.999]`.
-- **Forward (`scene → display`).** The curve parameters `(k·grey, q, s, white·grey)` are `(0.32434242963790894, 1.710465908050537, 1.048638105392456, 11.520000457763672)`, with 0.18 middle gray, a log slope of 1.1 at middle gray, and a +6 EV white point. Apply RGC first. Use maximum P3 channel `n` as the norm and compute $y = \min(s \cdot (n/(n + k \cdot \text{grey}))^q, 1)$, with $y = 1$ for $n \ge \text{white}\cdot\text{grey}$ and $y = 0$ for $n \le 0$. Scale the channels proportionally. For $y > 0.75$, blend toward neutral `(y, y, y)` by $m = ((y - 0.75)/0.25)^2$. A photo HDR candidate pass with `headroom > 1` uses the scene highlight gain and soft ceiling in [output headroom](#output-headroom).
-- **Inverse (`display → scene`).** The curve parameters are `(0.3980770409107208, 1.597391128540039, 1.1606245040893555, 4.072935104370117)`, with 0.18 middle gray, slope 1.1, and a +4.5 EV white point at scene highlight-gain onset `4.072935`. Clamp input to `[0, headroom]` and return zero for norm $n \le 10^{-7}$. For $n \le 1$ or `headroom <= 1`, use the analytical inverse of the curve, bit-identical in SDR and HDR passes. For `headroom > 1` and $n > 1$, use the O(1) closed-form inverse of the soft ceiling and scene highlight gain, with a scene limit 12.5 stops above middle gray. Scale channels proportionally and apply analytical inverse RGC.
-- Prefer combining adjacent implicit bridges and color nodes. Implicit bridges do not consume route node slots.
+- `Rec.2020 → Display P3`: `[[1.343578252584, −0.282179670526, −0.061398582058], [−0.065297452789, 1.075787915849, −0.010490463059], [0.002821787262, −0.019598494524, 1.016776707263]]`
+- `Display P3 → Rec.2020`: `[[0.753833034362, 0.198597369053, 0.047569596586], [0.045743848965, 0.941777219812, 0.012478931223], [−0.001210340355, 0.017601717301, 0.983608623053]]`
+
+- **Forward gamut compression and inverse decompression.** Apply ACES 1.3 Reference Gamut Compression (RGC) per pixel in linear Display P3 with thresholds `t = (0.8, 0.8, 0.8)`, limits `l = (1.3266, 1.0619, 1.0183)`, and power `p = 1.2`. Let `span = l − t`, `sc = span / (((1 − t) / span)^(−p) − 1)^(1/p)`, and achromatic `ach = max(r, g, b)`. If `ach ≤ 0`, return RGB unchanged. Otherwise compute per-channel distance `d = (ach − c) / ach`. In forward compression, leave `d ≤ t` unchanged; for `d > t`, set `u = (d − t) / sc`, `dc = t + sc · u / (1 + u^p)^(1/p)`, and output `ach − dc · ach`. In inverse decompression, leave `d ≤ t` unchanged; for `d > t`, set `ndp = clamp((d − t) / sc, 0, 0.999)`, `dr = t + sc · ndp / (1 − ndp^p)^(1/p)`, and output `ach − dr · ach`.
+- **Forward (`scene → display`).** The curve parameters `(k·grey, q, s, white·grey)` are `(0.32434242963790894, 1.710465908050537, 1.048638105392456, 11.520000457763672)`, with 0.18 middle gray, a log slope of 1.1 at middle gray, and a +6 EV white point. Apply RGC first. Use maximum P3 channel `n` as the norm and compute $y = \min(s \cdot (n/(n + k \cdot \text{grey}))^q, 1)$, with $y = 1$ for $n \ge \text{white}\cdot\text{grey}$ and $y = 0$ for $n \le 0$. For `n ≤ 0`, set RGB to zero. Otherwise scale by `y / n`. For $y > 0.75$, blend toward neutral `(y, y, y)` by $m = ((y - 0.75)/0.25)^2$. In the photo HDR candidate pass, extend this SDR result as specified below.
+- **Inverse (`display → scene`).** The curve parameters are `(0.3980770409107208, 1.597391128540039, 1.1606245040893555, 4.072935104370117)`, with 0.18 middle gray, slope 1.1, and a +4.5 EV white point at scene highlight-gain onset `4.072935`. Clamp the linear Display P3 channels to `[0, headroom]`, use maximum channel `n` as the norm, and return zero for $n \le 10^{-7}$. For $n \le 1$ or `headroom <= 1`, use the analytical inverse `r = (min(n, 1) / s)^(1/q)` and `n_scene = min(k·grey · r / max(1 − r, 10^−6), white·grey)`, bit-identical in SDR and HDR passes. For `headroom > 1` and $n > 1$, invert the soft ceiling and scene highlight gain as specified below. Scale channels by `n_scene / n` and apply analytical inverse RGC.
+- The host SHOULD fuse adjacent implicit bridges and color nodes when possible. Implicit bridges do not consume route node slots.
+
+### HDR peaks in the bridge
+
+Let `H = headroom`. Apply these rules only for `H > 1`. Use `W = 4.072935104370117`, `T = (1 + H) / 2` and `A = H − T`. Each direction has its own white point. The inversion below applies only to the soft ceiling and scene highlight gain.
+
+1. **Forward gain.** Use the peak `n` after forward RGC and the SDR peak `y` above. For `n ≤ W` or `y ≤ 0.8`, preserve the SDR result bit for bit. Otherwise let `d = log2(n / W)`. Use `f = d² / 2` for `d ≤ 1` and `f = d − 0.5` otherwise. Let `u = clamp((y − 0.8) / 0.2, 0, 1)`. The peak after gain is `x = y × (1 + u² × (3 − 2u) × (2^(0.6 × f) − 1))`.
+2. **Soft ceiling.** For `x ≤ T`, use `z = x`. Otherwise use `z = H − A × exp(−(x − T) / A)`. Multiply all three SDR channels after the neutral blend by `z / y`.
+3. **Inverse above reference white.** Use the clamped inverse input peak `z = n > 1`. The scene limit is `C = W × 2^8` (i.e. `0.18 × 2^12.5`). Let `remain = 1 − (z − T) / A`. When `z > T` and `remain ≤ 10^−6` (including `z ≥ H`), use `C` directly. Otherwise use `x = z` for `z ≤ T` and `x = T − A × ln(remain)` above it. Set `f = log2(max(x, 1)) / 0.6`. Use `d = sqrt(2f)` for `f < 0.5` and `d = f + 0.5` otherwise. The scene peak is `min(C, W × 2^d)`. Divide the scene peak by `z` to scale channels, then apply inverse RGC.
 
 ## GPU Programs
 
-A GPU program is a WGSL compute entry point. Declare `@workgroup_size` with literals, without `override`.
+A GPU program is a WGSL compute entry point. Declare `@workgroup_size` with positive integer literals. G4 Level 2 forbids WGSL `override` pipeline-overridable constant declarations anywhere in the module.
+
+**WGSL baseline.** G4 Level 2 fixes its core grammar, reserved words, types, built-ins, semantics, and validation rules to the [W3C WGSL draft dated 28 November 2026](https://www.w3.org/TR/2026/CRD-WGSL-20261128/). The binding, dispatch, precision, and resource limits in this specification also apply. The set of permitted optional extensions is empty. Neither `enable` nor `requires` directives are allowed. Implicit use of language extensions is also prohibited. Packaging and import MUST validate the complete module, including shared modules and the level's frame layout, against this same baseline. Reject the entire package on violation and identify the program and reason.
+
+Hosts may update their compilers. When recompiling a node, use the baseline selected by its own `g4Level`. A newly reserved word in a later language revision cannot invalidate a previously legal identifier. A new compiler cannot authorize features outside the declared level. Changing the language baseline or permitting extensions requires a higher G4 Level.
 
 - Compute `programs.<name>.source` separately for each GPU program. At packaging, concatenate the selected shared WGSL modules in packaging order, then the node's WGSL. Store the complete UTF-8 byte count and SHA-256 in `bytes` and `sha256`. Include comments, whitespace, and line breaks inserted by concatenation. With no shared modules, use the program's WGSL source bytes directly.
-- After computing `source`, prepend the ABI layout for the relevant level and a separating newline for compilation. Third-party packages store author WGSL for the app to concatenate and compile during import. Platform-build `toolchain.abi` stores the layout digest separately.
-- Author-source identifiers must not start with `G4`, `g4_`, or `G4_`.
+- After computing `source`, prepend the frame layout for the relevant level and a separating newline for compilation. Third-party packages store author WGSL for the app to concatenate and compile during import. Platform-build `toolchain.abi` stores the layout digest separately.
+- Author source and concatenated shared modules must not declare identifiers starting with `G4` or `g4_` (including `G4_`). They may reference types, constants and functions declared in the frame layout.
 - Declare used resources under the [binding rules](#bindings). Unused slots may be omitted from WGSL while their slot numbers remain reserved.
 
 ### Dispatch
 
-- Output textures always bind the full image. For `dispatch: "pixel"`, the z component of `@workgroup_size` must be 1. The app dispatches enough workgroups to cover `outputExtent`, rounding up. Write to `outputOrigin + global_invocation_id.xy` and check `global_invocation_id.xy < outputExtent`. With `var<workgroup>` and `workgroupBarrier()`, every invocation must reach the barrier. Apply the bounds check before writing, after all barriers. Returning early before any barrier can deadlock the GPU if image dimensions are not multiples of workgroup dimensions.
+- For `dispatch: "pixel"`, the z component of `@workgroup_size` must be 1. The app dispatches enough workgroups to cover `outputExtent`, rounding up. Check `all(id.xy < vec2<u32>(frame.outputExtent))` for the global invocation ID and write to local texel `id.xy`. For [photo tiling](node-guide.en.md#tiling), the host binds a regional output texture. Compute positions, normalized coordinates and random values using `vec2<u32>(frame.outputOrigin) + id.xy` and the full step size `frame.outputSize`. A whole-image dispatch sets the origin to zero. With `var<workgroup>` and `workgroupBarrier()`, every invocation must reach the barrier. Apply the bounds check before writing, after all barriers. Returning early before any barrier can deadlock the GPU if image dimensions are not multiples of workgroup dimensions.
 - For `dispatch: "row"`, use `@workgroup_size(N, 1, 1)`. The app dispatches `ceil(output height / N) × 1 × 1` workgroups. Row index is `global_invocation_id.x` and must be checked against the output height. There is only one active invocation per row and the slowest row determines the duration. Use `row` only for a recurrence with dependencies. Put per-pixel work in a `pixel` step.
 
 ### Bindings
@@ -525,14 +587,14 @@ The manifest fixes slot numbers independently of which declarations are written 
 | Group | Bindings |
 | --- | --- |
 | `@group(0)` | 0: `var<uniform> frame: G4Frame`. 1: `var<storage, read> params: array<f32>`. 2: output `texture_storage_2d<format, write>`. 3: nearest-neighbor clamp-to-edge `sampler`. 4: linear clamp-to-edge `sampler`. Slots 5 and above are reserved for future levels |
-| `@group(1)` | 0: `var<storage, read> regions: array<G4Region>`. From 1: images in step `inputs` order (`input`, `temp.*`, `history.*`), each `texture_2d<f32>` |
-| `@group(2)` | From 0: `material` entries in program `parameters` order, excluding fonts |
+| `@group(1)` | 0: `var<storage, read> regions: array<G4Region>`. From 1: images in step `inputs` order (`input`, `temp.*`, `history.*`, and `conversion.*` in conversion plans), each `texture_2d<f32>` |
+| `@group(2)` | From 0: `material` entries in program `parameters` order, excluding fonts and audio (audio must not be listed in program `parameters`) |
 | `@group(3)` | Index `data.*`, `advance.*`, and `analyze.*` together in step `inputs` order. At zero-based index k, `@binding(2k)` is its `var<storage, read>` buffer. Only texture-backed `data.*` uses `@binding(2k + 1)` |
 
-- `regions` has one entry for each image in step `inputs`. It gives the bound texture's origin within the full resource and the full resource size. A full-image binding has origin 0. Material and data textures have no entry. Construct one with `g4_whole` if needed.
+- `regions` has one entry for each image in step `inputs`. It gives the bound texture's origin within the full resource and the full resource size. A full-image binding has origin 0. A regional texture may have a different origin from the output. For `textureLoad`, subtract `vec2<i32>(regions[i].origin)` from the full-image pixel. Use `regions[i].wholeSize` for image boundaries and `textureDimensions` for the bound texture size. Steps reading `conversion.*` require `reads: "whole"`. Material and data textures have no entry. Construct one with `g4_whole` if needed.
 - `params` contains numerically represented parameters in program `parameters` order. See [parameters](#parameters) for encoding.
 - Bind at least 16 bytes for buffers and zero any extra bytes. This applies even with no parameters or images.
-- Inter-node `input` images and `rgba32float` or `r32float` `temp` and `history` textures are unfilterable. Use `g4_bilinear` for interpolation. For `rgba16float` `temp` and `history`, the linear sampler at `@group(0) @binding(4)` supports hardware filtering with `textureSampleLevel`. Full-image bindings (`history`, `temp` with `size`, and steps with `reads: "whole"`) can use full-image normalized coordinates. For a regional `temp` binding (no `size` and a tileable step), convert through the corresponding `regions` entry to local normalized coordinates and sample within `reads`. Use `g4_bilinear` if these conditions cannot be met. A program that uses linear filtering on a slot requires a filterable texture in that slot across all steps and uses.
+- `rgba32float` and `r32float` `temp` and `history` textures are unfilterable; use `g4_bilinear` for interpolation. Exchanged images (`input`, `conversion.*`, and `recipe.input`) and `rgba16float` `temp` and `history` textures support hardware linear filtering with `textureSampleLevel` via the linear sampler at `@group(0) @binding(4)`. Full-image bindings (`recipe.input`, `conversion.*`, `history`, `temp` with `size`, `input` in non-tiled steps, and steps with `reads: "whole"`) can use full-image normalized coordinates. For a regional `temp` binding (no `size` and a tileable step), convert through the corresponding `regions` entry to local normalized coordinates and sample within `reads`. Use `g4_bilinear` if these conditions cannot be met. A program that uses linear filtering on a slot requires a filterable texture in that slot across all steps and uses.
 - A GPU program's binding layout must agree across all steps and uses: count and order of slots, resource binding types, buffer layouts, and output storage format. Resource names, input image sizes, and compatible sampled texture formats may vary. Packaging and import reject inconsistent layouts. Define separate programs for different layouts.
 
 ### Materials
@@ -542,16 +604,21 @@ A `material` parameter's `kind` determines its binding. `accept` lists allowed e
 | `kind` | Extensions | Binding | Decoding |
 | --- | --- | --- | --- |
 | `image` | `.png`, `.jpg`, `.jpeg`, `.webp` | Filterable rgba16float `texture_2d<f32>` | Apply orientation and convert to the working color space using the embedded ICC or cICP, defaulting to sRGB. Premultiply alpha |
-| `numericImage` | `.png` | Unfilterable rgba32float `texture_2d<f32>`, or r32float for grayscale | Skip orientation and color conversion. Normalize by `value / (2^bitDepth − 1)`. Grayscale goes to r, grayscale with alpha to r and a, RGB or RGBA to the corresponding channels. Missing color channels are 0 and missing alpha is 1. Palette PNGs are unsupported |
+| `numericImage` | `.png` | Unfilterable rgba32float `texture_2d<f32>`, or r32float for grayscale | Accept only 8-bit or 16-bit static PNGs; skip orientation and color conversion. Normalize by `value / (2^bitDepth − 1)`. Grayscale goes to r, grayscale with alpha to r and a, RGB or RGBA to the corresponding channels. Missing color channels are 0 and missing alpha is 1. Palette PNGs are unsupported |
 | `lut3d` | `.cube`, `.png` | Filterable rgba16float `texture_3d<f32>` | 3D LUT with grid edge `N` in 2…65. See the decoding and PNG layout rules below |
 | `buffer` | `.f32` | `var<storage, read> array<f32>` | Raw little-endian f32 array, a multiple of 4 bytes and at most 64 MiB |
-| `font` | `.ttf`, `.otf` | No binding | Used for `text.raster`. Font collections are unsupported |
+| `font` | `.ttf`, `.otf` | No binding | Used for `text.raster`. Font collections are unsupported. The default may be the system font `{"system":"<weight>"}` (G4 Level 2 and later). [Text](#text) |
+| `audio` | `.wav`, `.m4a` | No binding | Used by [`definition.audio`](node-guide.en.md#audio) declarations (G4 Level 2 and later). Decoded to Float32 PCM; defaults and indexed entries allow `"none"`. [Audio output](#audio-output) |
 
 WASM `parameters` may include a user photo with `runWhenUnselected: true`. It receives only the selection flag.
 
-An [indexed material](node-guide.en.md#parameters-and-controls) occupies one GPU material slot of its type. At every GPU step using the slot, the host reads the value named by `default.index` and decodes, uploads, and binds only `items[index]` under the use's material decoding rules. Import checks all candidate references. Ordinary switching reuses registered files and available GPU resources. The index comes from a `choice` parameter's `code`, an `integer` parameter, or a scalar output of `prepare` or `advance` in this plan. All possible parameter values must fit the zero-based index range. A runtime index must be a finite integer with `0 ≤ index < items.length`. An invalid value fails the frame. Photo inherits `advance` outputs from the shutter checkpoint. Imported media without a checkpoint advances from zero state. See [state and capture](#state-and-capture).
+An [indexed material](node-guide.en.md#parameters-and-controls) reuses one slot for materials of the same kind: GPU materials occupy one GPU material slot of their type, while `kind: "audio"` materials are resolved on the host by the current index (including `"none"`). At every GPU step using the slot, the host reads the value named by `default.index` and decodes, uploads, and binds only `items[index]` under the use's material decoding rules. Import checks all candidate references. Ordinary switching reuses registered files and available GPU resources. The index comes from a `choice` parameter's `code`, an `integer` parameter, or a scalar output of `prepare` or `advance` in this plan (`kind: "audio"` supports only `choice` or `integer`). All possible parameter values must fit the zero-based index range. A runtime index must be a finite integer with `0 ≤ index < items.length`. An invalid value fails the frame. Photo inherits `advance` outputs from the shutter checkpoint. Imported media without a checkpoint advances from zero state. See [state and capture](#state-and-capture).
 
 The host handles `"unselected"` user photos. If any unselected photo lacks `runWhenUnselected: true`, return the node input directly and skip prepare, advance, and GPU calls. For an unselected photo declared with `true`, pass 0 in parameter order and bind an all-zero 1×1 RGBA16F placeholder in the GPU material slot. The program should use this flag or the advance result to choose an actual source such as the current input. A selected photo binds normally with flag 1. A broken selected reference or decoding failure is still an error.
+
+A bundled choice and an imported frame both bind as a single image. A single image accepting [motion clips](node-guide.en.md#material-sources) with `playback: "hold"` uses the outer first-frame image for the viewfinder and photos. For video and the motion part of a Live Photo the host binds the frame at the current main input time, holding the last frame after the clip ends. The shader still receives one texture. The attachment adds no audio input and does not extend the output.
+
+The host resolves a [material list](node-guide.en.md#material-lists) to a single material by `selected` before passing it to the program. A GPU material still occupies one slot of its type; the host decodes, uploads, and binds only the selected entry. A user photo list with no selected entry is handled as an unselected photo. Event playback chooses an entry by [`pick`](node-guide.en.md#audio). A regular `track` uses the selected entry. Audio timelines mix entries individually. Changing the selected entry works like replacing a single material: reuse registered files and available GPU resources without revalidating the other list entries.
 
 #### 3D LUTs
 
@@ -595,6 +662,62 @@ Example node `lut3d` default and recipe reference for PNG layouts:
 {"package": "recipe", "path": "materials/film.png", "layout": "squareTiles"}
 ```
 
+### Audio Output
+
+This section defines decoding limits for `kind: "audio"` materials and the host execution, playback, and mixing contract for [`definition.audio`](node-guide.en.md#audio) declarations added in G4 Level 2.
+
+#### Formats, Decoding, and Duration Limits
+
+Packaging, import, and user file replacement MUST decode and verify the audio stream rather than checking the file extension alone:
+
+| Extension | Allowed encoding | Channels | Sample rate |
+| --- | --- | --- | --- |
+| `.wav` | Linear PCM (16-bit or 24-bit signed little-endian integer, or 32-bit little-endian float) | 1–2 | 8,000–96,000 Hz |
+| `.m4a` | AAC-LC | 1–2 | 8,000–96,000 Hz |
+
+- Reject ADPCM, ALAC, Opus, xHE-AAC, multichannel (> 2) streams, and damaged or undecodable files.
+- Each file MUST have an effective decoded duration from **20 ms to 3,600 s** (1 hour); file size is also bounded by the [package size limits](g4.en.md#size-limits). Audio files under a node package's `materials/` and custom audio files under a recipe package's `materials/` MUST pass the same format and duration checks.
+- The host decodes while mixing and need not decode a whole file into memory at once.
+- Before playback or looping, trim container priming and padding samples (especially for `.m4a` AAC-LC) using container metadata, then decode to Float32 PCM.
+- When a user replaces or adds audio in the app, the app may accept other common formats the system can decode (such as MP3, AAC, AIFF, CAF, and FLAC). After decoding and passing the duration check, the app re-encodes the audio to a format in the parameter's `accept` before writing it to the recipe: preferably `.m4a` (AAC-LC), or 16-bit PCM when only `.wav` is accepted. Node and recipe packages contain only the two formats in the table above.
+
+#### Activation and Gain
+
+- An audio entry is inactive and skipped for both playback and mixing when its node instance has `enabled: false`, the instance is not on the active route, `when` does not match, the resolved material is `"none"`, or the effective `gain` is `0`.
+- Compute effective `gain` as the constant in `0…1`, or for a parameter binding, the parameter value (`0…1` if unitless, `value / 100` if `unit: "%"`) multiplied by optional `scale` (default `1.0`), clamped to `0…1`.
+
+#### `event` Runtime Rules (Single-Shot Device Playback)
+
+- In the camera, run `event` entries only on the current mode’s viewfinder route. When `preview` is omitted, the viewfinder uses `route`. Event audio plays locally, never loops and never enters the final mix. The recipe editor’s node detail panel may audition `control` events for an enabled instance satisfying `when`, even if that instance is absent from the current viewfinder route.
+- Re-triggering the same `event` interrupts its own previous playback and restarts from sample 0.
+- **`control`**: triggers only when the entry's own `material` parameter or its indexed material's `index` parameter is changed, switched, or re-selected in the parameter panel or viewfinder shortcuts. Unrelated parameter edits or continuous slider drags MUST NOT trigger it. Tapping a list entry plays just that entry without advancing cycle or random state. The [list playback rules](node-guide.en.md#audio) determine whether the selection changes. The quick-bar play button chooses by `pick`. Because `control` is user-initiated preview/playback, it follows media volume and is not muted by system Silent Mode.
+- **`capture`**: applies to ordinary Photo mode only and **never** triggers in Live Photo (preventing shutter audio from bleeding into the start of the motion clip). Fires once when real exposure is accepted: after a countdown reaches 0, and on the first frame only for burst or focus bracketing. Obeys the user's shutter-sound setting. On devices that support shutter-sound suppression, when at least one active `capture` entry exists, the host **MUST suppress the system shutter sound** so only the node sound plays; on devices where system shutter sound cannot be suppressed, skip node `capture` playback to prevent double sound.
+- **`recordStop`**: applies only when Video mode stops recording, and plays only after microphone capture hardware has fully closed and audio trailing frames are sealed (never in Live Photo; still triggers when stopping muted video recording, subject to system Silent Mode).
+- Coordinate device playback through the host camera audio session (speaker or Bluetooth A2DP, never switching to low-bandwidth HFP). `capture` and `recordStop` obey system Silent Mode.
+
+#### `track` Runtime Rules
+
+**Determine active tracks per final deliverable before computing original audio gain.**
+
+1. Apply [activation and gain](#activation-and-gain) and the mute rules below. Still deliverables have no audio. For audio-enabled output, a regular list requires a selection. Soundtrack timelines apply only to final videos. Ordinary tracks may also apply to Live Photos.
+2. Freeze the target mix sample rate `fs` in Hz before evaluating track activity. Default to 48,000 Hz. Use a different mix rate only if the path retains source audio and the delivery settings explicitly specify that rate. Neither the source file rate nor gain calculations change `fs`. Without mixing, the original audio pass-through rules below still apply. For nonnegative times in seconds, let `Q(t) = floor(t × fs + 0.5)`. Use `[Q(in), Q(out))`, clamping both boundaries to the valid resampled material after removing encoder padding (the end boundary is the total frame count). Use the full range for a plain material. Let `L` be the selected frame count. An entry with `L = 0` is inactive and never loops. The output interval is `[0, Q(final duration))`. A timeline entry uses track gain multiplied by `volume / 100` and starts at frame `Q(at)`. Defaults for `volume` and `at` are 100 and 0 respectively. Mix an entry only if its effective gain is positive and its playback interval overlaps the output interval by at least one output audio sample frame. An entry starting at or after the end does not qualify. Use interval overlap regardless of silence in the samples.
+3. A `track` is active only if at least one entry qualifies. Empty lists, all-zero volume and wholly out-of-range entries exclude that track's `original` from the calculation. Without active tracks, retain any original audio available for delivery. Do not restore audio removed by time mapping.
+
+For example, take a video with sound and a single soundtrack with `original = 0` starting at 5 seconds. A 3-second output at normal speed keeps its original audio. An 8-second output at normal speed removes original audio throughout and adds music at 5 seconds. When [time mapping](node-guide.en.md#video-time-mapping) slows 3 seconds to 6 seconds, the output has no original audio and the music still starts at output time 5 seconds.
+
+- Collect main-route tracks, selected `audioTracks` at every conversion and corresponding `after` tracks. Deduplicate by instance and track IDs and mix once on the final timeline. Original audio includes the primary track determined under [Audio](#audio) and retained auxiliary tracks. It continues only through time-preserving video or Live Photo segments. A still result or a custom timeline ends all source tracks permanently.
+- Resolve each track from its node audio material, using the current instance’s parameter values. The viewfinder and camera capture play no automatic soundtrack. Runtime inputs follow the [audio source rules](#audio). Preview may audition the output mix.
+- The mix covers the whole delivered timeline. A plain material starts at media time `t = 0`. Each [audio timeline](node-guide.en.md#audio-timeline) entry starts at its own position, plays only the content between its in and out points, and is mixed separately. Place original audio samples at their presentation timestamps and use silence for gaps.
+  - With `loop: true`, repeat the selection until the deliverable ends. Use `F = min(Q(0.008), floor(L / 2))` crossfade frames and advance by `P = L − F` frames per cycle. For selection `x` and frame `n` relative to the entry start, play `x[n]` for the first `P` frames. Thereafter let `r = n mod P`. For `r ≥ F`, use `x[r]` (including `F = 0`). For `r < F`, let `a = π × (r + 0.5) / (2 × F)` and use the equal-power mix `cos(a) × x[P + r] + sin(a) × x[r]`. Seeking and continuous playback use the same phase. Apply a 5 ms fade-in at the start of a looping entry or a single-play entry whose in point is after the start of the file.
+  - `loop: false`: plays once from the start point to the end of the material or the out point, then outputs silence, without loop crossfades.
+  - Truncation fade: when a track is cut off by the end of the deliverable or by an out point before the end of the file, apply a **1 s fade-out**. When the track sounds for less than 2 s, the fade lasts half of that time. A track that plays to its natural end gets no extra fade.
+  - Apply the minimum `original` gain declared by active tracks to the entire primary source track, including the interval before music starts. If no active track declares `original`, the gain is 1. A gain of 0 removes all original audio, including auxiliary tracks. In this case the primary track carries only the node mix.
+  - Mixing quality: resample and channel-align active `track` tracks in Float32 to the target track format, sum with the original audio track (if any; downmix > 2-channel primary tracks such as Spatial Audio or 5.1 to stereo before mixing), and pass the sum through a unified soft limiter (for example, soft knee above 0.85 capped below 0.99) to prevent clipping. When **no active `track` entry** applies and the original audio can be delivered unchanged, pass the compressed audio through without re-encoding.
+  - Mute and track-count contract:
+    - If the user disables audio recording for video or Live Photo capture, mute all `track` entries and create no audio track. This applies to both live and deferred rendering.
+    - For workspace export of multi-track videos, select the primary track under [Audio](#audio). Pass auxiliary tracks through within the delivery interval only when original audio is retained, its gain is positive and the source timeline is preserved. Otherwise omit them. When no primary track is available even after accounting for interaction audio, or the path already terminated original audio, active node tracks create a single 48 kHz AAC-LC mix for the final duration, using the largest channel count among active materials (1 or 2). With neither deliverable original audio nor active node tracks, produce no audio track.
+    - Media Workspace preview playback MUST play the effective output mix in lockstep with the video playhead `t` across play, pause, seek, and mute.
+
 ### Platform Builds
 
 A node package can store compiled GPU programs under `builds/<target>/`. See [platform builds](node-guide.en.md#platform-builds). Packaging tools generate and verify builds from WGSL. On external import, the app compiles WGSL from `shaders/` under the [GPU compilation rules](node-guide.en.md#gpu-compilation). Both follow this section. Authors supply WGSL, with compiled results and binding maps generated by tooling.
@@ -605,8 +728,8 @@ A node package can store compiled GPU programs under `builds/<target>/`. See [pl
 | `vulkan` | SPIR-V 1.3 (Vulkan 1.1) with the same entry-point name as WGSL |
 
 - The packager and app compile with fast math disabled, preserving IEEE 754 infinity and NaN behavior. GPU results may differ at the bit level between devices.
-- Build `toolchain.abi` records the SHA-256 of the normalized layout text. Replace each comment with a space, collapse whitespace runs to one space, and trim surrounding whitespace. Adding or removing spaces next to punctuation can alter the digest. The app loads builds whose digest matches its supported level.
-- Metal reserves buffer slot `30` for the compiler-generated runtime-sized-array length table. Each Metal program's `storageLengthSlots` in `build.json` lists the Metal buffer slot numbers in table order: distinct integers 0…29 with at most 8 entries. Bind a little-endian `u32` array of that length in slot 30, giving the actual bound byte length for each listed slot. An empty `storageLengthSlots` needs no private slot binding. Author WGSL leaves slot 30 undeclared. Metal programs using `var<workgroup>` also record optional `threadgroupMemoryLengths` in `build.json`, at most 31 positive multiples of 16 bytes, totaling at most 16,384 bytes. The app calls `setThreadgroupMemoryLength` in order for the corresponding `threadgroup` slots.
+- The `toolchain.abi` field in `build.json` records the SHA-256 of the normalized layout text. Replace each comment with a space, collapse consecutive whitespace to a single space, then trim both ends. Changing whitespace next to punctuation can alter the digest. Every platform build of a node declaring `"g4Level": 2` uses the [G4 Level 2 frame layout](g4.en.md#frame-layout). For [known targets](node-guide.en.md#platform-builds), the checker and host use `g4Level` in the node manifest to select the layout and verify its digest. Check only the inventory for [unknown targets](g4.en.md#versions-and-unknown-content). After publication, future hosts retain the same digest for builds at that level.
+- Metal reserves buffer slot `30` for the compiler-generated runtime-sized-array length table. Each Metal program's `storageLengthSlots` in `build.json` lists the Metal buffer slot numbers in table order: distinct integers 0…29 with at most 8 entries. Bind a little-endian `u32` array of that length in slot 30, giving the actual bound byte length for each listed slot. An empty `storageLengthSlots` needs no private slot binding. Author WGSL leaves slot 30 undeclared. Metal programs using `var<workgroup>` also record optional `threadgroupMemoryLengths` in `build.json`, containing 1 to 31 positive multiples of 16 bytes totaling at most 16,384 bytes (omit when unused). The host assigns the declared byte counts to the corresponding `threadgroup` slots in array order.
 
 ### Limits
 
@@ -626,17 +749,24 @@ Per node:
 
 | Item | Limit |
 | --- | --- |
-| Steps per plan | 1…64 |
+| Node parameters (`parameters`) | 64 |
+| `parameters` and `outputs` per program | 64 each |
+| Runtime input declarations (`runtimeInputs`) | 16 |
+| Steps per plan | 1…64. Omit the plan when no image plan applies under the [node manifest](node-guide.en.md#manifestjson) rules. Per-step `inputs` for GPU steps are bounded by the storage-buffer (8) and sampled-texture (16) limits above. |
+| `temp` resources per plan | 32 |
+| `audio` entries (G4 Level 2 and later) | 1–4 entries |
+| Material lists | Ordinary `list.max` is 2–16, audio timeline 2–8. |
 | `history` | 8 entries |
 | `stateBytes` | 16 MiB |
 | `advance` or `analyze` output buffers | 6 per program, 16 MiB total valid data |
 | `history` read by `advance` | 131,072 pixels total |
 | `temp` read by a Photo WASM step (`analyze`) | 1,048,576 pixels total |
+| Individual WASM binary module | 16 MiB |
 | WASM linear memory | 1,024 pages (64 MiB). See [module requirements](#module-requirements) |
 
-The app supplies `maximumOutputSize` and a WASM execution budget for the device and use. Nodes adapt to the current call's `maximumOutputSize`. ABI 1 defines no guaranteed minimum across devices for output size or WASM budget.
+The app supplies `maximumOutputSize` and a WASM execution budget for the device and use. Nodes adapt to the current call's `maximumOutputSize`. G4 Level 2 defines no guaranteed minimum across devices for output size or WASM budget.
 
-Before execution the app checks device capability and memory against the actual use and dimensions. Exceeding a limit fails the route and preserves committed state. Tiled execution and author-defined simplified routes follow their respective dimensions, precision, and effect contracts.
+Before execution the app checks device capability and memory against the actual use and dimensions. Exceeding a limit fails the route and preserves committed state. Author-defined simplified routes follow their own dimensions, precision, and effect contracts.
 
 ## WASM Programs
 
@@ -650,7 +780,21 @@ Before execution the app checks device capability and memory against the actual 
 
 These requirements give bit-identical results for identical inputs across platforms. The NaN requirement accounts for the unspecified bit pattern under the [WebAssembly numerical rules](https://webassembly.github.io/spec/core/exec/numerics.html#nan-propagation).
 
+### Timeline program
+
+Only a moving-input to video plan output can reference a dedicated WASM timeline program. Use a fresh instance per table under the module memory and no-import rules above. Require only `memory` and the following exports. Call once each in order on a shared budget. There is no `frame_ptr`, frame input or advance state.
+
+1. `params_ptr(i32) → i32` receives `max(16, parameter bytes)`. Only directly encodable frozen [parameters](#parameters) are allowed.
+2. `timeline_ptr(i32) → i32` receives the full table size. Both addresses must be nonzero, 16-byte aligned, valid and disjoint. After checking, zero both regions, then populate parameters, the first three header fields and the input array.
+3. `map_timeline() → i32` must return zero before host validation. A failure, exhausted budget or trap commits nothing.
+
+Use packed little-endian data. The header contains four `u32` values in order: input count N (1–200000), output capacity 400000, ticks per second 600000, and actual output count K (initially zero). Follow with N+1 records `(i64 value, u32 timescale, u32 reserved)` for presentation starts and the last end. Require a positive denominator, a zero first time and strictly increasing rational times. The output region contains 400000 records `(u32 sourceIndex, u32 reserved, u64 endTick)`. Write only K and its first K records. Size is `16 + 16 × (N+1) + 16 × 400000` bytes, at most 9600032.
+
+Validate against original host bounds. Require unchanged parameters, fixed header, and input, zero reserved fields and unused output slots (indices `K…399999`), 1 ≤ K ≤ 400000, and `sourceIndex < N`. Intervals are contiguous, start at zero, and exclude their end. End ticks strictly increase with the first `endTick > 0` up to at most 51840000000 (24 hours). Reject overruns and budget violations. Recheck every chained segment without truncation.
+
 ### Exports and Call Order
+
+The requirements below apply only to per-frame phases.
 
 | Export | Signature | Used by | Meaning |
 | --- | --- | --- | --- |
@@ -664,7 +808,7 @@ These requirements give bit-identical results for identical inputs across platfo
 | `buffer_ptr` | `(i32, i32) -> i32` | `advance` and `analyze` with `buffers` | Returns buffer addresses in declaration order. Arguments are the zero-based index and `16 + maximumBytes` |
 | `prepare`, `advance`, `analyze` | `() -> i32` | Corresponding phases. WASM steps in the Photo plan use `analyze` | Return 0 for success |
 
-- Export the phase function, `frame_ptr`, and `params_ptr` for each phase. Export `output_ptr` when declaring `outputs`. An `advance` requires `state_ptr` when `stateBytes > 0`, `data_ptr` when `advance.inputs` is nonempty, and `events_ptr` when any use of its plan enables events. A WASM step requires `input_ptr`. An `advance` or `analyze` with `buffers` requires `buffer_ptr`. Unused exports may be omitted. If several plans share an `advance` module exporting `events_ptr`, the host still calls it for a plan without events and writes a valid empty header (`count = 0`, `eventSize = 48`, `reset = 0)). The app calls the applicable `*_ptr` exports in table order. Except for `buffer_ptr`, pass `max(required bytes, 16)`. Return a 16-byte aligned address with the requested capacity, or 0 on failure. Call the phase function before reading outputs. After `advance`, read back state at the same address returned by `state_ptr`.
+- Each per-frame phase requires its phase function, `frame_ptr` and `params_ptr`. Export `output_ptr` when declaring `outputs`. An `advance` requires `state_ptr` when `stateBytes > 0`, `data_ptr` when `advance.inputs` is nonempty, and `events_ptr` when any use of its plan enables events. A WASM step requires `input_ptr`. An `advance` or `analyze` with `buffers` requires `buffer_ptr`. Unused exports may be omitted. If several plans share an `advance` module exporting `events_ptr`, the host still calls it for a plan without events and writes a valid empty header (`count = 0`, `eventSize = 48`, `reset = 0`). The app calls the applicable `*_ptr` exports in table order. Except for `buffer_ptr`, pass `max(required bytes, 16)`. Return a nonzero 16-byte aligned address with the requested capacity whose range is disjoint from all other returned ranges in this execution, or 0 on failure. Call the phase function before reading outputs. After `advance`, read back state at the same address returned by `state_ptr`.
 - The app applies a terminable execution budget to one phase execution. The pointer exports and phase function share it. The host chooses the budget by use. On exhaustion, stop execution and discard that phase's uncommitted outputs and state.
 - A nonzero phase return, trap, or exhausted budget fails the execution. The app reports the error and handles the frame under [advancement and commit](#advancement-and-commit).
 
@@ -685,14 +829,21 @@ These requirements give bit-identical results for identical inputs across platfo
 
 ## Time and Seeds
 
-A source stream is a continuous viewfinder session, an imported video, or an imported motion clip. An imported still has no source stream. A camera, capture mode, or recipe switch, a change in viewfinder resolution, or returning from the background starts a new stream. Recording start and stop, recipe parameter edits, and capture orientation changes keep the stream. See [execution context and inheritance](#execution-context-and-inheritance) for state behavior on rotation. A new source stream starts `time` and `frameIndex` at 0, zeroes state and `history`, and sets `reset` to 1 in the first event batch.
+A source stream is a continuous viewfinder session, an imported video, or an imported motion clip. An imported still has no source stream. Switching cameras, capture modes, recipes, or [resolved node versions or builds](recipe-guide.en.md#dependencies-and-upgrades) starts a new stream. Changing viewfinder resolution or returning from the background also starts a new stream. Recording start and stop, recipe parameter edits, and capture orientation changes keep the stream. See [execution context and inheritance](#execution-context-and-inheritance) for state behavior on rotation. A new source stream starts `time` and `frameIndex` at 0, zeroes state and `history`, and sets `reset` to 1 in the first event batch.
 
 - **`time`.** Seconds since the presentation time of the first source frame. Compute the difference as an exact rational, then round to the nearest f32. For imported video use presentation order after applying edit lists.
 - **`frameIndex`.** Zero-based index in presentation order. Unprocessed frames still count, so processed frames may have gaps.
 - **`advance` runs only for source frames processed by the current execution context.** `deltaTime` is seconds since the last committed advance in that context, capped at 0.25. With an inherited checkpoint, measure from its source-frame time. Otherwise the first value is 0. Starting a recording or Live Photo task keeps source-frame numbering, `time`, and `seed`.
 - **`seed`.** Take the first four bytes of SHA-256(recipe seed as four little-endian bytes ‖ node instance `id` in UTF-8 ‖ 0x00 ‖ `frameIndex` as eight little-endian bytes) and interpret them as little-endian u32. Tiles, steps, redraws, and retries of a source frame share it.
 - **Shutter source frame for an ordinary photo.** Select the latest processed viewfinder frame with a sensor exposure timestamp at or before shutter time. The Photo uses its `time`, `frameIndex`, and `seed`.
-- **Imported photos and still proofs.** Default to frame 0, with `time` and `frameIndex` at 0. A node with [`offlineTrigger`](node-guide.en.md#stateful-and-dynamic-effects) first simulates the trigger on an independent timeline. Its Photo plan reads state from the last simulation frame with that frame's `time`, `frameIndex`, and `seed`. Redraws use `deltaTime = 0`. Other recipe nodes continue to use their own frame sources.
+- **Imported photos and still proofs.** Start at frame 0 with zero time and frame index. Use the recorded interaction timeline when available. Redraws use `deltaTime = 0`.
+
+### Segment clocks
+
+- Carry the source frame index and `time` from the viewfinder into recording. A workspace input selection starts a new stream at zero. Trimming an existing deliverable only restricts export and leaves effect and audio timing intact.
+- `from: "input"` preserves image, clock and state without running a plan. A moving plan starts a new segment at frame and time zero even when preserving frame intervals. Reordering uses output times and indices. `sourceIndex` only identifies a source image. Use frame zero for single still evaluation and `stillSeconds` for photo-to-photo time. Accumulate by segment input index and relative time. Finish on the final invocation. The following still segment starts at zero.
+- Compute `seed` from the current index and stable instance ID. If upstream depends on state, events, audio windows, tracking or motion, advance in source order and retain needed results or restore frozen results. Never advance again on repeated or reverse reads. Downstream advances independently in output order.
+- Isolate stateful conversion plan state by task, use, complete output path and instance. `after` permits stateless processing only (including stateless `advance`), and each `next` conversion manages its own state independently. Advance and commit a shared prefix once. Each planned output becomes the next segment’s `recipe.input`, same-source reference and initial analysis anchor. Use current image orientation, color reference domain and output headroom. Use original projection, motion and sensor data only with valid correspondence. Otherwise apply missing-data rules. Never fabricate events.
 
 ## State and Capture
 
@@ -720,17 +871,17 @@ A source stream is a continuous viewfinder session, an imported video, or an imp
 ### Photo and Live Photo
 
 - **Stateful Photo** reads the checkpoint committed after the shutter source frame. It reuses `advance` results from that checkpoint. Its plan reads state, `history`, and use-independent `advance` scalars and buffers from the checkpoint and uses its own `prepare` for Photo dimensions. It must never write `history`. Stateless nodes compute from actual Photo inputs.
-- **Without an inheritance source**, for example when an instance has never advanced, run the first `advance` with zero state and `history` and `deltaTime = 0`. Imported photos or still proofs requiring `offlineTrigger` simulate from zero and pass the last checkpoint to the Photo plan. Other nodes must produce a representative image on first advance. See [stateful and dynamic effects](node-guide.en.md#stateful-and-dynamic-effects). A required checkpoint that is missing, damaged, or incompatible is an error.
+- **Without an inheritance source**, for example when an instance has never advanced, run the first `advance` with zero state and `history` and `deltaTime = 0`. Nodes must produce a representative image on first advance. See [stateful and dynamic effects](node-guide.en.md#stateful-and-dynamic-effects). A required checkpoint that is missing, damaged, or incompatible is an error.
 - **Video and Live Photo orientation** freezes at capture acceptance. The viewfinder and delivery use the saved orientation and mirroring from acceptance for the duration of the take. Each node still runs in its declared input plane. Device rotation during the take does not trigger a viewfinder orientation reset.
-- **Video delivery and the Live Photo motion clip** are rendered after acquisition. The app runs `advance` and the Video plan in actual frame order and time, starting from frozen initial state. Live device data and touch events are frozen with their source frames. Analysis uses the same source frame as the acquired image. A newly captured Live Photo source clip begins at shutter acceptance. See [recipe rendering and delivery](recipe-guide.en.md#rendering-and-delivery).
-- **The Live Photo still** reads the checkpoint committed by the motion clip at the key frame. A new capture uses the first actual source frame of the clip. An import uses the key time recorded in the original media pair. See [recipe rendering and delivery](recipe-guide.en.md#rendering-and-delivery). A captured or imported clip without inheritable state executes frame by frame from zero. The still does not start a separate motion state. With a separate still route, instances outside the motion route have no motion checkpoint. They follow the stateful Photo rules above and use the shutter source-frame checkpoint, or start from zero when there is no shutter source frame, as for imports.
+- Video and Live Photo process actual frame order and times with frozen initial state. Live delivery, resuming a live prefix and full post-capture runs follow the same commit and inheritance rules. Freeze live inputs and touches at acquisition and supply analysis for the matching frame.
+- **The Live Photo still** shares `uses.motionPhoto` with the motion clip. For a new capture, reuse the first actual motion frame. For an imported high-resolution paired still, run the photo plan using the checkpoint committed at the original paired key time. When there is no state to inherit, advance the motion clip frame by frame from zero. The still neither starts separate motion state nor selects `uses.photo`. For generated Live Photos, determine the key time from the [conversion outlet](node-guide.en.md#moving-results-and-duration).
 
 ### Host Guarantees
 
 The app provides the following behavior for nodes to rely on.
 
-- **Resumption.** On task recovery restore the last committed checkpoint and any successful advance cache for this frame. Continue the same logical frame without advancing twice.
+- **Resumption.** For pending computation, first restore the [versions and builds locked at task acceptance](recipe-guide.en.md#dependencies-and-upgrades). Restore the last committed checkpoint and any successful advance cache for this frame. Continue the same logical frame without advancing twice. Never pass old state, `history`, or caches to a substitute version or different build. A sealed deliverable needs no further node execution.
 - **Data reuse.** Time and location may be reused within their validity windows. See [node declarations](#node-declarations) for analysis reuse.
 - **Events belong to the next frame.** Each delivered event is consumed once in a logical source frame per subscribed context. Initial task replay uses the frozen events. Redraws, steps, and retries of that frame do not consume them again. Each frame receives at most 128 events. Touch begins, ends, and cancels have priority in original order. Deliver at most eight move segments per pointer per frame. Consecutive moves may be coalesced or omitted when capacity runs out. Never merge across a press or release. If begins, ends, and cancels exceed the remaining capacity or the consumer falls behind the retained input window, end old touches with `reset` and resume from new physical presses. Use the header's `count` to read events.
 - **Advance and GPU history reads agree.** `advance` reads the same committed `history` that the GPU sees at the start of the current frame, pixel for pixel, with `rgba16float` expanded to f32 under IEEE rules.
-- **Reproducibility.** Retain capture time, random values, location, runtime data, and accepted events, or the sources needed to reconstruct them exactly. Use the original values for redraw, retry, or task recovery without querying again. The recipe remains read-only during the task.
+- **Reproducibility.** For the lifetime of the task, preserve the capture time, random values, available location, runtime data, and accepted events, or enough information to reconstruct them exactly. Use the original values for redraw, retry, or task recovery without querying again. The recipe remains read-only during the task. Reproducibility covers a single capture only. Across app versions, OS versions, or devices, system analysis models, GPU floating-point differences, and official node patches can change the output of the same recipe.

@@ -1,0 +1,37 @@
+{
+  "body": {
+    "gestureGuide": "camera.guide",
+    "indicators": {
+      "motionPhotoWaiting": "standard",
+      "videoTransition": "standard"
+    },
+    "page": "body/page.json",
+    "theme": {
+      "accent": "79E8FF",
+      "background": "070C10",
+      "divider": "385663",
+      "primary": "E6F6FA",
+      "secondary": "92ADBD",
+      "surface": "10191F"
+    }
+  },
+  "cameraLevel": 1,
+  "captureModes": [
+    "photo",
+    "motionPhoto",
+    "video"
+  ],
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "en",
+  "description": "camera.description",
+  "id": "3915bab9-08cb-4b11-a760-fec2a6058182",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "recipes": [],
+  "title": "camera.title",
+  "type": "ai.oude.camera",
+  "version": 1
+}

@@ -1,0 +1,2 @@
+Last Train · Sunset railway, original illustration by OUDE (2026). CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+Cover rendered from this illustration with the default photo route, seed 1703 (ai.oude.node.curve 1.0.1, ai.oude.node.soft-glow 1.1.0).

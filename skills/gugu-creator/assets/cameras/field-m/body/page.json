@@ -1,0 +1,1124 @@
+{
+  "height": 820,
+  "layers": [
+    {
+      "allowLock": true,
+      "focusMarker": {
+        "height": 52,
+        "layers": [
+          {
+            "frame": [
+              0,
+              0,
+              52,
+              52
+            ],
+            "id": "outline",
+            "radius": 12,
+            "stroke": "F38B2B",
+            "strokeWidth": 1.5,
+            "type": "shape"
+          },
+          {
+            "color": "accent",
+            "frame": [
+              15,
+              15,
+              22,
+              22
+            ],
+            "icon": "locked",
+            "id": "lock",
+            "shadow": 1,
+            "size": 13,
+            "type": "text",
+            "when": {
+              "host": "focusLocked"
+            }
+          }
+        ],
+        "width": 52
+      },
+      "frame": [
+        0,
+        89,
+        400,
+        533.33
+      ],
+      "id": "finder",
+      "radius": 0,
+      "type": "finder",
+      "upright": true
+    },
+    {
+      "children": {
+        "height": 55,
+        "layers": [
+          {
+            "color": "accent",
+            "font": "mono",
+            "frame": [
+              13,
+              3,
+              76,
+              49
+            ],
+            "id": "lens",
+            "interaction": {
+              "tap": {
+                "kind": "open",
+                "target": "lenses"
+              }
+            },
+            "read": "lens",
+            "size": 14,
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              87,
+              3,
+              50,
+              49
+            ],
+            "id": "ratio",
+            "interaction": {
+              "tap": {
+                "kind": "menu",
+                "target": "aspect"
+              }
+            },
+            "read": "aspect",
+            "size": 14,
+            "type": "text"
+          },
+          {
+            "children": {
+              "height": 52,
+              "layers": [
+                {
+                  "color": "primary",
+                  "frame": [
+                    0,
+                    0,
+                    40,
+                    52
+                  ],
+                  "icon": "timer",
+                  "id": "dial",
+                  "size": 20,
+                  "type": "text"
+                },
+                {
+                  "color": "accent",
+                  "font": "mono",
+                  "frame": [
+                    36,
+                    0,
+                    20,
+                    52
+                  ],
+                  "id": "seconds",
+                  "read": "timer",
+                  "size": 13,
+                  "type": "text",
+                  "when": {
+                    "host": "timerSet"
+                  }
+                }
+              ],
+              "width": 56
+            },
+            "frame": [
+              292,
+              1,
+              50,
+              52
+            ],
+            "id": "timer",
+            "interaction": {
+              "tap": {
+                "kind": "menu",
+                "target": "timer"
+              }
+            },
+            "type": "group",
+            "upright": true
+          },
+          {
+            "color": "primary",
+            "frame": [
+              341,
+              1,
+              52,
+              52
+            ],
+            "icon": "settings",
+            "id": "settings",
+            "interaction": {
+              "tap": {
+                "kind": "open",
+                "target": "settings"
+              }
+            },
+            "size": 21,
+            "type": "text",
+            "upright": true
+          },
+          {
+            "color": "secondary",
+            "font": "mono",
+            "frame": [
+              140,
+              4,
+              120,
+              46
+            ],
+            "id": "plate",
+            "size": 13,
+            "text": "FIELD M",
+            "tracking": 1.8,
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "frame": [
+              242,
+              1,
+              48,
+              52
+            ],
+            "id": "flash",
+            "interaction": {
+              "holdMs": 500,
+              "longPress": {
+                "kind": "camera",
+                "op": "torch"
+              },
+              "tap": {
+                "kind": "camera",
+                "op": "flash"
+              }
+            },
+            "readIcon": "flash",
+            "size": 19,
+            "type": "text"
+          }
+        ],
+        "width": 400
+      },
+      "frame": [
+        0,
+        37,
+        400,
+        52
+      ],
+      "id": "bar",
+      "type": "group"
+    },
+    {
+      "fill": "FFFFFF",
+      "frame": [
+        194,
+        355,
+        12,
+        1
+      ],
+      "id": "ref",
+      "shadow": 2,
+      "type": "shape"
+    },
+    {
+      "fill": "FFFFFF",
+      "frame": [
+        199.5,
+        349.5,
+        1,
+        12
+      ],
+      "id": "vertical",
+      "shadow": 2,
+      "type": "shape"
+    },
+    {
+      "fill": "divider",
+      "frame": [
+        0,
+        622,
+        400,
+        1
+      ],
+      "id": "edge",
+      "type": "shape"
+    },
+    {
+      "color": "primary",
+      "frame": [
+        5,
+        623,
+        48,
+        48
+      ],
+      "icon": "album",
+      "id": "album",
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "album"
+        }
+      },
+      "size": 19,
+      "type": "text",
+      "upright": true
+    },
+    {
+      "frame": [
+        61,
+        623,
+        168,
+        48
+      ],
+      "id": "modes",
+      "item": {
+        "height": 48,
+        "layers": [
+          {
+            "color": "secondary",
+            "frame": [
+              0,
+              0,
+              56,
+              48
+            ],
+            "id": "normal",
+            "read": "itemTitle",
+            "size": 14,
+            "type": "text",
+            "when": {
+              "not": {
+                "item": "selected"
+              }
+            }
+          },
+          {
+            "color": "accent",
+            "frame": [
+              0,
+              0,
+              56,
+              48
+            ],
+            "id": "value",
+            "read": "itemTitle",
+            "size": 14,
+            "type": "text",
+            "when": {
+              "item": "selected"
+            }
+          },
+          {
+            "fill": "accent",
+            "frame": [
+              17,
+              38,
+              22,
+              2
+            ],
+            "id": "line",
+            "type": "shape",
+            "when": {
+              "item": "selected"
+            }
+          },
+          {
+            "color": "accent",
+            "frame": [
+              20,
+              34,
+              16,
+              12
+            ],
+            "icon": "more",
+            "id": "pending",
+            "size": 11,
+            "type": "text",
+            "when": {
+              "all": [
+                {
+                  "item": "pending"
+                },
+                {
+                  "configurationTarget": [
+                    "mode"
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "width": 56
+      },
+      "select": "tap",
+      "source": "modes",
+      "type": "repeat"
+    },
+    {
+      "fill": "divider",
+      "frame": [
+        244,
+        635,
+        1,
+        24
+      ],
+      "id": "partition",
+      "type": "shape"
+    },
+    {
+      "children": {
+        "height": 48,
+        "layers": [
+          {
+            "color": "accent",
+            "font": "mono",
+            "frame": [
+              0,
+              0,
+              64,
+              48
+            ],
+            "id": "m",
+            "interaction": {
+              "tap": {
+                "kind": "camera",
+                "op": "toggleManual"
+              }
+            },
+            "size": 16,
+            "text": "M",
+            "type": "text",
+            "when": {
+              "is": "supported",
+              "param": "iso"
+            }
+          }
+        ],
+        "width": 64
+      },
+      "frame": [
+        251,
+        623,
+        64,
+        48
+      ],
+      "id": "manual",
+      "type": "group",
+      "when": {
+        "not": {
+          "host": "manualPanelExpanded"
+        }
+      }
+    },
+    {
+      "color": "accent",
+      "frame": [
+        251,
+        623,
+        64,
+        48
+      ],
+      "id": "hide",
+      "interaction": {
+        "tap": {
+          "kind": "camera",
+          "op": "toggleManual"
+        }
+      },
+      "localizedText": "layer.hide",
+      "size": 14,
+      "type": "text",
+      "when": {
+        "host": "manualPanelExpanded"
+      }
+    },
+    {
+      "color": "primary",
+      "font": "mono",
+      "frame": [
+        316,
+        623,
+        78,
+        48
+      ],
+      "id": "ae",
+      "interaction": {
+        "tap": {
+          "kind": "param",
+          "op": "reset",
+          "param": "ev"
+        }
+      },
+      "size": 14,
+      "text": "AUTO",
+      "type": "text"
+    },
+    {
+      "children": {
+        "height": 136,
+        "layers": [
+          {
+            "fill": "surface",
+            "frame": [
+              12,
+              12,
+              112,
+              112
+            ],
+            "id": "circle",
+            "shape": "circle",
+            "stroke": "divider",
+            "type": "shape"
+          },
+          {
+            "frame": [
+              5,
+              5,
+              126,
+              126
+            ],
+            "id": "ticks",
+            "item": {
+              "height": 13,
+              "layers": [
+                {
+                  "fill": "secondary",
+                  "frame": [
+                    3.5,
+                    1,
+                    1,
+                    4
+                  ],
+                  "id": "tick",
+                  "type": "shape"
+                },
+                {
+                  "fill": "FFC66A",
+                  "frame": [
+                    3,
+                    0,
+                    2,
+                    9
+                  ],
+                  "id": "major",
+                  "type": "shape",
+                  "when": {
+                    "tickEvery": 5
+                  }
+                }
+              ],
+              "width": 8
+            },
+            "param": "temperature",
+            "radial": {
+              "degreesPerStep": -5
+            },
+            "type": "scale"
+          },
+          {
+            "fill": "FFC66A",
+            "frame": [
+              66,
+              0,
+              4,
+              16
+            ],
+            "id": "needle",
+            "radius": 1,
+            "type": "shape"
+          },
+          {
+            "color": "FFC66A",
+            "font": "mono",
+            "frame": [
+              20,
+              31,
+              96,
+              22
+            ],
+            "id": "label",
+            "size": 11,
+            "text": "WB",
+            "tracking": 1.3,
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              13,
+              53,
+              110,
+              34
+            ],
+            "id": "value",
+            "read": "temperature",
+            "size": 20,
+            "type": "text"
+          },
+          {
+            "color": "secondary",
+            "font": "mono",
+            "frame": [
+              33,
+              88,
+              70,
+              17
+            ],
+            "id": "adjust",
+            "size": 13,
+            "text": "−     +",
+            "type": "text"
+          }
+        ],
+        "width": 136
+      },
+      "frame": [
+        10,
+        669,
+        124,
+        124
+      ],
+      "id": "temperature",
+      "interaction": {
+        "doubleTap": {
+          "kind": "param",
+          "op": "reset",
+          "param": "temperature"
+        },
+        "drag": {
+          "axis": "angular",
+          "param": "temperature",
+          "reversed": true,
+          "step": 5,
+          "threshold": 3
+        }
+      },
+      "type": "group",
+      "when": {
+        "not": {
+          "host": "manualPanelExpanded"
+        }
+      }
+    },
+    {
+      "children": {
+        "height": 136,
+        "layers": [
+          {
+            "fill": "surface",
+            "frame": [
+              12,
+              12,
+              112,
+              112
+            ],
+            "id": "circle",
+            "shape": "circle",
+            "stroke": "divider",
+            "type": "shape"
+          },
+          {
+            "frame": [
+              5,
+              5,
+              126,
+              126
+            ],
+            "id": "ticks",
+            "item": {
+              "height": 13,
+              "layers": [
+                {
+                  "fill": "secondary",
+                  "frame": [
+                    3.5,
+                    1,
+                    1,
+                    4
+                  ],
+                  "id": "tick",
+                  "type": "shape"
+                },
+                {
+                  "fill": "accent",
+                  "frame": [
+                    3,
+                    0,
+                    2,
+                    9
+                  ],
+                  "id": "major",
+                  "type": "shape",
+                  "when": {
+                    "tickEvery": 5
+                  }
+                }
+              ],
+              "width": 8
+            },
+            "param": "ev",
+            "radial": {
+              "degreesPerStep": -5
+            },
+            "type": "scale"
+          },
+          {
+            "fill": "accent",
+            "frame": [
+              66,
+              0,
+              4,
+              16
+            ],
+            "id": "needle",
+            "radius": 1,
+            "type": "shape"
+          },
+          {
+            "color": "accent",
+            "font": "mono",
+            "frame": [
+              20,
+              31,
+              96,
+              22
+            ],
+            "id": "label",
+            "size": 11,
+            "text": "EV",
+            "tracking": 1.3,
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              13,
+              53,
+              110,
+              34
+            ],
+            "id": "value",
+            "read": "ev",
+            "size": 20,
+            "type": "text"
+          },
+          {
+            "color": "secondary",
+            "font": "mono",
+            "frame": [
+              33,
+              88,
+              70,
+              17
+            ],
+            "id": "adjust",
+            "size": 13,
+            "text": "−     +",
+            "type": "text"
+          }
+        ],
+        "width": 136
+      },
+      "frame": [
+        266,
+        669,
+        124,
+        124
+      ],
+      "id": "ev",
+      "interaction": {
+        "doubleTap": {
+          "kind": "param",
+          "op": "reset",
+          "param": "ev"
+        },
+        "drag": {
+          "axis": "angular",
+          "param": "ev",
+          "reversed": true,
+          "step": 5,
+          "threshold": 3
+        }
+      },
+      "type": "group",
+      "when": {
+        "not": {
+          "host": "manualPanelExpanded"
+        }
+      }
+    },
+    {
+      "children": {
+        "height": 136,
+        "layers": [
+          {
+            "fill": "surface",
+            "frame": [
+              12,
+              12,
+              112,
+              112
+            ],
+            "id": "circle",
+            "shape": "circle",
+            "stroke": "divider",
+            "type": "shape"
+          },
+          {
+            "frame": [
+              5,
+              5,
+              126,
+              126
+            ],
+            "id": "ticks",
+            "item": {
+              "height": 13,
+              "layers": [
+                {
+                  "fill": "secondary",
+                  "frame": [
+                    3.5,
+                    1,
+                    1,
+                    4
+                  ],
+                  "id": "tick",
+                  "type": "shape"
+                },
+                {
+                  "fill": "FFC66A",
+                  "frame": [
+                    3,
+                    0,
+                    2,
+                    9
+                  ],
+                  "id": "major",
+                  "type": "shape",
+                  "when": {
+                    "tickEvery": 5
+                  }
+                }
+              ],
+              "width": 8
+            },
+            "param": "iso",
+            "radial": {
+              "degreesPerStep": -8
+            },
+            "type": "scale"
+          },
+          {
+            "fill": "FFC66A",
+            "frame": [
+              66,
+              0,
+              4,
+              16
+            ],
+            "id": "needle",
+            "radius": 1,
+            "type": "shape"
+          },
+          {
+            "color": "FFC66A",
+            "font": "mono",
+            "frame": [
+              20,
+              31,
+              96,
+              22
+            ],
+            "id": "label",
+            "size": 11,
+            "text": "ISO",
+            "tracking": 1.3,
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              13,
+              53,
+              110,
+              34
+            ],
+            "id": "value",
+            "read": "iso",
+            "size": 20,
+            "type": "text"
+          },
+          {
+            "color": "secondary",
+            "font": "mono",
+            "frame": [
+              33,
+              88,
+              70,
+              17
+            ],
+            "id": "adjust",
+            "size": 13,
+            "text": "−     +",
+            "type": "text"
+          }
+        ],
+        "width": 136
+      },
+      "frame": [
+        10,
+        669,
+        124,
+        124
+      ],
+      "id": "iso",
+      "interaction": {
+        "doubleTap": {
+          "kind": "param",
+          "op": "reset",
+          "param": "iso"
+        },
+        "drag": {
+          "axis": "angular",
+          "param": "iso",
+          "reversed": true,
+          "step": 8,
+          "threshold": 3
+        }
+      },
+      "type": "group",
+      "when": {
+        "host": "manualPanelExpanded"
+      }
+    },
+    {
+      "children": {
+        "height": 136,
+        "layers": [
+          {
+            "fill": "surface",
+            "frame": [
+              12,
+              12,
+              112,
+              112
+            ],
+            "id": "circle",
+            "shape": "circle",
+            "stroke": "divider",
+            "type": "shape"
+          },
+          {
+            "frame": [
+              5,
+              5,
+              126,
+              126
+            ],
+            "id": "ticks",
+            "item": {
+              "height": 13,
+              "layers": [
+                {
+                  "fill": "secondary",
+                  "frame": [
+                    3.5,
+                    1,
+                    1,
+                    4
+                  ],
+                  "id": "tick",
+                  "type": "shape"
+                },
+                {
+                  "fill": "accent",
+                  "frame": [
+                    3,
+                    0,
+                    2,
+                    9
+                  ],
+                  "id": "major",
+                  "type": "shape",
+                  "when": {
+                    "tickEvery": 5
+                  }
+                }
+              ],
+              "width": 8
+            },
+            "param": "shutterSpeed",
+            "radial": {
+              "degreesPerStep": -8
+            },
+            "type": "scale"
+          },
+          {
+            "fill": "accent",
+            "frame": [
+              66,
+              0,
+              4,
+              16
+            ],
+            "id": "needle",
+            "radius": 1,
+            "type": "shape"
+          },
+          {
+            "color": "accent",
+            "font": "mono",
+            "frame": [
+              20,
+              31,
+              96,
+              22
+            ],
+            "id": "label",
+            "size": 11,
+            "text": "TIME",
+            "tracking": 1.3,
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              13,
+              53,
+              110,
+              34
+            ],
+            "id": "value",
+            "read": "shutterSpeed",
+            "size": 20,
+            "type": "text"
+          },
+          {
+            "color": "secondary",
+            "font": "mono",
+            "frame": [
+              33,
+              88,
+              70,
+              17
+            ],
+            "id": "adjust",
+            "size": 13,
+            "text": "−     +",
+            "type": "text"
+          }
+        ],
+        "width": 136
+      },
+      "frame": [
+        266,
+        669,
+        124,
+        124
+      ],
+      "id": "shutterSpeed",
+      "interaction": {
+        "doubleTap": {
+          "kind": "param",
+          "op": "reset",
+          "param": "shutterSpeed"
+        },
+        "drag": {
+          "axis": "angular",
+          "param": "shutterSpeed",
+          "reversed": true,
+          "step": 8,
+          "threshold": 3
+        }
+      },
+      "type": "group",
+      "when": {
+        "host": "manualPanelExpanded"
+      }
+    },
+    {
+      "children": {
+        "height": 94,
+        "layers": [
+          {
+            "frame": [
+              0,
+              0,
+              94,
+              94
+            ],
+            "id": "cap",
+            "source": "body/images/field/release.png",
+            "type": "image",
+            "when": {
+              "not": {
+                "control": "pressed"
+              }
+            }
+          },
+          {
+            "frame": [
+              2,
+              4,
+              90,
+              89
+            ],
+            "id": "down",
+            "source": "body/images/field/release.png",
+            "type": "image",
+            "when": {
+              "control": "pressed"
+            }
+          },
+          {
+            "fill": "E33023",
+            "frame": [
+              34,
+              34,
+              26,
+              26
+            ],
+            "id": "stop",
+            "radius": 4,
+            "stroke": "FFFFFF",
+            "strokeWidth": 2,
+            "type": "shape",
+            "when": {
+              "host": "stoppable"
+            }
+          }
+        ],
+        "width": 94
+      },
+      "frame": [
+        153,
+        681,
+        94,
+        94
+      ],
+      "id": "release",
+      "interaction": {
+        "tap": {
+          "kind": "shutter"
+        }
+      },
+      "type": "group"
+    }
+  ],
+  "width": 400
+}

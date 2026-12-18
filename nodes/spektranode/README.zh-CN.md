@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-Spektranode（`ai.oudelabs.node.spektranode`，ABI `1`，分类 `film`）用物理光谱数据模拟胶片与暗房印放，从 [Spektrafilm](https://github.com/andreavolpato/spektrafilm) 移植。上游版本为 `v0.3.4`，提交为 `3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`。
+Spektranode（`ai.oudelabs.node.spektranode`，G4 协议级别 2，分类 `film`）用物理光谱数据模拟胶片与暗房印放，从 [Spektrafilm](https://github.com/andreavolpato/spektrafilm) 移植。上游版本为 `v0.3.4`，提交为 `3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`。
 
 ## 许可与署名
 
@@ -13,7 +13,7 @@ Spektranode（`ai.oudelabs.node.spektranode`，ABI `1`，分类 `film`）用物�
 
 ## 成品包
 
-当前源码构建 `1.0.1`，成品摘要见[英文登记表](README.md#release-package)。此前的包见 [1.0.0 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/spektranode)。
+当前源码构建 `2.0.0`，成品摘要见[英文登记表](README.md#release-package)。此前的包见 [1.0.1 源码及摘要](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/spektranode)。
 
 ## 参数
 
@@ -67,7 +67,7 @@ python3 ../../skills/gugu-creator/scripts/serve_import_qr.py release-out/spektra
 - **视频与 Live Photo。** 动态帧运行 `film_plan`。颗粒按帧种子变化，独立于跨帧状态。
 - **取景。** `realtime_plan` 使用相同九步成像，网格步长至少为 2，最大 σ 为 3.2／3.0，半径至多 8 格，覆盖 2.5σ。`prepare_rt` 仅绑定 `film` 和 `halation`，`exposure` 与 `grain` 的修改无需重复准备或分配中间贴图。
 - **导入素材。** 节点无状态且无运行输入依赖。
-- **尺度与内存。** 以 35 mm 画幅短边 24 mm 为准，`pixel_size_um = 24000 / min(w, h)`。宽度超过 4096 像素时统一限制网格步长。正式计划的网格步长至少 2，最大 σ 为 4.0，半径至多 12 格，覆盖 3.0σ。在步骤 5 同时占用两张全尺寸 `rgba16float`（`temp.raw` 和 `temp.log_raw`）。`expose`、`develop_log` 和 `finish` 支持分块。
+- **尺度与内存。** 以 35 mm 画幅短边 24 mm 为准，`pixel_size_um = 24000 / min(w, h)`。宽度超过 4096 像素时统一限制网格步长。正式计划的网格步长至少 2，最大 σ 为 4.0，半径至多 12 格，覆盖 3.0σ。在步骤 5 同时占用两张全尺寸 `rgba16float`（`temp.raw` 和 `temp.log_raw`）。当前计划按整图执行。若要开启分块，须先将相应步骤改为按局部坐标写出，再与整图逐像素对照。
 
 ## 与上游实现的差异
 

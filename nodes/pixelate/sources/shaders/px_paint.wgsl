@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Final step: each output pixel receives its cell average, with hard cell edges. Parameters: block, origin_x, origin_y, cols, rows.
-@group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var cells: texture_2d<f32>;
 
 @compute @workgroup_size(8, 8, 1)

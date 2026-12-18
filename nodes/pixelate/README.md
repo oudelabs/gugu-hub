@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Area-averaged square pixelation node (`ai.oudelabs.node.pixelate`, v`1.0.1`, ABI `1`, category `creative`) for the GUGU G4 imaging framework.
+Area-averaged square pixelation node (`ai.oudelabs.node.pixelate`, v`2.0.0`, G4 Level 2, category `creative`) for the GUGU G4 imaging framework.
 
 ## License & Attribution
 
@@ -12,11 +12,11 @@ Area-averaged square pixelation node (`ai.oudelabs.node.pixelate`, v`1.0.1`, ABI
 
 ## Package Identity
 
-The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/pixelate).
+The source here builds 2.0.0. The table identifies the reference build. For the previous package, use the [1.0.1 source and checksums](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/pixelate).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Package SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `pixelate.g4n` | `ai.oudelabs.node.pixelate` `1.0.1` | `ccd9ced542edaa94fbdd025e81158ab1cac7a235893209b669b1a5e1e387d543` | `562114ea333d7f10e14cc0635f40288ef92df4ab20b33047a9e81adcb5849080` | `64,166` bytes |
+| `pixelate.g4n` | `ai.oudelabs.node.pixelate` `2.0.0` | `917893818c21984a8eeabc86d6ae18421101d7cb0647d925113ef0241093eaf0` | `4743318cc43b5042f3f357e6f1d9c1c7e6d6030e2a897093e7b163776cce7505` | `64,174` bytes |
 
 ## Parameters
 
