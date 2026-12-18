@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Multi-scale normal-mapped relief emboss node (`ai.oudelabs.node.emboss`, v`1.0.1`, ABI `1`, category `creative`) for the GUGU G4 imaging framework.
+Multi-scale normal-mapped relief emboss node (`ai.oudelabs.node.emboss`, v`2.0.0`, G4 Level 2, category `creative`) for the GUGU G4 imaging framework.
 
 ## License & Attribution
 
@@ -12,11 +12,11 @@ Multi-scale normal-mapped relief emboss node (`ai.oudelabs.node.emboss`, v`1.0.1
 
 ## Package Identity
 
-The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/emboss).
+The source here builds 2.0.0. The table identifies the reference build. For the previous package, use the [1.0.1 source and checksums](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/emboss).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Package SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `emboss.g4n` | `ai.oudelabs.node.emboss` `1.0.1` | `0909467d8a48bae5a9d5ac46a42a3ef3aede63b0177e0f0efe158c5c4ed9b107` | `820dcfabee1c5135633ac69308e5a7309b312aab801e9e0364e506a6b403b418` | `55,225` bytes |
+| `emboss.g4n` | `ai.oudelabs.node.emboss` `2.0.0` | `2b397b6ecf6a01e34146226d8e9d6ae8233d79b8173dc34126dd5dee362cac84` | `483e23164006665fda76e73c7639616b8bdb787fdee8ce443d80215316d92e3c` | `55,229` bytes |
 
 ## Parameters
 

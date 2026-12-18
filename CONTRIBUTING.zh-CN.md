@@ -4,6 +4,8 @@
 
 GUGU Hub 欢迎通过 PR 投稿开源节点、配方和可公开分发的原始素材组，也欢迎改进已有作品。
 
+**分享相机。** 你可以按[相机制作流程](skills/gugu-creator/workflows/camera.md)制作并自行分发 `.g4c`。发布前核对机身素材、声音、封面和自带配方的授权，在手机上检查导入、操作和保存。仓库中的四台相机随 GUGU Creator 维护。改进示例可提 Issue 或建议 PR，暂不单独收录第三方相机包。
+
 ## 从哪里开始
 
 - **投稿作品**。按下面的清单准备文件、自检，再提交 PR。
@@ -19,7 +21,7 @@ GUGU Hub 欢迎通过 PR 投稿开源节点、配方和可公开分发的原始�
 
 | 作品目录 | 还需提交 |
 | --- | --- |
-| `nodes/<短名>/` | 完整源码、节点许可、真实效果封面（横向 640×480 JPEG）及封面来源与许可。纯 WGSL 草稿放 `package/`，带 WASM 或构建脚本的源码放 `sources/`。用自己的节点 ID，`ai.oude.node.` 保留给 GUGU 内置节点。 |
+| `nodes/<短名>/` | 完整源码、节点许可、真实输出或准确表达功能的主题示意图作为封面（横向 640×480 JPEG）及封面来源与许可。纯 WGSL 草稿放 `package/`，带 WASM 或构建脚本的源码放 `sources/`。用自己的节点 ID，`ai.oude.node.` 保留给 GUGU 内置节点。 |
 | `recipes/<短名>/` | `manifest.json`、默认语言文案、`media/cover.jpg`（横向 1280×960 JPEG）、`licenses/license.txt`、`licenses/cover.txt` 和重建所需的依赖说明。引用 GUGU 内置节点时只写 ID 和版本。 |
 | `originals/<短名>/` | `cover.jpg`（横向 1280×960 JPEG）和 `licenses/license.txt`。在 `README.md` 写明设备、输入来源、包身份和 SHA-256。在 PR 中提供从 GUGU 导出的 `.g4o` 下载链接。 |
 
@@ -29,7 +31,7 @@ Git 中放源码和小素材，单文件上限 1 MiB，二进制限无 EXIF 封�
 
 ## 本地检查
 
-在仓库根目录运行审计。涉及成品时，对候选包运行 `--release` 并处理全部警告。
+在仓库根目录运行审计，成品用对应检查器执行 `--release`。[示例中的内置引用](skills/gugu-creator/workflows/recipe.md#电脑上从示例开始)可离线核对级别。内置节点请在 GUGU 中确认，投稿时列出 ID、版本、警告与未验项。内置节点目录不公开，维护者用匹配的目录做最终检查。所有包均须零警告才能发布。
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .

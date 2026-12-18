@@ -6,6 +6,8 @@ Implement a new imaging capability as a reproducible `.g4n`. Follow the [node gu
 
 ## Quick start
 
+For a [conversion node](../references/node-guide.en.md#conversion-inputs-and-outlets), pack the `.g4n` with `pack_g4.py --prepare`. Bind the input, outlets and any subsequent conversions in the [recipe](../references/recipe-guide.en.md#conversion-node-bindings), then pack the `.g4r` with `--prepare`. On a host that supports this configuration, verify both the default capture results and workspace exports. The quick capture steps below apply to ordinary imaging nodes, audio-only nodes and [capture assistance nodes](../references/node-guide.en.md#capture-assistance).
+
 1. Write down the intended visual change, key settings, and missing capability. Decide how it will run in the viewfinder and in saved outputs. Choose pure WGSL first. Use WASM for dynamic preparation or CPU state when needed. Building WASM requires LLVM/Clang with a `wasm32` target. [Authoring interface](../references/g4_node.h)
 2. Preview the node on a representative image if possible. To get a third-party node onto a phone quickly, wrap it in a single-node recipe for viewfinder, photo, Live Photo, and video:
 
@@ -13,6 +15,8 @@ Implement a new imaging capability as a reproducible `.g4n`. Follow the [node gu
    python3 scripts/pack_g4.py --wrap-recipe /path/to/package out.g4r
    python3 scripts/g4_check.py out.g4r
    ```
+
+   `--wrap-recipe` creates a G4 Level 2 recipe. For a trial, use a target app that supports G4 Level 2. When rebuilding an existing example, `--prepare` preserves the level declared in its manifest.
 
    Add `--params params.json` or `--cover recipe-cover.jpg` for a previously chosen parameter set or cover. Without parameters, the recipe uses node defaults. Without a cover, the packer adds a temporary trial cover. Use representative work for publication and record its source and license. The packer's `--author` and `--license` apply to your recipe contribution. Preserve the original node's notices.
 3. Read `warnings` and `notChecked`, then [import the same package on a phone](recipe.en.md#import-on-a-phone). When the user wants a node, run `python3 scripts/pack_g4.py --prepare /path/to/package out.g4n` and check the resulting node instead.
@@ -27,6 +31,10 @@ python3 scripts/preview_g4.py /path/to/package --image test.jpg
 
 Use a browser with WebGPU. Compare against the original on the same image and inspect compiler errors. When previewing a directory, save the source to reload. Choose **Copy parameters**, or **Export parameters and overlays** if you used an overlay. For a representative single-frame result, choose **Node cover** (640 × 480) or **Recipe cover** (1280 × 960). Test runtime inputs, multi-frame state, and full-recipe results in GUGU.
 
+Each image plan has 1–64 steps. Assistance, audio-only processing and conversions with only same-type pass-through outlets preserve the input image. Omit `programs`, `execution`, `runtimeInputs` and `shaders/` for these nodes under the [manifest rules](../references/node-guide.en.md#manifestjson). Verify pose guides attached through the preview route's `assist`, including disabled state and isolation from output. Verify event playback and saved audio tracks in the app too.
+
+For pixel dispatch, check `id.xy` against `frame.outputExtent` and write to the bound tile with `textureStore(outputTexture, id.xy, value)`. Use `vec2<u32>(frame.outputOrigin) + id.xy` for input coordinates and full-image positions. A full-frame preview has zero origin and can hide a tile offset error.
+
 ## Set a visual baseline
 
 - For a port, identify the underlying photographic, optical, print, or signal-processing mechanism. Pin the original code version, settings, materials, and licenses. Verify rights for each source and asset.
@@ -37,29 +45,31 @@ Use a browser with WebGPU. Compare against the original on the same image and in
 
 | Area | Record |
 | --- | --- |
-| Identity and look | Visible intent, applicable input types, parameter use, known limits, ID, version, author, category, source, and ABI |
+| Identity and look | Visible intent, applicable input types, parameter use, known limits, ID, version, author, [category](../references/node-guide.en.md#identity-and-category), source, and `g4Level` |
 | Capture uses | Viewfinder, photo, Live Photo, and video plans, including legitimate simplifications or pass-through. Test imported media with no live inputs or shutter checkpoints. |
 | Parameters and materials | Stable keys, defaults, ranges, units, choice codes, controls, encodings, and licensed dependencies |
 | Execution and resources | Entry points, dispatch, `reads`, preparation, state advancement, temporary textures, history, resource lifetimes, and budget |
-| Runtime inputs and state | Orientation and geometry, available inputs, `requiredBy`, `missing`, `empty`, timestamps, random seeds, and continuity across uses |
+| Runtime inputs and state | Orientation and geometry, available inputs, `requiredBy`, `missing`, ready but empty results, viewfinder freshness limits, timestamps, random seeds, and continuity across uses |
+
+For a local effect with feathered edges, declare a separate [`mask` control](../references/node-guide.en.md#gradient-mask-control) on the anchor `point` parameter. Choose a one-sided linear, two-sided band, or circular radial shape, and give the shape parameter a `picker` when it offers more than one. Include the shared WGSL implementation and use its `0–1` weight in the effect. In G4 Level 2 this replaces the `region` layout.
 
 ### Design the viewfinder plan
 
 1. Set the device, lens, capture settings, and frame-rate goal. Budget live texture memory, per-frame sampling, and any host analysis cost on that device.
-2. If the shared plan is too expensive, give `variants.preview` its own lightweight plan. For example, compute smooth halation on a lower-resolution working image while preserving final composition and halo scale. Use the full plan for saved images when required. The rendered Live Photo motion clip and video use the `video` variant.
+2. If the shared plan is too expensive, give `definition.variants.preview` its own lightweight plan. For example, compute smooth halation on a lower-resolution working image while preserving final composition and halo scale. Use the full plan for saved images when required. The rendered Live Photo motion clip and video use the `video` variant.
 3. Compare rehearsed scenes at the same crop, direction, filter settings, and source size. Preserve dark texture and subjects if they affect composition. Use shared state only with compatible layouts and transitions. If the whole recipe is still heavy, [adjust its viewfinder route](recipe.en.md#routes-and-viewfinder-performance).
 
 ### Validate color and numerical behavior
 
 - Track primaries, white point, transfer function, reference domain, and alpha at each stage. Track units and range for masks and other non-RGB quantities.
 - Compare precision changes against f32 and an independent baseline with the same settings. Lower-precision storage keeps its rounding even when later calculations use f32. Check dark and negative values, superwhites, gradients, alpha edges, accumulation, and repeated legal combinations.
-- Test defaults, extremes, resets, and documented zero-value pass-through. Include denominator limits, log/sqrt domains, quantization, and non-finite values where relevant. Set measurement thresholds before collecting results.
+- Test defaults, extremes, resets, and the documented `bypassWhen` pass-through. Include denominator limits, log/sqrt domains, quantization, and non-finite values where relevant. Set measurement thresholds before collecting results.
 
 ## Source layout
 
-Keep source, small materials, licenses, and rebuild instructions in Git. Use a clean `package/` for pure WGSL, or a source project with a build step for WASM. Keep compiled modules and intermediate build files out of Git. Deliver compiled WASM inside the package when required. Include WGSL source in `shaders/` and use portable manifest declarations. Follow the [node package format](../references/node-guide.en.md#node-package-format) and [interface](../references/node-interface.en.md).
+Keep source, small materials, licenses, and rebuild instructions in Git. Use a clean `package/` for pure WGSL, or a source project with a build step for WASM. Keep compiled modules and intermediate build files out of Git. Deliver compiled WASM inside the package when required. Include WGSL source in `shaders/` for each GPU program. Use portable manifest declarations. Follow the [node package format](../references/node-guide.en.md#node-package-format) and [interface](../references/node-interface.en.md).
 
-Use a real representative landscape 640 × 480 JPEG at `media/cover.jpg`, at or below 512 KiB. Strip identifying metadata and preserve the correct ICC profile. Record its permissions and source. See [covers and samples](../references/g4.en.md#covers-and-samples).
+Use an actual output or a thematic illustration that accurately represents the node. Supply a landscape 640 × 480 JPEG at `media/cover.jpg`, at or below 512 KiB. Strip identifying metadata and preserve the correct ICC profile. Record its permissions and source. See [covers and samples](../references/g4.en.md#covers-and-samples).
 
 ### Compile a WASM program
 

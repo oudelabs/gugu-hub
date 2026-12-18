@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Band-limited CRT television & monitor simulation node (`ai.oudelabs.node.crt`, v`1.0.1`, ABI `1`, category `creative`) for the GUGU G4 imaging framework.
+Band-limited CRT television & monitor simulation node (`ai.oudelabs.node.crt`, v`2.0.0`, G4 Level 2, category `creative`) for the GUGU G4 imaging framework.
 
 ## License & Attribution
 
@@ -13,11 +13,11 @@ Band-limited CRT television & monitor simulation node (`ai.oudelabs.node.crt`, v
 
 ## Package Identity
 
-The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/crt).
+The source here builds 2.0.0. The table identifies the reference build. For the previous package, use the [1.0.1 source and checksums](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/crt).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Package SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `crt.g4n` | `ai.oudelabs.node.crt` `1.0.1` | `602d5f0a8cc3d377008ec9c62213bea44230d3dd22e31b2697ed877888da1cbb` | `4c11923f6f6c640b2d827b50edbdc022e9ff5e454a47b8e96f550dbc1d4c048a` | `92,716` bytes |
+| `crt.g4n` | `ai.oudelabs.node.crt` `2.0.0` | `2e6459b67893ac59036fea4ebd64885cc2a660380b848b13502d41d8a954e220` | `62317f341aece851d16caa965120a3610691accdca3edfd22612be14eddaf73a` | `92,719` bytes |
 
 ## Parameters
 

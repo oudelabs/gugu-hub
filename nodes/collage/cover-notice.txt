@@ -1,0 +1,3 @@
+Cover artwork: Procedurally rendered 4:3 multi-panel collage preview created for the Smart Collage node.
+Author: OUDE (Hangzhou Oude Network Technology Co., Ltd.)
+License: MIT

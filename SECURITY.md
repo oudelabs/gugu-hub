@@ -7,7 +7,7 @@ Report security issues in the GUGU Hub specifications or tools, and in GUGU's fi
 ## Report an issue
 
 - **Email:** [support@oude.ai](mailto:support@oude.ai)
-- **Include:** The affected tool or app version, steps to reproduce, expected and actual behavior, and a minimal sample package if relevant (`.g4n`, `.g4r`, or `.g4o`).
+- **Include:** The affected tool or app version, steps to reproduce, expected and actual behavior, and a minimal sample package if relevant (`.g4c`, `.g4n`, `.g4r`, or `.g4o`).
 
 ## What to expect
 

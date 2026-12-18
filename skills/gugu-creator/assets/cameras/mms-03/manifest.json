@@ -1,0 +1,51 @@
+{
+  "body": {
+    "gestureGuide": "camera.guide",
+    "indicators": {
+      "motionPhotoWaiting": "standard",
+      "videoTransition": "standard"
+    },
+    "layout": "body/layout.json",
+    "page": "body/page.json",
+    "sounds": {
+      "shutterConfirmed": "body/sounds/flip/shutter.wav"
+    },
+    "theme": {
+      "accent": "91E7FF",
+      "background": "000000",
+      "divider": "394C6A",
+      "primary": "F4FAFF",
+      "secondary": "A4B6C9",
+      "surface": "05090E"
+    }
+  },
+  "cameraLevel": 1,
+  "captureModes": [
+    "photo"
+  ],
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "en",
+  "description": "camera.description",
+  "fixedFraming": "4:3",
+  "id": "68f0b456-e6f8-4658-b927-aa30fae028bc",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "recipes": [
+    {
+      "digest": "e71522d61c735597553fd55a46038694da63bb83092334d5af2825289085fff3",
+      "id": "9863e540-3b87-4495-90bc-b7b88a0a9378",
+      "version": 1
+    },
+    {
+      "digest": "96665947bb7cd4e10312ece7754a470c0b3cc5b364637d6598c40cd98e71c6dc",
+      "id": "01d87c4f-df07-4534-b648-8ff3b1aaaaf2",
+      "version": 1
+    }
+  ],
+  "title": "camera.title",
+  "type": "ai.oude.camera",
+  "version": 1
+}

@@ -2,13 +2,13 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Open-source film simulation recipe (`e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95`, revision `3`, ABI `1`, category `vintage`) powered by the open-source [Spektranode G4 node](../../nodes/spektranode/README.md).
+Open-source film simulation recipe (`e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95`, revision `4`, G4 Level 2, category `vintage`) powered by the open-source [Spektranode G4 node](../../nodes/spektranode/README.md).
 
 ## Pipeline Overview
 
 - **Input sources**: `linear-raw`, `raw`, `log`, `system`
-  - `linear-raw` and `raw` use `custom` scene-linear RAW development (`overrides: {}`), followed by GUGU's built-in `ai.oude.node.auto-exposure` (`1.0.0`, `metering: "overall"`) and `ai.oudelabs.node.spektranode` (`1.0.1`).
-  - `log` and `system` pass directly into `ai.oudelabs.node.spektranode` (`1.0.1`).
+  - `linear-raw` and `raw` use `custom` scene-linear RAW development (`overrides: {}`), followed by GUGU's built-in `ai.oude.node.auto-exposure` (`1.0.1`, `metering: "overall"`) and `ai.oudelabs.node.spektranode` (`2.0.0`).
+  - `log` and `system` pass directly into `ai.oudelabs.node.spektranode` (`2.0.0`).
 - **Default preset**: `P400` (`portra-400`), `exposure = 0.0 EV`, `halation = 1.0×`, `grain = 1.0×`. All 8 film stocks (`P400`, `G200`, `EK100`, `250D`, `500T`, `400H`, `V100`, `K64`) can be switched directly inside the recipe editor in GUGU.
 - **Four-use coverage**:
   - **Photo**: `main` route (`film_plan` with `hdr: "discard"`).
@@ -20,7 +20,9 @@ Open-source film simulation recipe (`e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95`, revi
 
 ## Pack From Source
 
-Requires Python 3.11+ (standard library only) and the portable node package `spektranode.g4n` v1.0.1 built from `nodes/spektranode/`:
+Requires Python 3.11+ (standard library only) and the portable node package `spektranode.g4n` v2.0.0 built from `nodes/spektranode/`:
+
+Creator can check the exact auto-exposure 1.0.1 reference offline. Run `g4_check.py --release /path/to/spektranode.g4r` and stop on any warning. Check availability and rendering in the app.
 
 ```bash
 python3 build.py \
@@ -38,11 +40,11 @@ python3 ../../skills/gugu-creator/scripts/serve_import_qr.py /path/to/spektranod
 
 ## Release Package
 
-The source here builds revision 3. The table records this candidate build. For the previous package, use the [revision 2 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/recipes/spektranode).
+The source here builds revision 4. The table identifies the reference build. For an earlier package, use the [revision 3 source and checksums](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/recipes/spektranode).
 
 | File | Recipe ID & Revision | Package Digest (`manifest.json`) | Release SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `spektranode.g4r` | `e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95` (rev `3`) | `252bff9cb980a119840331eacd043b82970b12b3b436a35beedd727898f52c74` | `6a6563bd15cc79fd37b59e8f438d7122f11fe0d73385fde323af70c33a94a613` | `7,014,085` bytes |
+| `spektranode.g4r` | `e7c4d9a2-5b18-4f63-9c84-1d6f2a3e8b95` (rev `4`) | `17eafb802d3d9de945effc7e68924d925d9246d78838b6cbff2afaaee7fa5ce8` | `cd160466353fa7030a72d670896e5267cca4e77e0871cb5e7715d6fa87817ace` | `7,017,174` bytes |
 
 ## License
 

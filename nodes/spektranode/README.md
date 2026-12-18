@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Physically based spectral film & darkroom print simulation node (`ai.oudelabs.node.spektranode`, v`1.0.1`, ABI `1`, category `film`) for the GUGU G4 imaging framework, ported from [andreavolpato/spektrafilm](https://github.com/andreavolpato/spektrafilm) (`v0.3.4`, commit `3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`).
+Physically based spectral film & darkroom print simulation node (`ai.oudelabs.node.spektranode`, v`2.0.0`, G4 Level 2, category `film`) for the GUGU G4 imaging framework, ported from [andreavolpato/spektrafilm](https://github.com/andreavolpato/spektrafilm) (`v0.3.4`, commit `3bb2c2d2801ff68b92019cf1dbcbb133d60832bc`).
 
 ## License & Attribution
 
@@ -17,11 +17,11 @@ Physically based spectral film & darkroom print simulation node (`ai.oudelabs.no
 
 ## Release Package
 
-The source here builds 1.0.1. The table records this candidate build. For the previous package, use the [1.0.0 source and checksums](https://github.com/oudelabs/gugu-hub/tree/a2994970450a60ba4485eede1652034c9f4034c9/nodes/spektranode).
+The source here builds 2.0.0. The table identifies the reference build. For the previous package, use the [1.0.1 source and checksums](https://github.com/oudelabs/gugu-hub/tree/c243b942a87a09c70db1baf08733423b70be904a/nodes/spektranode).
 
 | File | Node ID & Version | Package Digest (`manifest.json`) | Release SHA-256 | Size |
 | --- | --- | --- | --- | --- |
-| `spektranode.g4n` | `ai.oudelabs.node.spektranode` `1.0.1` | `72550cba882fd947f99f8c75af9ff5084747025a7464921b4c92d7a04ceb5570` | `53ce85bee9467ebcdb3bdad33ab14c73845a4871865f292dd367becf99efbc4c` | `6,502,913` bytes |
+| `spektranode.g4n` | `ai.oudelabs.node.spektranode` `2.0.0` | `2b7cdbc3431bcdbe4a7574179467ba499e1d82944ff84e404cca69039211bf5e` | `01c87c7adb6382af92f53db17ca8902b58631cfd6b5e3ea6ca28f8d3201b21b4` | `6,502,906` bytes |
 
 ## Parameters
 
@@ -82,10 +82,10 @@ The output `release-out/spektranode.g4n` is an unsigned cross-platform G4 node p
   - **Photo (`film_plan`)**: Full 9-step spectral pipeline with `hdr: "discard"` (physical darkroom print paper & slide base peak reflectance/transmittance sits in `0.60–0.77`, strictly within the SDR display domain).
   - **Video & Live Photo**: Motion frames run `film_plan`; deterministic frame-seeded grain evolves naturally without cross-frame state.
   - **Realtime Viewfinder (`realtime_plan` / `prepare_rt.wasm`)**: Runs the same 9-step physics with tightened spatial grids (`stride >= 2`, max grid σ `3.2 / 3.0`, max Gaussian radius `8`, full `2.5σ` support) and only binds `["film", "halation"]` in `prepare_rt` so dragging `exposure` / `grain` never re-runs WASM or reallocates intermediate textures.
-  - **Imported Media Editing**: Stateless, zero runtime capability dependencies (`capabilities: []`).
+  - **Imported Media Editing**: Stateless, no runtime inputs (`runtimeInputs` omitted).
 - **Spatial scale & memory**:
   - Physical scale is anchored to a 35mm short edge (`pixel_size_um = 24000 / min(w, h)`) so halation, DIR diffusion, and grain match across orientations and resolutions; wide images > 4096 px uniformly clamp stride to preserve isotropic blur.
-  - Both halation and DIR grids enforce `stride >= 2` (with max grid σ `4.0` / radius `12` in `film_plan`, preserving full `3.0σ` support without truncation), keeping peak internal full-resolution intermediates strictly at 2× `rgba16float` (`temp.raw` and `temp.log_raw` overlap in Step 5). Full-resolution `expose`, `develop_log`, and `finish` steps declare `reads: "pixel"` to allow tiled execution on high-resolution photos.
+  - Both halation and DIR grids enforce `stride >= 2` (with max grid σ `4.0` / radius `12` in `film_plan`, preserving full `3.0σ` support without truncation), keeping peak internal full-resolution intermediates strictly at 2× `rgba16float` (`temp.raw` and `temp.log_raw` overlap in Step 5). The current plans run on the full image. Before enabling tiling, write to tile-local coordinates in the affected steps and verify pixel equality with the full image.
 - **Documented differences from upstream Python**:
   - Disables global image `auto_exposure`, scan `unsharp_mask`, and random `glare` for deterministic, flicker-free viewfinder & video rendering.
   - `exposure` applies direct pre-exposure EV compensation without darkroom enlarger auto-compensation (`enlarger.print_exposure_compensation = False`), matching camera user intuition.

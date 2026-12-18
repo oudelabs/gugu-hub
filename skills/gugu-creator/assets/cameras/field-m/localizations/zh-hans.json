@@ -1,0 +1,6 @@
+{
+  "camera.description": "双拨盘手动控制与公共配方",
+  "camera.guide": "旋转左盘调白平衡，右盘调曝光补偿。点 M 改调 ISO 和快门，收起保留手动曝光。点 AUTO 回自动曝光。双击表盘复位。",
+  "camera.title": "FIELD M",
+  "layer.hide": "收起"
+}

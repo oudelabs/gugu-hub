@@ -26,7 +26,7 @@ def default_g4_include() -> Path:
     return HERE
 
 NODE_ID = "ai.oudelabs.node.crt"
-VERSION = "1.0.1"
+VERSION = "2.0.0"
 PROGRAMS = {
     "crt_raster": [],
     "crt_screen": ["amount", "curvature", "mask"],
@@ -131,7 +131,7 @@ def main() -> None:
            for name, names in PROGRAMS.items()},
     }
     definition = {
-        "type": "ai.oude.node", "abi": 1, "id": NODE_ID, "version": VERSION,
+        "type": "ai.oude.node", "g4Level": 2, "id": NODE_ID, "version": VERSION,
         "category": "creative", "author": {"name": "OUDE"}, "defaultLanguage": "en",
         "title": "node.title", "description": "node.description",
         "localizations": loc_map,
@@ -139,7 +139,7 @@ def main() -> None:
                        slider("density", 240, 120, 420, step=1, kind="integer", description=True),
                        slider("curvature", 0.35, 0, 1),
                        slider("mask", 0.6, 0, 1)],
-        "passthroughWhenZero": ["amount"],
+        "bypassWhen": {"amount": 0},
         "programs": programs,
         "execution": {"crt": {
             "prepare": {"program": "prepare_raster"},
@@ -149,10 +149,13 @@ def main() -> None:
                 {"program": "crt_screen", "inputs": ["input", "temp.raster"], "output": "output", "reads": "pixel"},
             ],
         }},
-        "variants": {
-            "photo": {"plan": "crt", "capabilities": [], "hdr": "discard"},
-            "preview": {"plan": "crt", "capabilities": []},
-            "video": {"plan": "crt", "capabilities": []},
+        "kind": "processing",
+        "definition": {
+            "variants": {
+                "photo": {"plan": "crt", "hdr": "discard"},
+                "preview": {"plan": "crt"},
+                "video": {"plan": "crt"},
+            },
         },
         "colorDomain": {"input": "display", "output": "display"},
         "cover": "media/cover.jpg", "license": "licenses/license.txt",

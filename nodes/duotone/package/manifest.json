@@ -1,8 +1,8 @@
 {
   "type": "ai.oude.node",
-  "abi": 1,
+  "g4Level": 2,
   "id": "ai.oudelabs.node.duotone",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "category": "adjust",
   "author": {
     "name": "OUDE"
@@ -81,9 +81,6 @@
       }
     }
   ],
-  "passthroughWhenZero": [
-    "amount"
-  ],
   "programs": {
     "duotone": {
       "type": "wgsl",
@@ -110,25 +107,28 @@
       ]
     }
   },
-  "variants": {
-    "photo": {
-      "plan": "main",
-      "capabilities": [],
-      "hdr": "discard"
-    },
-    "preview": {
-      "plan": "main",
-      "capabilities": []
-    },
-    "video": {
-      "plan": "main",
-      "capabilities": []
-    }
-  },
   "colorDomain": {
     "input": "display",
     "output": "display"
   },
   "cover": "media/cover.jpg",
-  "license": "licenses/license.txt"
+  "license": "licenses/license.txt",
+  "kind": "processing",
+  "definition": {
+    "variants": {
+      "photo": {
+        "plan": "main",
+        "hdr": "discard"
+      },
+      "preview": {
+        "plan": "main"
+      },
+      "video": {
+        "plan": "main"
+      }
+    }
+  },
+  "bypassWhen": {
+    "amount": 0
+  }
 }

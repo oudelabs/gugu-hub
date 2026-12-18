@@ -2,12 +2,15 @@
 
 [English](LICENSE.md) · 简体中文
 
-版本：2026-12-03。本仓库由 OUDE（杭州偶得网络科技有限公司，以下简称 OUDE）发布，Copyright (c) 2026 杭州偶得网络科技有限公司。各部分适用以下许可：
+版本：2026-12-18。本仓库由 OUDE（杭州偶得网络科技有限公司，以下简称 OUDE）发布，Copyright (c) 2026 杭州偶得网络科技有限公司。各部分适用以下许可：
 
 | 内容 | 许可 |
 | --- | --- |
+| `skills/gugu-creator/references/camera.schema.json`、`skills/gugu-creator/assets/cameras/` 下的相机清单、机身声明及机身本地化文案 | MIT |
+| `skills/gugu-creator/assets/cameras/` 下的插画、封面、自制音效与配方 | OUDE 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。MMS 03 的快门采样由 LamaMakesMusic 以 CC0 提供。保留各相机与配方中的署名及许可。 |
+| `skills/gugu-creator/scripts/camera_*.py`、`skills/gugu-creator/scripts/camera_page.swift` 及 `skills/gugu-creator/references/camera-body-rules.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 | `CONTRIBUTING.md`、`SECURITY.md`、`README.md`、本文件及这些文档的语言版本，以及 `skills/gugu-creator/` 的说明、工作流、[独立分发许可](skills/gugu-creator/LICENSE.zh-CN.md)与规范文档快照 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `skills/gugu-creator/scripts/preview_g4.py`、`recipes/*/build.py`、根目录的 `.gitignore`、`.github/workflows/`、`.github/scripts/prepare_audit.py`、`.github/generated.json`，以及 `skills/gugu-creator/references/` 中的 ABI 接口文件与清单（`g4-abi-1.wgsl`、`g4_node.h`、`source-manifest.json`） | MIT，全文见下文 |
+| `skills/gugu-creator/scripts/preview_g4.py`、`recipes/*/build.py`、根目录的 `.gitignore`、`.github/workflows/`、`.github/scripts/prepare_audit.py`、`.github/generated.json`，以及 `skills/gugu-creator/references/` 中的 ABI 接口文件与清单（`g4-abi-1.wgsl`、`g4-abi-2.wgsl`、`g4-gradient-mask.wgsl`、`g4_node.h`、`source-manifest.json`） | MIT，全文见下文 |
 | `skills/gugu-creator/scripts/` 中的 `g4_check.py`、`pack_g4.py`、`serve_import_qr.py` 与 `.github/scripts/audit_repo.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0)。Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司 |
 | `nodes/spektranode/` | 源码为 [GPL-3.0-only](nodes/spektranode/LICENSE)，烘焙光谱胶卷与相纸数据为 [CC BY-SA 4.0](nodes/spektranode/SPEKTRAFILM_LICENSE.txt)（源自 Andrea Volpato / Spektrafilm）；详见该目录 `README.md` 与许可文件 |
 | `nodes/duotone/`、`nodes/pixelate/`、`nodes/emboss/`、`nodes/crt/` | 源码均为 MIT（见各自目录 `LICENSE`；`crt` 扫描线与荧光栅格模型参考 Timothy Lottes 公有领域 `crt-lottes.glsl`） |
@@ -27,7 +30,7 @@ GUGU 和 GUGU Hub 的名称与标识不在以上任何许可范围内。可以�
 
 ## 格式来源与署名
 
-如果你的产品公开支持 GUGU 文件（`.g4n`、`.g4r`、`.g4o`）的读写、转换或预览，请在功能说明或关于页注明「兼容 [GUGU](https://gugu.cam) 文件格式」。
+如果你的产品公开支持 GUGU 文件（`.g4n`、`.g4r`、`.g4o`、`.g4c`）的读写、转换或预览，请在功能说明或关于页注明「兼容 [GUGU](https://gugu.cam) 文件格式」。
 
 如果你基于 GUGU 文件格式修改并发布自己的格式，即使使用新名称，也请注明「本格式参考了 [GUGU](https://gugu.cam) 的文件格式规范」。
 

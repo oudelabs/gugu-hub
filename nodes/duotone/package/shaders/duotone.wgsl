@@ -7,13 +7,13 @@
 // Binding layout (see the node runtime interface, Bindings):
 //   @group(0) @binding(0) frame: G4Frame (defined by the ABI layout)
 //   @group(0) @binding(1) params: [amount, contrast, shadow.rgba (4), highlight.rgba (4)]
-//   @group(0) @binding(2) outputTexture: premultiplied linear Rec.2020 RGBA Float32
+//   @group(0) @binding(2) outputTexture: premultiplied linear Rec.2020 RGBA16Float storage, f32 arithmetic
 //   @group(1) @binding(0) regions: array<G4Region>
-//   @group(1) @binding(1) inputTexture: premultiplied linear Rec.2020 RGBA Float32
+//   @group(1) @binding(1) inputTexture: premultiplied linear Rec.2020 RGBA16Float storage, f32 arithmetic
 
 @group(0) @binding(0) var<uniform> frame: G4Frame;
 @group(0) @binding(1) var<storage, read> params: array<f32>;
-@group(0) @binding(2) var outputTexture: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var outputTexture: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(0) var<storage, read> regions: array<G4Region>;
 @group(1) @binding(1) var inputTexture: texture_2d<f32>;
 

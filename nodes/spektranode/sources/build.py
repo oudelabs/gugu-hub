@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE))
 from bake import STOCKS  # noqa: E402
 
 NODE_ID = "ai.oudelabs.node.spektranode"
-VERSION = "1.0.1"
+VERSION = "2.0.0"
 SHADERS = HERE / "shaders"
 
 
@@ -221,7 +221,7 @@ def build_definition_and_sources(layout_path: Path):
             "parameters": ["film", "grain", p("px_um"), "stocks"],
         }
         sources["finish" + suf] = load_wgsl(
-            "finish", with_common=True, replacements={"__ENTRY__": "finish" + suf}, out_format="rgba32float"
+            "finish", with_common=True, replacements={"__ENTRY__": "finish" + suf}
         )
 
     for name, src in sorted(sources.items()):
@@ -229,7 +229,7 @@ def build_definition_and_sources(layout_path: Path):
 
     definition = {
         "type": "ai.oude.node",
-        "abi": 1,
+        "g4Level": 2,
         "id": NODE_ID,
         "version": VERSION,
         "category": "film",
@@ -270,10 +270,13 @@ def build_definition_and_sources(layout_path: Path):
             "film_plan": build_plan(realtime=False),
             "realtime_plan": build_plan(realtime=True),
         },
-        "variants": {
-            "photo": {"plan": "film_plan", "capabilities": [], "hdr": "discard"},
-            "video": {"plan": "film_plan", "capabilities": []},
-            "preview": {"plan": "realtime_plan", "capabilities": []},
+        "kind": "processing",
+        "definition": {
+            "variants": {
+                "photo": {"plan": "film_plan", "hdr": "discard"},
+                "video": {"plan": "film_plan"},
+                "preview": {"plan": "realtime_plan"},
+            },
         },
         "cover": "media/cover.jpg",
         "license": "licenses/license.txt",

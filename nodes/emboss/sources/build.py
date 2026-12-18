@@ -26,7 +26,7 @@ def default_g4_include() -> Path:
     return HERE
 
 NODE_ID = "ai.oudelabs.node.emboss"
-VERSION = "1.0.1"
+VERSION = "2.0.0"
 GRID = ["grid_width", "grid_height"]
 PROGRAMS = {
     "em_height": [],
@@ -130,7 +130,7 @@ def main() -> None:
            for name, names in PROGRAMS.items()},
     }
     definition = {
-        "type": "ai.oude.node", "abi": 1, "id": NODE_ID, "version": VERSION,
+        "type": "ai.oude.node", "g4Level": 2, "id": NODE_ID, "version": VERSION,
         "category": "creative", "author": {"name": "OUDE"}, "defaultLanguage": "en",
         "title": "node.title", "description": "node.description",
         "localizations": loc_map,
@@ -157,10 +157,13 @@ def main() -> None:
                 {"program": "em_shade", "inputs": ["input", "temp.slope"], "output": "output", "reads": "pixel"},
             ],
         }},
-        "variants": {
-            "photo": {"plan": "emboss", "capabilities": [], "hdr": "discard"},
-            "preview": {"plan": "emboss", "capabilities": []},
-            "video": {"plan": "emboss", "capabilities": []},
+        "kind": "processing",
+        "definition": {
+            "variants": {
+                "photo": {"plan": "emboss", "hdr": "discard"},
+                "preview": {"plan": "emboss"},
+                "video": {"plan": "emboss"},
+            },
         },
         "colorDomain": {"input": "display", "output": "display"},
         "cover": "media/cover.jpg", "license": "licenses/license.txt",

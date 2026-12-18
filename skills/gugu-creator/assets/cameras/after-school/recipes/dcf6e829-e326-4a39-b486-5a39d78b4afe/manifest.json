@@ -1,0 +1,173 @@
+{
+  "category": "color",
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "zh-Hans",
+  "description": "about",
+  "files": {
+    "licenses/cover.txt": {
+      "bytes": 262,
+      "sha256": "8962f07325638437fabe79192abe3403c1df0f56fb7a581c7f359c668fdcf041"
+    },
+    "licenses/license.txt": {
+      "bytes": 161,
+      "sha256": "077a2e3ca3d1f6565cac5f55334d28dcd2e08be2ed048488bea446dcd2396f7f"
+    },
+    "localizations/en.json": {
+      "bytes": 120,
+      "sha256": "a6641038bce141585632dd4a78b0af446852d78ee235956c9c63f83376f165b3"
+    },
+    "localizations/zh-hans.json": {
+      "bytes": 124,
+      "sha256": "ba4a6b566e7d12de11c12dea6da8b4ad774e5d8ab980f89bb51fd9bb656580ed"
+    },
+    "media/cover.jpg": {
+      "bytes": 247439,
+      "sha256": "c4e8e9282e31bcb202ae35edcfc4f67b775de33430e3af6ce550abce4ded8f55"
+    }
+  },
+  "g4Level": 2,
+  "id": "dcf6e829-e326-4a39-b486-5a39d78b4afe",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "nodes": [
+    {
+      "id": "dusk",
+      "node": {
+        "id": "ai.oude.node.curve",
+        "version": "1.0.1"
+      },
+      "parameters": {
+        "blue": [
+          [
+            0,
+            0.132
+          ],
+          [
+            0.21,
+            0.322
+          ],
+          [
+            0.46,
+            0.533
+          ],
+          [
+            0.74,
+            0.763
+          ],
+          [
+            1,
+            0.952
+          ]
+        ],
+        "channel": "rgb",
+        "green": [
+          [
+            0,
+            0.028
+          ],
+          [
+            0.22,
+            0.195
+          ],
+          [
+            0.54,
+            0.512
+          ],
+          [
+            0.84,
+            0.811
+          ],
+          [
+            1,
+            0.973
+          ]
+        ],
+        "red": [
+          [
+            0,
+            0.049
+          ],
+          [
+            0.21,
+            0.232
+          ],
+          [
+            0.5,
+            0.563
+          ],
+          [
+            0.81,
+            0.863
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "rgb": [
+          [
+            0,
+            0.024
+          ],
+          [
+            0.23,
+            0.216
+          ],
+          [
+            0.56,
+            0.588
+          ],
+          [
+            0.86,
+            0.889
+          ],
+          [
+            1,
+            0.993
+          ]
+        ]
+      }
+    },
+    {
+      "id": "haze",
+      "node": {
+        "id": "ai.oude.node.soft-glow",
+        "version": "1.1.0"
+      },
+      "parameters": {
+        "density": "quarter",
+        "filter": "glimmerglass"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "main",
+      "nodes": [
+        "dusk",
+        "haze"
+      ]
+    }
+  ],
+  "seed": 1703,
+  "title": "name",
+  "type": "ai.oude.recipe",
+  "uses": {
+    "motionPhoto": {
+      "enabled": true,
+      "route": "main"
+    },
+    "photo": {
+      "enabled": true,
+      "route": "main"
+    },
+    "video": {
+      "enabled": true,
+      "route": "main"
+    }
+  },
+  "version": 1
+}

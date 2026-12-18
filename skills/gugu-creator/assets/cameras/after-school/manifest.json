@@ -1,0 +1,73 @@
+{
+  "body": {
+    "gestureGuide": "guide",
+    "haptics": {
+      "selectionChanged": "selection"
+    },
+    "indicators": {
+      "motionPhotoWaiting": "body",
+      "videoTransition": "body"
+    },
+    "layout": "body/layout.json",
+    "page": "body/page.json",
+    "sounds": {
+      "focusConfirmed": "body/audio/blink.wav",
+      "presenting": "body/audio/cut.wav"
+    },
+    "stages": {
+      "dismissing": {
+        "durationMs": 290
+      },
+      "holding": {
+        "autoDismissMs": 650,
+        "playback": "still",
+        "returnMs": 140,
+        "threshold": 14,
+        "thumbnail": "onDismissal",
+        "until": "dragRelease"
+      },
+      "preparing": {
+        "minimumMs": 0
+      },
+      "presenting": {
+        "durationMs": 235
+      }
+    },
+    "theme": {
+      "accent": "B42160",
+      "background": "CBC2E7",
+      "divider": "AA9CCB",
+      "primary": "302441",
+      "secondary": "54446D",
+      "surface": "EFE9FF"
+    }
+  },
+  "cameraLevel": 1,
+  "captureModes": [
+    "photo",
+    "motionPhoto",
+    "video"
+  ],
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "zh-Hans",
+  "description": "about",
+  "fixedFraming": "4:3",
+  "id": "a4902e78-d834-4dd7-8b8f-2a476d633d2f",
+  "lensPolicy": "physical",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "photoCycleMs": 1000,
+  "recipes": [
+    {
+      "digest": "68097c6f1cab2fe66aee84c3a889caecd9cf6efd36b3e5a03d9eb578f180e654",
+      "id": "dcf6e829-e326-4a39-b486-5a39d78b4afe",
+      "version": 1
+    }
+  ],
+  "title": "name",
+  "type": "ai.oude.camera",
+  "version": 1
+}

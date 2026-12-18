@@ -1,0 +1,888 @@
+{
+  "height": 754,
+  "layers": [
+    {
+      "frame": [
+        0,
+        0,
+        390,
+        754
+      ],
+      "id": "shell",
+      "region": "sheet",
+      "source": "body/art/shell.png",
+      "type": "image"
+    },
+    {
+      "allowLock": true,
+      "focusMarker": {
+        "height": 82,
+        "layers": [
+          {
+            "frame": [
+              0,
+              0,
+              82,
+              82
+            ],
+            "id": "focus",
+            "source": "body/art/focus.png",
+            "type": "image"
+          }
+        ],
+        "width": 82
+      },
+      "frame": [
+        15,
+        59,
+        360,
+        480
+      ],
+      "id": "finder",
+      "radius": 9,
+      "region": "sheet",
+      "type": "finder",
+      "upright": true
+    },
+    {
+      "frame": [
+        15,
+        59,
+        360,
+        480
+      ],
+      "id": "gate",
+      "onFinder": "finder",
+      "pin": "fill",
+      "radius": 9,
+      "source": "body/art/gate.png",
+      "type": "image"
+    },
+    {
+      "children": {
+        "height": 27,
+        "layers": [
+          {
+            "fill": "EFFF96",
+            "frame": [
+              0,
+              0,
+              79,
+              27
+            ],
+            "id": "paper",
+            "radius": 3,
+            "stroke": "primary",
+            "strokeWidth": 2,
+            "type": "shape"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              6,
+              0,
+              32,
+              27
+            ],
+            "id": "cut",
+            "size": 13,
+            "text": "CUT",
+            "type": "text"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              37,
+              0,
+              36,
+              27
+            ],
+            "id": "count",
+            "read": "counter",
+            "size": 14,
+            "type": "text"
+          }
+        ],
+        "width": 79
+      },
+      "frame": [
+        27,
+        71,
+        79,
+        27
+      ],
+      "id": "tag",
+      "region": "sheet",
+      "rotation": -5,
+      "shadow": 1,
+      "type": "group"
+    },
+    {
+      "frame": [
+        286,
+        449,
+        88,
+        88
+      ],
+      "id": "sleep",
+      "region": "sheet",
+      "rotation": 12,
+      "shadow": 1,
+      "source": "body/art/sleep.png",
+      "type": "image",
+      "when": {
+        "not": {
+          "host": "focusLocked"
+        }
+      }
+    },
+    {
+      "frame": [
+        286,
+        449,
+        88,
+        88
+      ],
+      "id": "awake",
+      "region": "sheet",
+      "rotation": 12,
+      "shadow": 1,
+      "source": "body/art/awake.png",
+      "type": "image",
+      "when": {
+        "host": "focusLocked"
+      }
+    },
+    {
+      "color": "F4FF91",
+      "font": "bold",
+      "frame": [
+        273,
+        452,
+        32,
+        32
+      ],
+      "id": "twinkle",
+      "motion": {
+        "durationMs": 1960,
+        "kind": "pulse",
+        "minOpacity": 0.22,
+        "reducedOpacity": 0.8
+      },
+      "region": "sheet",
+      "size": 25,
+      "text": "✦",
+      "type": "text"
+    },
+    {
+      "color": "FFFFFF",
+      "font": "bold",
+      "frame": [
+        266,
+        422,
+        36,
+        36
+      ],
+      "id": "flash",
+      "region": "sheet",
+      "size": 30,
+      "text": "✦",
+      "type": "text",
+      "when": {
+        "host": "shutterPulse"
+      }
+    },
+    {
+      "color": "primary",
+      "font": "bold",
+      "frame": [
+        12,
+        9,
+        94,
+        42
+      ],
+      "id": "title",
+      "localizedText": "logo",
+      "region": "sheet",
+      "rotation": -4,
+      "size": 19,
+      "type": "text"
+    },
+    {
+      "frame": [
+        327,
+        4,
+        52,
+        52
+      ],
+      "id": "gear",
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "settings"
+        }
+      },
+      "region": "sheet",
+      "source": "body/art/gear.png",
+      "type": "image",
+      "upright": true
+    },
+    {
+      "color": "E6FF9D",
+      "font": "mono",
+      "frame": [
+        148,
+        14,
+        94,
+        30
+      ],
+      "id": "time",
+      "region": "sheet",
+      "size": 17,
+      "text": "17:03",
+      "tracking": 2,
+      "type": "text",
+      "when": {
+        "all": [
+          {
+            "phase": [
+              "idle",
+              "betweenSegments",
+              "failed"
+            ]
+          },
+          {
+            "not": {
+              "host": "configuring"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "color": "FFCFEC",
+      "font": "bold",
+      "frame": [
+        148,
+        14,
+        94,
+        30
+      ],
+      "id": "change",
+      "localizedText": "switching",
+      "motion": {
+        "durationMs": 800,
+        "kind": "pulse",
+        "minOpacity": 0.22,
+        "reducedOpacity": 0.8
+      },
+      "region": "sheet",
+      "size": 14,
+      "type": "text",
+      "when": {
+        "all": [
+          {
+            "phase": [
+              "idle",
+              "betweenSegments",
+              "failed"
+            ]
+          },
+          {
+            "host": "configuring"
+          }
+        ]
+      }
+    },
+    {
+      "color": "EEFF9C",
+      "font": "bold",
+      "frame": [
+        148,
+        14,
+        94,
+        30
+      ],
+      "id": "waiting",
+      "localizedText": "waiting",
+      "region": "sheet",
+      "size": 14,
+      "type": "text",
+      "when": {
+        "phase": [
+          "waiting"
+        ]
+      }
+    },
+    {
+      "color": "EEFF9C",
+      "font": "bold",
+      "frame": [
+        148,
+        14,
+        94,
+        30
+      ],
+      "id": "capturing",
+      "localizedText": "capturing",
+      "region": "sheet",
+      "size": 14,
+      "type": "text",
+      "when": {
+        "phase": [
+          "capturing"
+        ]
+      }
+    },
+    {
+      "color": "EEFF9C",
+      "font": "bold",
+      "frame": [
+        148,
+        14,
+        94,
+        30
+      ],
+      "id": "finishing",
+      "localizedText": "finishing",
+      "region": "sheet",
+      "size": 14,
+      "type": "text",
+      "when": {
+        "phase": [
+          "finishing"
+        ]
+      }
+    },
+    {
+      "color": "EEFF9C",
+      "font": "mono",
+      "frame": [
+        148,
+        14,
+        94,
+        30
+      ],
+      "id": "timer",
+      "read": "countdown",
+      "region": "sheet",
+      "size": 16,
+      "type": "text",
+      "when": {
+        "phase": [
+          "countdown"
+        ]
+      }
+    },
+    {
+      "fill": "FF5477",
+      "frame": [
+        156,
+        24,
+        10,
+        10
+      ],
+      "id": "recDot",
+      "motion": {
+        "durationMs": 1200,
+        "kind": "pulse",
+        "minOpacity": 0.22,
+        "reducedOpacity": 0.8
+      },
+      "radius": 5,
+      "region": "sheet",
+      "type": "shape",
+      "when": {
+        "phase": [
+          "recording"
+        ]
+      }
+    },
+    {
+      "color": "FFF6FE",
+      "font": "mono",
+      "frame": [
+        170,
+        14,
+        68,
+        30
+      ],
+      "id": "elapsed",
+      "read": "elapsed",
+      "region": "sheet",
+      "size": 17,
+      "type": "text",
+      "when": {
+        "phase": [
+          "recording"
+        ]
+      }
+    },
+    {
+      "frame": [
+        100,
+        540,
+        272,
+        48
+      ],
+      "id": "optics",
+      "item": {
+        "height": 48,
+        "layers": [
+          {
+            "fill": "302441",
+            "frame": [
+              10,
+              7,
+              62,
+              33
+            ],
+            "id": "lensOn",
+            "radius": 16,
+            "type": "shape",
+            "when": {
+              "item": "selected"
+            }
+          },
+          {
+            "color": "primary",
+            "font": "bold",
+            "frame": [
+              0,
+              0,
+              82,
+              47
+            ],
+            "id": "lensOff",
+            "read": "itemTitle",
+            "size": 16,
+            "suffix": "×",
+            "type": "text",
+            "when": {
+              "not": {
+                "item": "selected"
+              }
+            }
+          },
+          {
+            "color": "EEFF92",
+            "font": "bold",
+            "frame": [
+              0,
+              0,
+              82,
+              47
+            ],
+            "id": "lensOnTitle",
+            "read": "itemTitle",
+            "size": 16,
+            "suffix": "×",
+            "type": "text",
+            "when": {
+              "item": "selected"
+            }
+          },
+          {
+            "fill": "F2FE96",
+            "frame": [
+              12,
+              5,
+              58,
+              37
+            ],
+            "id": "target",
+            "motion": {
+              "durationMs": 680,
+              "kind": "pulse",
+              "minOpacity": 0.22,
+              "reducedOpacity": 0.8
+            },
+            "radius": 18,
+            "type": "shape",
+            "when": {
+              "item": "pending"
+            }
+          },
+          {
+            "color": "primary",
+            "font": "bold",
+            "frame": [
+              0,
+              0,
+              82,
+              47
+            ],
+            "id": "targetTitle",
+            "read": "itemTitle",
+            "size": 16,
+            "suffix": "×",
+            "type": "text",
+            "when": {
+              "item": "pending"
+            }
+          }
+        ],
+        "width": 82
+      },
+      "region": "sheet",
+      "select": "release",
+      "source": "physicalLenses",
+      "type": "repeat"
+    },
+    {
+      "frame": [
+        27,
+        590,
+        336,
+        48
+      ],
+      "id": "modes",
+      "item": {
+        "height": 48,
+        "layers": [
+          {
+            "fill": "B29AFA",
+            "frame": [
+              1,
+              5,
+              110,
+              37
+            ],
+            "id": "chosen",
+            "radius": 18,
+            "stroke": "55416D",
+            "type": "shape",
+            "when": {
+              "item": "selected"
+            }
+          },
+          {
+            "color": "primary",
+            "font": "bold",
+            "frame": [
+              2,
+              0,
+              108,
+              47
+            ],
+            "id": "modeTitle",
+            "read": "itemTitle",
+            "size": 16,
+            "type": "text"
+          },
+          {
+            "fill": "B42160",
+            "frame": [
+              38,
+              38,
+              36,
+              4
+            ],
+            "id": "pending",
+            "motion": {
+              "durationMs": 680,
+              "kind": "pulse",
+              "minOpacity": 0.22,
+              "reducedOpacity": 0.8
+            },
+            "radius": 2,
+            "type": "shape",
+            "when": {
+              "item": "pending"
+            }
+          }
+        ],
+        "width": 112
+      },
+      "region": "sheet",
+      "select": "release",
+      "source": "modes",
+      "type": "repeat"
+    },
+    {
+      "children": {
+        "height": 78,
+        "layers": [
+          {
+            "fill": "FFFAEE",
+            "frame": [
+              1,
+              2,
+              71,
+              74
+            ],
+            "id": "card",
+            "radius": 2,
+            "stroke": "493258",
+            "type": "shape"
+          },
+          {
+            "fill": "A285C9",
+            "frame": [
+              6,
+              7,
+              61,
+              55
+            ],
+            "id": "base",
+            "radius": 0,
+            "type": "shape"
+          },
+          {
+            "color": "F4FF95",
+            "font": "bold",
+            "frame": [
+              6,
+              7,
+              61,
+              55
+            ],
+            "id": "blank",
+            "size": 28,
+            "text": "✦",
+            "type": "text"
+          },
+          {
+            "frame": [
+              6,
+              7,
+              61,
+              55
+            ],
+            "id": "latest",
+            "preview": "album",
+            "type": "image"
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              7,
+              62,
+              59,
+              13
+            ],
+            "id": "roll",
+            "size": 9,
+            "text": "MEMORY",
+            "type": "text"
+          }
+        ],
+        "width": 73
+      },
+      "frame": [
+        40,
+        655,
+        73,
+        78
+      ],
+      "id": "album",
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "album"
+        }
+      },
+      "region": "sheet",
+      "rotation": -8,
+      "shadow": 1,
+      "type": "group"
+    },
+    {
+      "frame": [
+        275,
+        658,
+        78,
+        76
+      ],
+      "id": "flip",
+      "interaction": {
+        "tap": {
+          "kind": "camera",
+          "op": "flip"
+        }
+      },
+      "region": "sheet",
+      "source": "body/art/flip.png",
+      "type": "image",
+      "upright": true
+    },
+    {
+      "children": {
+        "height": 102,
+        "layers": [
+          {
+            "frame": [
+              0,
+              0,
+              102,
+              102
+            ],
+            "id": "snap",
+            "source": "body/art/snap.png",
+            "type": "image"
+          },
+          {
+            "fill": "F04568",
+            "frame": [
+              11,
+              9,
+              80,
+              80
+            ],
+            "id": "red",
+            "radius": 40,
+            "type": "shape",
+            "when": {
+              "host": "stoppable"
+            }
+          },
+          {
+            "fill": "FFFFFF",
+            "frame": [
+              36,
+              34,
+              30,
+              30
+            ],
+            "id": "stop",
+            "radius": 6,
+            "type": "shape",
+            "when": {
+              "host": "stoppable"
+            }
+          }
+        ],
+        "width": 102
+      },
+      "frame": [
+        144,
+        644,
+        102,
+        102
+      ],
+      "id": "shutter",
+      "interaction": {
+        "tap": {
+          "kind": "shutter"
+        }
+      },
+      "region": "sheet",
+      "type": "group"
+    },
+    {
+      "bindings": [
+        {
+          "from": [
+            0,
+            1
+          ],
+          "property": "scale",
+          "source": {
+            "stage": "progress"
+          },
+          "to": [
+            0.68,
+            1
+          ]
+        },
+        {
+          "from": [
+            0,
+            1
+          ],
+          "property": "offsetY",
+          "source": {
+            "stage": "progress"
+          },
+          "to": [
+            -60,
+            0
+          ]
+        },
+        {
+          "from": [
+            0,
+            1
+          ],
+          "property": "rotation",
+          "source": {
+            "stage": "progress"
+          },
+          "to": [
+            11,
+            0
+          ]
+        },
+        {
+          "from": [
+            0,
+            0.28
+          ],
+          "property": "opacity",
+          "source": {
+            "stage": "progress"
+          },
+          "to": [
+            0,
+            1
+          ]
+        }
+      ],
+      "children": {
+        "height": 288,
+        "layers": [
+          {
+            "frame": [
+              0,
+              0,
+              216,
+              288
+            ],
+            "id": "capture",
+            "preview": "capture",
+            "type": "image"
+          }
+        ],
+        "width": 216
+      },
+      "frame": [
+        87,
+        147,
+        216,
+        288
+      ],
+      "id": "print",
+      "motion": {
+        "kind": "moveTo",
+        "target": "album"
+      },
+      "region": "sheet",
+      "rotation": -4,
+      "shadow": 6,
+      "stroke": "FFFBF3",
+      "strokeWidth": 5,
+      "type": "group",
+      "when": {
+        "all": [
+          {
+            "phase": [
+              "finishing"
+            ]
+          },
+          {
+            "stage": [
+              "preparing",
+              "presenting",
+              "holding",
+              "dismissing"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "width": 390
+}

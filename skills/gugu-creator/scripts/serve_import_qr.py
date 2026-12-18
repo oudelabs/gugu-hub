@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-PolyForm-Shield-1.0.0
 # Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司
-"""Serve one .g4n, .g4r, or .g4o over the LAN and generate a GUGU import QR code.
+"""Serve one .g4n, .g4r, .g4o, or .g4c over the LAN and generate a GUGU import QR code.
 
+Use --qr to import in GUGU and --download-qr for an optional direct file download.
 Serve only the selected file copied into a temporary directory. Press Ctrl+C to stop.
 Use qrencode or, on macOS, Swift with Core Image. The GUGU import URL carries the manifest.json SHA-256.
 The download QR code can be scanned with the system camera. Put the phone and computer on the same LAN.
 
-Example (leave the server running until the phone finishes importing):
+Run from the skill directory on a trusted network. Stop the server after importing.
   python3 scripts/serve_import_qr.py look.g4r --qr import.png --port 0 --open
-  # Run this script under skills/gugu-creator/scripts/ from the public repository root.
 """
 import argparse
 import hashlib
@@ -17,6 +17,7 @@ import http.server
 import ipaddress
 import math
 from pathlib import Path
+import secrets
 import shutil
 import socket
 import struct
@@ -28,6 +29,7 @@ import zipfile
 import zlib
 
 QR_SWIFT = """
+import Foundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import ImageIO
@@ -36,14 +38,14 @@ let arguments = CommandLine.arguments
 let filter = CIFilter.qrCodeGenerator()
 filter.message = Data(arguments[1].utf8)
 filter.correctionLevel = arguments[3]
-let grid = filter.outputImage!
+guard let grid = filter.outputImage else { exit(1) }
 let white = CIImage(color: CIColor.white).cropped(to: grid.extent.insetBy(dx: -4, dy: -4))
 let image = grid.composited(over: white).transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-let picture = CIContext().createCGImage(image, from: image.extent)!
-let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: arguments[2]) as CFURL,
-                                                  UTType.png.identifier as CFString, 1, nil)!
+guard let picture = CIContext(options: [.useSoftwareRenderer: true]).createCGImage(image, from: image.extent) else { exit(1) }
+guard let destination = CGImageDestinationCreateWithURL(URL(fileURLWithPath: arguments[2]) as CFURL,
+                                                  UTType.png.identifier as CFString, 1, nil) else { exit(1) }
 CGImageDestinationAddImage(destination, picture, nil)
-guard CGImageDestinationFinalize(destination) else { fatalError("Could not write the QR code") }
+guard CGImageDestinationFinalize(destination) else { exit(1) }
 """
 
 # Use a 32-segment hue wheel for the GUGU ring and diagonal mark. Segment centers start at 1.875 degrees.
@@ -349,7 +351,7 @@ def write_qr(message, path, *, logo=True):
 
 def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("package", type=Path, help="Input .g4n, .g4r, or .g4o package")
+    parser.add_argument("package", type=Path, help="Input .g4n, .g4r, .g4o, or .g4c package")
     parser.add_argument("--qr", type=Path, required=True, help="Write a QR code PNG with the GUGU mark by default")
     parser.add_argument("--download-qr", type=Path, help="Also write a direct download code for the system camera")
     parser.add_argument("--no-logo", action="store_true", help="Omit the GUGU mark from the import QR code")
@@ -362,8 +364,9 @@ def argument_parser():
 def serve(parser, args, scheme="gugu"):
     if args.open and sys.platform != "darwin":
         parser.error("--open requires macOS. View the --qr PNG directly on other platforms.")
-    if args.package.suffix.lower() not in (".g4n", ".g4r", ".g4o") or not args.package.is_file():
-        parser.error("Provide an existing .g4n, .g4r, or .g4o file.")
+    if args.package.suffix.lower() not in (".g4n", ".g4r", ".g4o", ".g4c") or not args.package.is_file():
+        parser.error("Provide an existing .g4n, .g4r, .g4o, or .g4c file.")
+    camera = args.package.suffix.lower() == ".g4c"
     paths = [path.resolve() for path in (args.qr, args.download_qr) if path is not None]
     if any(path.suffix.lower() != ".png" for path in paths) or len(set(paths)) != len(paths):
         parser.error("Each QR code requires a different .png output path.")
@@ -376,9 +379,18 @@ def serve(parser, args, scheme="gugu"):
     if not any(address in network for network in LAN_NETWORKS):
         parser.error("A private or link-local IPv4 address is required.")
     with tempfile.TemporaryDirectory() as directory:
-        name = "import" + args.package.suffix.lower()
+        name = secrets.token_hex(16) + args.package.suffix.lower()
         served = Path(directory) / name
+        if camera and args.package.stat().st_size > 528 << 20:
+            parser.error("Camera exceeds size limit")
         shutil.copyfile(args.package, served)
+        if camera:
+            folder = Path(__file__).resolve().parent
+            if not (folder / "camera_package.py").is_file():
+                folder = folder.parent / "skills/gugu-creator/scripts"
+            sys.path.insert(0, str(folder))
+            from camera_package import verify
+            verify(served, Path(directory))
         try:
             with zipfile.ZipFile(served) as archive:
                 info = archive.getinfo("manifest.json")

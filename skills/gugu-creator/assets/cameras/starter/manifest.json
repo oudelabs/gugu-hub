@@ -1,0 +1,30 @@
+{
+  "body": {
+    "page": "body/page.json",
+    "theme": {
+      "accent": "FFB44D",
+      "background": "13151A",
+      "divider": "464B53",
+      "primary": "FFFFFF",
+      "secondary": "C2C7D0",
+      "surface": "242931"
+    }
+  },
+  "cameraLevel": 1,
+  "captureModes": [
+    "photo"
+  ],
+  "cover": "media/cover.jpg",
+  "defaultLanguage": "zh-Hans",
+  "description": "camera.description",
+  "id": "b2035957-dff3-42dc-ac97-1f6e45d1847c",
+  "license": "licenses/license.txt",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "recipes": [],
+  "title": "camera.title",
+  "type": "ai.oude.camera",
+  "version": 1
+}

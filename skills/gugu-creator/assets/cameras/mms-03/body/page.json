@@ -1,0 +1,643 @@
+{
+  "height": 820,
+  "layers": [
+    {
+      "frame": [
+        -10,
+        0,
+        420,
+        840
+      ],
+      "id": "phone",
+      "region": "body",
+      "source": "body/images/flip/silver.png",
+      "type": "image"
+    },
+    {
+      "fill": "91E7FF",
+      "frame": [
+        292,
+        114,
+        9,
+        9
+      ],
+      "id": "led",
+      "region": "body",
+      "shape": "circle",
+      "type": "shape",
+      "when": {
+        "host": "shutterPulse"
+      }
+    },
+    {
+      "allowLock": true,
+      "focusMarker": {
+        "height": 52,
+        "layers": [
+          {
+            "frame": [
+              0,
+              0,
+              52,
+              52
+            ],
+            "id": "outline",
+            "radius": 12,
+            "stroke": "F38B2B",
+            "strokeWidth": 1.5,
+            "type": "shape"
+          },
+          {
+            "color": "accent",
+            "frame": [
+              15,
+              15,
+              22,
+              22
+            ],
+            "icon": "locked",
+            "id": "lock",
+            "shadow": 1,
+            "size": 13,
+            "type": "text",
+            "when": {
+              "host": "focusLocked"
+            }
+          }
+        ],
+        "width": 52
+      },
+      "frame": [
+        83,
+        147,
+        234,
+        312
+      ],
+      "id": "finder",
+      "radius": 3,
+      "region": "body",
+      "type": "finder",
+      "upright": true
+    },
+    {
+      "color": "accent",
+      "font": "mono",
+      "frame": [
+        68,
+        460,
+        77,
+        19
+      ],
+      "id": "film",
+      "read": "film",
+      "region": "body",
+      "size": 12,
+      "type": "text"
+    },
+    {
+      "color": "secondary",
+      "font": "mono",
+      "frame": [
+        155,
+        460,
+        90,
+        19
+      ],
+      "id": "type",
+      "region": "body",
+      "size": 11,
+      "text": "4 : 3",
+      "tracking": 1,
+      "type": "text"
+    },
+    {
+      "color": "secondary",
+      "font": "mono",
+      "frame": [
+        231,
+        460,
+        41,
+        19
+      ],
+      "id": "bias",
+      "region": "body",
+      "size": 11,
+      "text": "EV",
+      "type": "text"
+    },
+    {
+      "color": "accent",
+      "font": "mono",
+      "frame": [
+        261,
+        460,
+        66,
+        19
+      ],
+      "id": "ev",
+      "read": "ev",
+      "region": "body",
+      "size": 12,
+      "type": "text"
+    },
+    {
+      "children": {
+        "height": 56,
+        "layers": [
+          {
+            "color": "primary",
+            "frame": [
+              0,
+              0,
+              82,
+              56
+            ],
+            "icon": "album",
+            "id": "glyph",
+            "size": 21,
+            "type": "text",
+            "when": {
+              "not": {
+                "control": "pressed"
+              }
+            }
+          },
+          {
+            "color": "primary",
+            "frame": [
+              2,
+              3,
+              78,
+              54
+            ],
+            "icon": "album",
+            "id": "glyphDown",
+            "size": 21,
+            "type": "text",
+            "when": {
+              "control": "pressed"
+            }
+          }
+        ],
+        "width": 82
+      },
+      "frame": [
+        49,
+        545,
+        80,
+        56
+      ],
+      "id": "album",
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "album"
+        }
+      },
+      "region": "body",
+      "type": "group"
+    },
+    {
+      "children": {
+        "height": 56,
+        "layers": [
+          {
+            "color": "primary",
+            "frame": [
+              0,
+              0,
+              82,
+              56
+            ],
+            "icon": "settings",
+            "id": "glyph",
+            "size": 21,
+            "type": "text",
+            "when": {
+              "not": {
+                "control": "pressed"
+              }
+            }
+          },
+          {
+            "color": "primary",
+            "frame": [
+              2,
+              3,
+              78,
+              54
+            ],
+            "icon": "settings",
+            "id": "glyphDown",
+            "size": 21,
+            "type": "text",
+            "when": {
+              "control": "pressed"
+            }
+          }
+        ],
+        "width": 82
+      },
+      "frame": [
+        271,
+        545,
+        80,
+        56
+      ],
+      "id": "settings",
+      "interaction": {
+        "tap": {
+          "kind": "open",
+          "target": "settings"
+        }
+      },
+      "region": "body",
+      "type": "group"
+    },
+    {
+      "children": {
+        "height": 56,
+        "layers": [
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              0,
+              0,
+              82,
+              56
+            ],
+            "id": "glyph",
+            "readIcon": "flash",
+            "size": 21,
+            "type": "text",
+            "when": {
+              "not": {
+                "control": "pressed"
+              }
+            }
+          },
+          {
+            "color": "primary",
+            "font": "mono",
+            "frame": [
+              2,
+              3,
+              78,
+              54
+            ],
+            "id": "glyphDown",
+            "readIcon": "flash",
+            "size": 21,
+            "type": "text",
+            "when": {
+              "control": "pressed"
+            }
+          }
+        ],
+        "width": 82
+      },
+      "frame": [
+        49,
+        626,
+        80,
+        56
+      ],
+      "id": "flash",
+      "interaction": {
+        "holdMs": 500,
+        "longPress": {
+          "kind": "camera",
+          "op": "torch"
+        },
+        "tap": {
+          "kind": "camera",
+          "op": "flash"
+        }
+      },
+      "region": "body",
+      "type": "group"
+    },
+    {
+      "children": {
+        "height": 56,
+        "layers": [
+          {
+            "color": "accent",
+            "font": "mono",
+            "frame": [
+              0,
+              0,
+              82,
+              56
+            ],
+            "id": "factor",
+            "read": "zoom",
+            "size": 16,
+            "type": "text",
+            "when": {
+              "not": {
+                "control": "pressed"
+              }
+            }
+          },
+          {
+            "color": "accent",
+            "font": "mono",
+            "frame": [
+              2,
+              3,
+              78,
+              54
+            ],
+            "id": "factorDown",
+            "read": "zoom",
+            "size": 16,
+            "type": "text",
+            "when": {
+              "control": "pressed"
+            }
+          }
+        ],
+        "width": 82
+      },
+      "frame": [
+        271,
+        626,
+        80,
+        56
+      ],
+      "id": "lens",
+      "interaction": {
+        "drag": {
+          "axis": "vertical",
+          "param": "zoom",
+          "reversed": true,
+          "step": 1,
+          "threshold": 6
+        },
+        "tap": {
+          "kind": "open",
+          "target": "lenses"
+        }
+      },
+      "region": "body",
+      "type": "group"
+    },
+    {
+      "children": {
+        "height": 44,
+        "layers": [
+          {
+            "color": "primary",
+            "frame": [
+              0,
+              0,
+              54,
+              44
+            ],
+            "icon": "timer",
+            "id": "dial",
+            "size": 17,
+            "type": "text"
+          }
+        ],
+        "width": 54
+      },
+      "frame": [
+        173,
+        531,
+        54,
+        46
+      ],
+      "id": "timer",
+      "interaction": {
+        "tap": {
+          "kind": "menu",
+          "target": "timer"
+        }
+      },
+      "region": "body",
+      "type": "group"
+    },
+    {
+      "color": "primary",
+      "font": "mono",
+      "frame": [
+        0,
+        0,
+        62,
+        40
+      ],
+      "id": "seconds",
+      "inset": 4,
+      "onFinder": "finder",
+      "pin": "top",
+      "read": "timer",
+      "shadow": 3,
+      "size": 19,
+      "type": "text",
+      "when": {
+        "host": "timerSet"
+      }
+    },
+    {
+      "color": "primary",
+      "frame": [
+        175,
+        649,
+        50,
+        47
+      ],
+      "icon": "swapCamera",
+      "id": "flip",
+      "interaction": {
+        "tap": {
+          "kind": "camera",
+          "op": "flip"
+        }
+      },
+      "region": "body",
+      "size": 18,
+      "type": "text",
+      "upright": true,
+      "when": {
+        "host": "canFlip"
+      }
+    },
+    {
+      "color": "primary",
+      "frame": [
+        119,
+        589,
+        45,
+        48
+      ],
+      "id": "less",
+      "interaction": {
+        "tap": {
+          "kind": "param",
+          "op": "decrement",
+          "param": "ev"
+        }
+      },
+      "region": "body",
+      "size": 23,
+      "text": "−",
+      "type": "text"
+    },
+    {
+      "color": "primary",
+      "frame": [
+        236,
+        589,
+        45,
+        48
+      ],
+      "id": "more",
+      "interaction": {
+        "tap": {
+          "kind": "param",
+          "op": "increment",
+          "param": "ev"
+        }
+      },
+      "region": "body",
+      "size": 23,
+      "text": "+",
+      "type": "text"
+    },
+    {
+      "children": {
+        "height": 80,
+        "layers": [
+          {
+            "children": {
+              "height": 72,
+              "layers": [
+                {
+                  "frame": [
+                    -174,
+                    -577,
+                    420,
+                    840
+                  ],
+                  "id": "texture",
+                  "source": "body/images/flip/silver.png",
+                  "type": "image"
+                }
+              ],
+              "width": 72
+            },
+            "frame": [
+              0,
+              0,
+              80,
+              80
+            ],
+            "id": "jewel",
+            "radius": 40,
+            "type": "group"
+          },
+          {
+            "frame": [
+              3,
+              3,
+              74,
+              74
+            ],
+            "id": "down",
+            "shape": "circle",
+            "stroke": "91E7FF",
+            "strokeWidth": 3,
+            "type": "shape",
+            "when": {
+              "control": "pressed"
+            }
+          },
+          {
+            "fill": "FFFFFF",
+            "frame": [
+              23,
+              30,
+              34,
+              22
+            ],
+            "id": "camera",
+            "radius": 5,
+            "type": "shape"
+          },
+          {
+            "fill": "FFFFFF",
+            "frame": [
+              32,
+              26,
+              16,
+              8
+            ],
+            "id": "prism",
+            "radius": 2,
+            "type": "shape"
+          },
+          {
+            "fill": "00569E",
+            "frame": [
+              31,
+              32,
+              18,
+              18
+            ],
+            "id": "glass",
+            "shape": "circle",
+            "type": "shape"
+          },
+          {
+            "fill": "FFFFFF",
+            "frame": [
+              34,
+              35,
+              12,
+              12
+            ],
+            "id": "focus",
+            "shape": "circle",
+            "type": "shape"
+          },
+          {
+            "fill": "E33023",
+            "frame": [
+              27,
+              27,
+              26,
+              26
+            ],
+            "id": "stop",
+            "radius": 4,
+            "stroke": "FFFFFF",
+            "strokeWidth": 2,
+            "type": "shape",
+            "when": {
+              "host": "stoppable"
+            }
+          }
+        ],
+        "width": 80
+      },
+      "frame": [
+        164,
+        577,
+        72,
+        72
+      ],
+      "id": "release",
+      "interaction": {
+        "tap": {
+          "kind": "shutter"
+        }
+      },
+      "region": "body",
+      "type": "group"
+    }
+  ],
+  "width": 400
+}

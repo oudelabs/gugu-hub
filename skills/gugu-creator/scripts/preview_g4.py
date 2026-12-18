@@ -24,7 +24,9 @@
 Requires Python 3.11+ and a browser with WebGPU support (Chrome, Edge, or Safari 26+).
 The preview is served on loopback only. Inspect WGSL or WASM errors, tune parameters, and copy parameter JSON.
 Export metadata-free node covers at 640×480 or recipe covers at 1280×960. The preview has no built-in nodes,
-RAW development, or host analysis inputs. Verify final quality, frame rate, and all capture uses on a phone.
+RAW development, or live host analysis. Supply subject.bounds via --analysis FILE or <image>.analysis.json
+next to --image. Use the Mac runner's "subjects" field ([{"box": [x, y, w, h], "track": 1, "coverage": 0.2}],
+top-left origin). Without a sidecar the input is missing. Verify final quality, frame rate, and all capture uses on a phone.
 
 Examples (from the Skill directory):
   python3 scripts/preview_g4.py path/to/my-node.g4n
@@ -34,6 +36,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+
+import g4_check
 import http.server
 import json
 import mimetypes
@@ -110,16 +114,17 @@ def find_abi_wgsl(explicit: Path | None) -> Path:
     candidates = []
     parents = HERE.parents
     if len(parents) >= 1:
-        candidates.append(parents[0] / "references/g4-abi-1.wgsl")
-        candidates.append(parents[0] / "schemas/g4-abi-1.wgsl")
+        candidates.append(parents[0] / "references")
+        candidates.append(parents[0] / "schemas")
     if len(parents) >= 2:
-        candidates.append(parents[1] / "docs/g4-abi-1.wgsl")
+        candidates.append(parents[1] / "docs")
     if len(parents) >= 3:
-        candidates.append(parents[2] / "docs/g4-abi-1.wgsl")
-    for cand in candidates:
-        if cand.is_file():
-            return cand.resolve()
-    raise SystemExit("g4-abi-1.wgsl not found. Use --abi to specify its path.")
+        candidates.append(parents[2] / "docs")
+    for folder in candidates:
+        layout = folder / "g4-abi-2.wgsl"
+        if layout.is_file():
+            return layout.resolve()
+    raise SystemExit("g4-abi-2.wgsl not found. Use --abi to specify its path.")
 
 
 def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> dict:
@@ -337,7 +342,7 @@ def validate_prepare_wasm(data: bytes) -> None:
 class NodeSource:
     """Read a node package or draft directory, with timestamps for hot reload."""
 
-    def __init__(self, target: Path, abi_path: Path, image_path: Path | None):
+    def __init__(self, target: Path, abi_path: Path, image_path: Path | None, analysis_path: Path | None = None):
         if not target.exists():
             raise ValueError(f"Input path not found: {target}")
         self.target = target.resolve(strict=True)
@@ -345,6 +350,12 @@ class NodeSource:
         if image_path is not None and not image_path.is_file():
             raise ValueError(f"Initial test image not found: {image_path}")
         self.image_path = image_path.resolve(strict=True) if image_path else None
+        if analysis_path is None and self.image_path is not None:
+            sidecar = self.image_path.with_name(self.image_path.stem + ".analysis.json")
+            analysis_path = sidecar if sidecar.is_file() else None
+        if analysis_path is not None and not analysis_path.is_file():
+            raise ValueError(f"Analysis sidecar not found: {analysis_path}")
+        self.analysis_path = analysis_path.resolve(strict=True) if analysis_path else None
         self.is_dir = self.target.is_dir()
         if not self.is_dir and self.target.suffix.lower() != ".g4n":
             raise ValueError("Provide a .g4n or a node draft directory with manifest.json.")
@@ -371,7 +382,23 @@ class NodeSource:
                 hasher.update(f"{self.target.name}:{st.st_size}:{st.st_mtime_ns}".encode())
             except OSError:
                 pass
+        if self.analysis_path is not None:
+            try:
+                st = self.analysis_path.stat()
+                hasher.update(f"analysis:{st.st_size}:{st.st_mtime_ns}".encode())
+            except OSError:
+                pass
         return hasher.hexdigest()[:16]
+
+    def load_analysis(self) -> dict | None:
+        if self.analysis_path is None:
+            return None
+        if not self.analysis_path.exists():
+            return None
+        value = json.loads(read_preview_file(self.analysis_path))
+        if not isinstance(value, dict):
+            raise ValueError("The analysis sidecar must be a JSON object.")
+        return value
 
     def read_entry(self, rel: str) -> bytes:
         norm = Path(rel).as_posix().lstrip("/")
@@ -404,8 +431,11 @@ class NodeSource:
         manifest = json.loads(self.read_entry("manifest.json").decode("utf-8"))
         if not isinstance(manifest, dict) or manifest.get("type") != "ai.oude.node":
             raise ValueError(f"Preview requires a node (type=ai.oude.node). Found: {manifest.get('type') if isinstance(manifest, dict) else type(manifest).__name__}")
-        if type(manifest.get("abi")) is not int or manifest["abi"] != 1:
-            raise ValueError("Preview requires the node manifest to declare integer abi: 1")
+        # Source directories may omit the generated inventory.
+        manifest = g4_check.imaging_manifest({"files": {}, **manifest}, "manifest.json")
+        if "conversion" in manifest:
+            sources = ", ".join(g4_check.conversion_sources(manifest, "manifest.json"))
+            raise ValueError(f"Preview this conversion in the iOS workspace using a matching source ({sources}).")
         abi_text = read_preview_file(self.abi_path).decode("utf-8")
         localizations = {}
         for lang, path in (manifest.get("localizations") or {}).items():
@@ -434,12 +464,14 @@ class NodeSource:
             "isDirectory": self.is_dir,
             "fingerprint": self.fingerprint(),
             "abiWgsl": abi_text,
+            "abiName": self.abi_path.name,
             "abiLineCount": abi_text.count("\n") + 1,
             "manifest": manifest,
             "localizations": localizations,
             "shaders": shaders,
             "hasCover": has_cover,
             "hasInitialImage": self.image_path is not None,
+            "analysis": self.load_analysis(),
         }
 
 
@@ -572,6 +604,7 @@ canvas#gpuCanvas {
 }
 
 /* Split view divider with a 24px hit area, 1.5px rule, and centered handle */
+.split-hit[hidden] { display: none; }
 .split-hit {
   position: absolute; top: 0; bottom: 0; width: 24px;
   transform: translateX(-50%);
@@ -947,12 +980,12 @@ function f32ToF16(val) {
   if (exp === 255) return sign | 0x7c00 | (mant ? 1 : 0);
   exp = exp - 127 + 15;
   if (exp >= 31) return sign | 0x7c00;
-  if (exp <= 0) {
-    if (exp < -10) return sign;
-    mant = (mant | 0x00800000) >>> (1 - exp);
-    return sign | ((mant + 0x00001000) >>> 13);
-  }
-  return sign | ((exp << 10) + ((mant + 0x00001000) >>> 13));
+  if (exp < -10) return sign;
+  // Round once, including subnormals. Exact ties go to the even significand.
+  const shift = exp <= 0 ? 14 - exp : 13;
+  if (exp <= 0) mant |= 0x00800000;
+  const bias = (1 << (shift - 1)) - 1 + ((mant >>> shift) & 1);
+  return sign | ((Math.max(0, exp) << 10) + ((mant + bias) >>> shift));
 }
 function f32ArrayToF16(src, { rejectNonFinite = false } = {}) {
   const out = new Uint16Array(src.length);
@@ -994,10 +1027,10 @@ function rec2020ToHex(rgba) {
   return "#" + [r, g, b].map((v) => linearToSrgbByte(v).toString(16).padStart(2, "0")).join("");
 }
 
-// ---------- WGSL helpers for converting sRGB RGBA8 to premultiplied linear Rec.2020 rgba32float and displaying the result ----------
+// ---------- WGSL helpers for converting sRGB RGBA8 to premultiplied linear Rec.2020 rgba16float and displaying the result ----------
 const INGEST_WGSL = `
 @group(0) @binding(0) var srcTex: texture_2d<f32>;
-@group(0) @binding(1) var dstTex: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(1) var dstTex: texture_storage_2d<rgba16float, write>;
 
 fn srgb_to_lin(v: vec3<f32>) -> vec3<f32> {
   let lo = v / 12.92;
@@ -1072,6 +1105,7 @@ const DATA_FIXED_BYTES = {
   "device.rotationRate": 32, "device.attitude": 32, "face.landmarks": 3088, "face.mesh": 3104,
   "person.mask": 64, "foreground.mask": 64, "skin.mask": 64, "sky.mask": 64,
   "depth.map": 64, "motion.vectors": 64, "text.raster": 32, "recipe.input": 64, "recipe.rawExposure": 16,
+  "subject.bounds": 1040,
 };
 
 // Strip WGSL line comments and nested block comments.
@@ -1225,6 +1259,9 @@ let ingestPipeline, presentPipeline, presentUniformBuf, nearestSampler, linearSa
 let zeroTex2d, zeroTex16f;
 
 let descriptor = null;
+let inputAnalysis = null;
+let usesInitialAnalysis = false;
+let inputRevision = 0;
 let currentLang = "en";
 let currentVariant = "preview";
 let paramValues = {};
@@ -1238,8 +1275,8 @@ let compiledPrograms = new Map(); // progName -> { name, module, workgroupSize, 
 let shadersReady = false;
 let pipelineCache = new Map(); // cacheKey -> { pipeline, layouts }
 
-let inputTex = null; // rgba32float (Rec.2020 premul)
-let outputTex = null; // rgba32float
+let inputTex = null; // rgba16float (Rec.2020 premul)
+let outputTex = null; // rgba16float
 let inputW = 0, inputH = 0, outputW = 0, outputH = 0;
 
 let compareMode = "effect"; // "effect" | "split" | "original"
@@ -1331,6 +1368,7 @@ function isCompatibleSavedValue(param, val) {
   if (val === undefined || val === null) return false;
   if (param.type === "number" || param.type === "integer") {
     return typeof val === "number" && Number.isFinite(val)
+      && (param.type !== "integer" || Number.isInteger(val))
       && (param.min == null || val >= param.min) && (param.max == null || val <= param.max);
   }
   if (param.type === "boolean") return typeof val === "boolean";
@@ -1338,29 +1376,42 @@ function isCompatibleSavedValue(param, val) {
   if (param.type === "color") return Array.isArray(val) && val.length >= 4 && val.slice(0, 4).every(Number.isFinite);
   if (param.type === "point") return Array.isArray(val) && val.length >= 2 && val.slice(0, 2).every(Number.isFinite);
   if (param.type === "curve") return Array.isArray(val);
+  if (param.type === "material") return false;
   return true;
 }
 
-// The G4 visibility rule uses param.control.visibleWhen = { parameter: "<choiceId>", values: [...] }
-function isParamVisible(param) {
-  const cond = param.control?.visibleWhen;
-  if (!cond) return true;
-  const check = (c) => {
-    const cur = paramValues[c.parameter];
-    if (Array.isArray(c.values)) return c.values.includes(cur);
-    return true;
-  };
-  return Array.isArray(cond) ? cond.every(check) : check(cond);
+// Nodes are validated on load. Each of the two possible ancestor conditions must match.
+function isParamVisible(param, parameters) {
+  let current = param;
+  for (let depth = 0; current; depth++) {
+    const condition = current.control?.visibleWhen;
+    if (!condition) return true;
+    if (depth >= 2 || !condition.values.includes(paramValues[condition.parameter])) return false;
+    current = parameters.get(condition.parameter);
+  }
+  return false;
+}
+
+function includedMaterial(p) {
+  return p.included?.find((item) => item === paramValues[p.id]);
+}
+
+function hasBundledPhoto(p) {
+  if (includedMaterial(p)) return true;
+  return p.list ? Number.isInteger(p.default?.selected) : typeof p.default === "string" && p.default !== "unselected";
 }
 
 function isParamAtDefault(p) {
   const cur = paramValues[p.id];
   const def = defaultValueOf(p);
-  if (p.type === "material" && p.kind === "image") return !userPhotoFiles[p.id];
+  if (p.type === "material" && p.kind === "image") return !userPhotoFiles[p.id] && !includedMaterial(p);
   if (Array.isArray(def) && Array.isArray(cur)) {
     return def.length === cur.length && def.every((v, i) => Math.abs(Number(v) - Number(cur[i])) < 1e-4);
   }
   if (typeof def === "number" && typeof cur === "number") return Math.abs(def - cur) < 1e-6;
+  if (def && cur && typeof def === "object" && typeof cur === "object") {
+    return JSON.stringify(cur) === JSON.stringify(def);
+  }
   return cur === def;
 }
 
@@ -1383,13 +1434,14 @@ function buildParamsUI() {
   const panel = $("paramsPanel");
   panel.innerHTML = "";
   const params = descriptor.manifest.parameters || [];
+  const parameters = new Map(params.map((p) => [p.id, p]));
   const exportsPhotos = params.some((p) => p.type === "material" && p.kind === "image" && p.control && userPhotoFiles[p.id]);
   $("copyParamsBtn").textContent = exportsPhotos ? "Export parameters and overlays" : "Copy parameters";
   $("copyParamsBtn").title = exportsPhotos ? "Download params.json with selected overlays for packaging" : "Copy parameter JSON for packaging";
   let lastGroup = null;
   for (const p of params) {
     if (!p.control) continue;
-    if (!isParamVisible(p)) continue;
+    if (!isParamVisible(p, parameters)) continue;
     const grp = p.control.group || null;
     if (grp && grp !== lastGroup) {
       const gt = document.createElement("div");
@@ -1552,12 +1604,15 @@ function buildParamsUI() {
       btnRow.style.display = "flex"; btnRow.style.gap = "6px";
       const pick = document.createElement("button");
       pick.textContent = userPhotoFiles[p.id] ? "Change photo" : "Choose overlay";
+      pick.disabled = p.sources?.every((source) => source === "node")
+        || (p.list && p.default.items.length >= p.list.max);
       const clr = document.createElement("button");
       clr.className = "ghost";
-      clr.textContent = "Clear";
+      clr.textContent = hasBundledPhoto(p) ? "Restore default" : "Clear";
       const changing = pendingPhotoChanges.has(p.id);
-      clr.disabled = !userPhotoFiles[p.id] && !changing;
-      valSpan.textContent = changing ? "Processing" : userPhotoFiles[p.id] ? "Selected" : "Unselected";
+      clr.disabled = !userPhotoFiles[p.id] && !includedMaterial(p) && !changing;
+      valSpan.textContent = changing ? "Processing" : userPhotoFiles[p.id] ? "Selected"
+        : hasBundledPhoto(p) ? "Built-in" : "Unselected";
       pick.onclick = () => {
         const whenOpened = photoRevision;
         const fi = document.createElement("input");
@@ -1574,6 +1629,16 @@ function buildParamsUI() {
       valSpan.textContent = `(${p.type} uses its default in preview)`;
     }
 
+    if (p.included) {
+      const choices = document.createElement("select");
+      choices.add(new Option("Default", ""));
+      p.included.forEach((item, index) => choices.add(new Option(t(item.title), String(index))));
+      choices.selectedIndex = p.included.indexOf(includedMaterial(p)) + 1;
+      choices.disabled = pendingPhotoChanges.has(p.id);
+      choices.onchange = () => changeOverlayPhoto(p, null, p.included[choices.selectedIndex - 1]);
+      wrap.appendChild(choices);
+      if (p.kind === "lut3d") valSpan.textContent = t(includedMaterial(p)?.title) || "Default";
+    }
     if (p.control.description) {
       const d = document.createElement("div");
       d.className = "desc";
@@ -1588,7 +1653,7 @@ function buildParamsUI() {
   updateResetButtonState();
 }
 
-async function changeOverlayPhoto(spec, file) {
+async function changeOverlayPhoto(spec, file, included) {
   if (isReloading || resettingParams) return;
   const revision = ++photoRevision;
   pendingPhotoChanges.set(spec.id, revision);
@@ -1602,6 +1667,7 @@ async function changeOverlayPhoto(spec, file) {
     await waitIdle();
     if (!isCurrent()) return;
     userPhotoFiles[spec.id]?.tex16f.destroy();
+    paramValues[spec.id] = included || defaultValueOf(spec);
     if (selected) userPhotoFiles[spec.id] = selected;
     else delete userPhotoFiles[spec.id];
     selected = null;
@@ -1680,23 +1746,25 @@ async function uploadImageAsRgba16f(source) {
   return tex;
 }
 
-async function setInputImage(source, { closeBitmap = false } = {}) {
+async function setInputImage(source, { revision = ++inputRevision, initial = false } = {}) {
+  let tmpTex, nextInput;
   try {
     await waitIdle();
+    if (revision !== inputRevision) return false;
     const w = source.width, h = source.height;
     const maxDim = device.limits.maxTextureDimension2D;
     if (w > maxDim || h > maxDim) {
       throw new Error(`Test image ${w}×${h} exceeds the WebGPU texture limit ${maxDim}`);
     }
-    const tmpTex = device.createTexture({
+    tmpTex = device.createTexture({
       size: [w, h, 1],
       format: "rgba8unorm",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     });
     device.queue.copyExternalImageToTexture({ source }, { texture: tmpTex }, [w, h]);
-    const nextInput = device.createTexture({
+    nextInput = device.createTexture({
       size: [w, h, 1],
-      format: "rgba32float",
+      format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     const enc = device.createCommandEncoder();
@@ -1711,12 +1779,18 @@ async function setInputImage(source, { closeBitmap = false } = {}) {
     pass.end();
     device.queue.submit([enc.finish()]);
     await device.queue.onSubmittedWorkDone();
-    tmpTex.destroy();
+    await waitIdle();
+    if (revision !== inputRevision) return false;
 
     const prevInput = inputTex;
     if (outputTex && outputTex === prevInput) outputTex = null;
     if (prevInput) prevInput.destroy();
     inputTex = nextInput;
+    nextInput = null;
+    usesInitialAnalysis = initial;
+    const analysis = initial ? descriptor.analysis : null;
+    if (inputAnalysis && !analysis) log("warn", "The new image has no analysis. Cleared the previous subject bounds.");
+    inputAnalysis = analysis;
     inputW = w;
     inputH = h;
     zoomScale = null;
@@ -1724,8 +1798,22 @@ async function setInputImage(source, { closeBitmap = false } = {}) {
     panY = 0;
     $("dimLabel").textContent = `${inputW} × ${inputH}`;
     scheduleRender();
+    return true;
   } finally {
-    if (closeBitmap && typeof source.close === "function") source.close();
+    tmpTex?.destroy();
+    nextInput?.destroy();
+    source.close?.();
+  }
+}
+
+async function openInputFile(file) {
+  const revision = ++inputRevision;
+  try {
+    if (await setInputImage(await createImageBitmap(file), { revision })) {
+      log("info", `Opened test image: ${file.name} (${inputW}×${inputH})`);
+    }
+  } catch (err) {
+    if (revision === inputRevision) log("err", `Could not open test image: ${err.message || err}`);
   }
 }
 
@@ -1751,12 +1839,12 @@ async function compileAllShaders() {
     const errs = info.messages.filter((m) => m.type === "error");
     const warns = info.messages.filter((m) => m.type === "warning");
     for (const w of warns) {
-      const ln = w.lineNum > abiLines ? `shaders/${name}.wgsl:${w.lineNum - abiLines}` : `g4-abi-1.wgsl:${w.lineNum}`;
+      const ln = w.lineNum > abiLines ? `shaders/${name}.wgsl:${w.lineNum - abiLines}` : `${descriptor.abiName}:${w.lineNum}`;
       log("warn", `[${name}] ${ln}:${w.linePos} ${w.message}`);
     }
     if (errs.length) {
       const msgs = errs.map((e) => {
-        const ln = e.lineNum > abiLines ? `shaders/${name}.wgsl:${e.lineNum - abiLines}` : `g4-abi-1.wgsl:${e.lineNum}`;
+        const ln = e.lineNum > abiLines ? `shaders/${name}.wgsl:${e.lineNum - abiLines}` : `${descriptor.abiName}:${e.lineNum}`;
         return `${ln}:${e.linePos} ${e.message}`;
       });
       compiledPrograms.set(name, { name, error: msgs.join("\n") });
@@ -1819,7 +1907,7 @@ function encodeParamFloats(paramNames, preparedMap, dynamicOutputs, notes) {
       out.push(pts.length);
       for (let i = 0; i < 16; i++) out.push(pts[i]?.[0] ?? 0, pts[i]?.[1] ?? 0);
     } else if (spec.type === "material" && spec.runWhenUnselected) {
-      out.push(userPhotoFiles[name] ? 1.0 : 0.0);
+      out.push(userPhotoFiles[name] || hasBundledPhoto(spec) ? 1.0 : 0.0);
     }
   }
   const len = Math.max(4, out.length);
@@ -1909,9 +1997,15 @@ function resolveStrictInt(val, prepared, minVal, maxVal, label) {
 }
 
 async function resolveMaterialResource(spec, prepared) {
-  let ref = spec.default;
+  if (spec.kind === "image" && userPhotoFiles[spec.id]?.tex16f) {
+    return { type: "tex2d-filter", resource: userPhotoFiles[spec.id].tex16f };
+  }
+  let ref = includedMaterial(spec) || spec.default;
+  if (spec.list && ref && typeof ref === "object" && Array.isArray(ref.items)) {
+    // Material list (ABI 2): the preview binds the default selected entry; a user photo list behaves as one photo.
+    ref = ref.selected === null || ref.selected === undefined ? "unselected" : ref.items[ref.selected];
+  }
   if (ref === "unselected") {
-    if (userPhotoFiles[spec.id]?.tex16f) return { type: "tex2d-filter", resource: userPhotoFiles[spec.id].tex16f };
     return { type: "tex2d-filter", resource: zeroTex16f };
   }
   if (ref && typeof ref === "object" && Array.isArray(ref.items)) {
@@ -1997,7 +2091,7 @@ async function resolveMaterialResource(spec, prepared) {
   return item;
 }
 
-function previewData(semantic, notes) {
+function previewData(semantic, notes, cap) {
   const ab = new ArrayBuffer(DATA_FIXED_BYTES[semantic] || 0);
   const u32 = new Uint32Array(ab);
   const f32 = new Float32Array(ab);
@@ -2024,6 +2118,20 @@ function previewData(semantic, notes) {
     u32[13] = d.getDay() === 0 ? 7 : d.getDay();
   } else if (semantic === "recipe.input") {
     u32[0] = 1; f32[8] = 1; f32[13] = 1;
+  } else if (semantic === "subject.bounds") {
+    const subjects = inputAnalysis?.subjects;
+    if (!Array.isArray(subjects)) return null;
+    notes.add("subject.bounds comes from the analysis sidecar");
+    const list = subjects.filter((subject) => subject.track > 0 && Array.isArray(subject.box) && subject.box.length === 4)
+      .sort((a, b) => (b.coverage ?? 0) - (a.coverage ?? 0) || a.box[1] - b.box[1] || a.box[0] - b.box[0]
+        || a.box[2] - b.box[2] || a.box[3] - b.box[3])
+      .slice(0, Math.min(32, cap.maximumResults ?? 1));
+    u32[0] = 1; u32[1] = list.length;
+    list.forEach((subject, i) => {
+      const o = 4 + i * 8;
+      f32.set((subject.box || [0, 0, 0, 0]).slice(0, 4), o);
+      u32[o + 4] = subject.track >>> 0; f32[o + 5] = subject.coverage ?? 0;
+    });
   } else {
     return null;
   }
@@ -2036,7 +2144,7 @@ function makeDataBinding(semantic, payload) {
   device.queue.writeBuffer(buf, 0, ab);
   let tex = null;
   if (semantic === "recipe.input") {
-    tex = { texture: payload ? inputTex : zeroTex2d, filterable: false };
+    tex = { texture: payload ? inputTex : zeroTex16f, filterable: true };
   } else if (TEXTURED_SEMANTICS.has(semantic)) {
     tex = { texture: zeroTex16f, filterable: true };
   }
@@ -2131,42 +2239,53 @@ function getOrCreateComputePipeline(progInfo, outFormat, imageSlots, materialSlo
   return entry;
 }
 
-function isParamZero(spec, val) {
-  if (!spec) return Number(val || 0) === 0;
-  if (spec.type === "boolean") return !val;
-  if (spec.type === "choice") {
-    const opt = (spec.options || []).find((o) => o.value === val);
-    return opt ? Number(opt.code) === 0 : false;
-  }
-  return Number(val || 0) === 0;
+// bypassWhen / omitWhen as {parameter: value}; ABI 1 lists map each parameter to its zero value.
+function legacyZeroValue(spec) {
+  if (spec.type === "boolean") return false;
+  if (spec.type === "choice") return (spec.options || []).find((o) => Number(o.code) === 0)?.value;
+  return 0;
+}
+
+function conditionMap(declaration, field, legacyField, paramById) {
+  if (declaration[field]) return declaration[field];
+  if (!declaration[legacyField]) return null;
+  return Object.fromEntries(declaration[legacyField].map((id) => [id, legacyZeroValue(paramById.get(id))]));
+}
+
+function paramEquals(spec, val, expected) {
+  if (expected === undefined) return false;
+  if (spec.type === "boolean" || spec.type === "choice") return val === expected;
+  return Number(val) === expected;
 }
 
 function resolvePreviewInputs(manifest, variant, paramById, notes) {
   const enabled = new Set(variant.capabilities || []);
   const data = new Map();
-  const rejected = [];
   const bypassed = [];
   const ineffective = new Set();
-  const zero = (id) => isParamZero(paramById.get(id), paramValues[id]);
+  const at = (map) => (id) => paramEquals(paramById.get(id), paramValues[id], map[id]);
   for (const cap of manifest.capabilities || []) {
-    const active = enabled.has(cap.alias) && !cap.whenNonzero?.every(zero) && !cap.requiredBy?.every(zero);
-    const payload = active ? previewData(cap.semantic, notes) : null;
+    const omit = conditionMap(cap, "omitWhen", "whenNonzero", paramById);
+    const omitted = omit && Object.keys(omit).every(at(omit));
+    const ineffectiveInput = omit && cap.requiredBy?.every(at(omit));
+    const active = enabled.has(cap.alias) && !omitted && !ineffectiveInput;
+    const payload = active ? previewData(cap.semantic, notes, cap) : null;
     data.set(cap.alias, { semantic: cap.semantic, payload });
     // The photo touch channel is ready with no events. Only advance reads events.
     if (payload || (active && cap.semantic === "touch" && currentVariant === "photo")) continue;
     for (const id of cap.requiredBy || []) ineffective.add(id);
     if (!active) continue;
-    notes.add(`The preview has no ${cap.semantic} input (${cap.missing})`);
-    if (cap.missing === "reject") rejected.push(cap.semantic);
+    notes.add(`The preview has no ${cap.semantic} input (${cap.missing ?? "omit"})`);
     if (cap.missing === "bypass") bypassed.push(cap.semantic);
   }
-  const zeroPass = manifest.passthroughWhenZero?.every((id) => ineffective.has(id) || zero(id));
-  return { data, rejected, bypassed, zeroPass };
+  const bypass = conditionMap(manifest, "bypassWhen", "passthroughWhenZero", paramById);
+  const bypassWhen = !!bypass && Object.keys(bypass).every((id) => ineffective.has(id) || at(bypass)(id));
+  return { data, bypassed, bypassWhen };
 }
 
 function hasBlockingUnselectedPhoto() {
   for (const p of descriptor.manifest.parameters || []) {
-    if (p.type === "material" && p.kind === "image" && p.default === "unselected" && !p.runWhenUnselected && !userPhotoFiles[p.id]) {
+    if (p.type === "material" && p.kind === "image" && p.control && !hasBundledPhoto(p) && !p.runWhenUnselected && !userPhotoFiles[p.id]) {
       return p;
     }
   }
@@ -2182,7 +2301,7 @@ function checkColorDomainNotice(notes) {
   }
   if (inputDomain === "scene") {
     notes.add("This node expects scene-referred input. The preview supplies a display-referred image without host domain conversion.");
-  } else if ((m.parameters || []).some((p) => p.control?.encodings)) {
+  } else if ((m.parameters || []).some((p) => p.encodings)) {
     notes.add("This node declares LUT encodings. The preview omits host domain conversion. Verify color with an iPhone capture.");
   }
 }
@@ -2215,16 +2334,13 @@ async function renderFrame() {
     const paramById = new Map((m.parameters || []).map((p) => [p.id, p]));
     const inputs = resolvePreviewInputs(m, variant, paramById, notes);
     const unselected = hasBlockingUnselectedPhoto();
-    if (!unselected && !inputs.zeroPass && inputs.rejected.length) {
-      throw new Error(`Required inputs unavailable for this use: ${inputs.rejected.join(", ")}. Verify in GUGU on a phone.`);
-    }
-    if (inputs.zeroPass || unselected || inputs.bypassed.length) {
+    if (inputs.bypassWhen || unselected || inputs.bypassed.length) {
       if (outputTex && outputTex !== inputTex) outputTex.destroy();
       outputTex = inputTex;
       outputW = inputW; outputH = inputH;
       const canExportCover = notes.size === 0;
       if (unselected) notes.add(`No overlay selected for ${t(unselected.control?.title || unselected.id)}. Showing the original.`);
-      else if (inputs.zeroPass) notes.add("passthroughWhenZero applies. Showing the original.");
+      else if (inputs.bypassWhen) notes.add("bypassWhen applies. Showing the original.");
       else notes.add(`Missing ${inputs.bypassed.join(", ")}. Showing the original under the bypass policy.`);
       updateNotes(notes);
       presentToCanvas();
@@ -2243,24 +2359,37 @@ async function renderFrame() {
     const outH = Array.isArray(plan.outputSize) ? resolveStrictInt(plan.outputSize[1], prepared, 1, maxD, "outputSize[1]") : inputH;
     outputW = outW; outputH = outH;
 
+    if (!(plan.steps && plan.steps.length)) {
+      if (outputTex && outputTex !== inputTex) outputTex.destroy();
+      outputTex = inputTex;
+      if (m.audio && m.audio.length) notes.add("Pure-audio node: image passes through unchanged in still preview");
+      if (m.captureAssist) notes.add("Pose guides are shown only in the app viewfinder");
+      updateNotes(notes);
+      presentToCanvas();
+      if (notes.size) setStatus("warn", "Pass-through preview");
+      else setStatus("ok", "Preview ready", true);
+      $("perfLabel").textContent = `${currentVariant} (${variant.plan}) · 0 steps · ${(performance.now() - t0).toFixed(1)} ms`;
+      return;
+    }
+
     device.pushErrorScope("out-of-memory");
     device.pushErrorScope("validation");
     pushedScopes = true;
 
     const nextOutput = device.createTexture({
       size: [outW, outH, 1],
-      format: "rgba32float",
+      format: "rgba16float",
       usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
     });
     if (outputTex && outputTex !== inputTex) outputTex.destroy();
     outputTex = nextOutput;
 
     const resources = new Map();
-    resources.set("input", { texture: inputTex, w: inputW, h: inputH, format: "rgba32float", filterable: false });
-    resources.set("output", { texture: outputTex, w: outW, h: outH, format: "rgba32float", filterable: false });
+    resources.set("input", { texture: inputTex, w: inputW, h: inputH, format: "rgba16float", filterable: true });
+    resources.set("output", { texture: outputTex, w: outW, h: outH, format: "rgba16float", filterable: true });
 
     const createPlane = (spec, label) => {
-      const fmt = spec.format || "rgba32float";
+      const fmt = spec.format || "rgba16float";
       let tw = outW, th = outH;
       if (Array.isArray(spec.size)) {
         tw = resolveStrictInt(spec.size[0], prepared, 1, maxD, `${label}.size[0]`);
@@ -2314,7 +2443,7 @@ async function renderFrame() {
       const materialSlots = [];
       for (const pid of progDef.parameters || []) {
         const spec = paramById.get(pid);
-        if (spec && spec.type === "material" && spec.kind !== "font") {
+        if (spec && spec.type === "material" && spec.kind !== "font" && spec.kind !== "audio") {
           materialSlots.push(await resolveMaterialResource(spec, prepared));
         }
       }
@@ -2657,7 +2786,14 @@ async function copyCurrentParamsJson() {
     if (p.type === "material" && p.kind === "image" && p.control && userPhotoFiles[p.id]) {
       photos.push([p.id, userPhotoFiles[p.id].blob]);
     }
-    if (p.type === "material") continue;
+    if (p.type === "material") {
+      const item = includedMaterial(p);
+      if (item) {
+        exported[p.id] = { package: "node", path: item.path };
+        if (item.layout) exported[p.id].layout = item.layout;
+      }
+      continue;
+    }
     exported[p.id] = paramValues[p.id];
   }
   if (photos.length) {
@@ -2736,7 +2872,8 @@ async function loadDescriptor(preserveParams = false) {
     for (const [id, photo] of Object.entries(userPhotoFiles)) {
       const spec = (m.parameters || []).find((p) => p.id === id && p.kind === "image" && p.control);
       const suffix = photo.blob.type.replace("image/", ".");
-      if (preserveParams && previousNode === m.id &&
+      if (preserveParams && previousNode === m.id && !spec?.sources?.every((s) => s === "node")
+          && (!spec?.list || spec.default.items.length < spec.list.max) &&
           (spec?.accept.includes(suffix) || (suffix === ".jpeg" && spec?.accept.includes(".jpg")))) continue;
       photo.tex16f.destroy();
       delete userPhotoFiles[id];
@@ -2773,7 +2910,7 @@ async function loadDescriptor(preserveParams = false) {
 
     const nextParams = {};
     for (const p of m.parameters || []) {
-      nextParams[p.id] = (preserveParams && isCompatibleSavedValue(p, paramValues[p.id]))
+      nextParams[p.id] = (preserveParams && previousNode === m.id && isCompatibleSavedValue(p, paramValues[p.id]))
         ? paramValues[p.id]
         : defaultValueOf(p);
     }
@@ -2786,19 +2923,21 @@ async function loadDescriptor(preserveParams = false) {
       setStatus("err", "WGSL error");
       return;
     }
-    if (!inputTex) {
+    if (!inputTex && inputRevision === 0) {
+      const revision = ++inputRevision;
       if (descriptor.hasInitialImage) {
         const r = await fetch("/initial-image");
         if (r.ok) {
-          await setInputImage(await createImageBitmap(await r.blob()), { closeBitmap: true });
+          await setInputImage(await createImageBitmap(await r.blob()), { revision, initial: true });
         } else {
           log("warn", "Could not load the requested test image. Using the built-in test chart.");
-          await setInputImage(makeBuiltinTestImage());
+          await setInputImage(makeBuiltinTestImage(), { revision });
         }
       } else {
-        await setInputImage(makeBuiltinTestImage());
+        await setInputImage(makeBuiltinTestImage(), { revision, initial: true });
       }
     } else {
+      if (usesInitialAnalysis) inputAnalysis = descriptor.analysis;
       scheduleRender();
     }
   } finally {
@@ -2839,18 +2978,13 @@ $("langSelect").onchange = (e) => {
 $("pickImgBtn").onclick = () => $("fileInput").click();
 $("fileInput").onchange = async (e) => {
   const f = e.target.files[0];
-  if (!f) return;
-  try {
-    await setInputImage(await createImageBitmap(f), { closeBitmap: true });
-    log("info", `Opened test image: ${f.name} (${inputW}×${inputH})`);
-  } catch (err) {
-    log("err", `Could not open test image: ${err.message || err}`);
-  }
   e.target.value = "";
+  if (f) await openInputFile(f);
 };
 $("builtinImgBtn").onclick = async () => {
-  await setInputImage(makeBuiltinTestImage());
-  log("info", "Using the built-in photographic test chart (1200×900)");
+  if (await setInputImage(makeBuiltinTestImage())) {
+    log("info", "Using the built-in photographic test chart (1200×900)");
+  }
 };
 $("modeEffectBtn").onclick = () => setCompareMode("effect");
 $("modeSplitBtn").onclick = () => setCompareMode("split");
@@ -2888,14 +3022,7 @@ stageWrap.ondragleave = (e) => { if (e.target === stageWrap) stageWrap.classList
 stageWrap.ondrop = async (e) => {
   e.preventDefault(); stageWrap.classList.remove("dragover");
   const f = e.dataTransfer?.files?.[0];
-  if (f && f.type.startsWith("image/")) {
-    try {
-      await setInputImage(await createImageBitmap(f), { closeBitmap: true });
-      log("info", `Opened dropped test image: ${f.name} (${inputW}×${inputH})`);
-    } catch (err) {
-      log("err", `Could not open test image: ${err.message || err}`);
-    }
-  }
+  if (f && f.type.startsWith("image/")) await openInputFile(f);
 };
 
 // Scroll or pinch to zoom, drag to pan, and double-click to toggle Fit and 100%.
@@ -3004,12 +3131,6 @@ await loadDescriptor(false);
 """
 
 WASM_PREPARE_WORKER = r"""
-function checkWasmPtr(ptr, bytes, mem, label) {
-  if (!Number.isInteger(ptr) || ptr <= 0 || (ptr & 15) !== 0 || ptr + bytes > mem.buffer.byteLength) {
-    throw new Error(`WASM ${label} returned an invalid pointer (ptr=${ptr}, bytes=${bytes}, mem=${mem.buffer.byteLength})`);
-  }
-}
-
 self.onmessage = async ({ data: { mod, frame, params, outNames } }) => {
   try {
     const { exports: ex } = await WebAssembly.instantiate(mod, {});
@@ -3017,26 +3138,26 @@ self.onmessage = async ({ data: { mod, frame, params, outNames } }) => {
     if (!(mem instanceof WebAssembly.Memory) || typeof ex.prepare !== "function") {
       throw new Error("WASM is missing a memory or prepare export");
     }
-    if (typeof ex.frame_ptr !== "function" || typeof ex.params_ptr !== "function") {
-      throw new Error("WASM is missing a frame_ptr or params_ptr export");
+    const ranges = [];
+    function allocate(label, count) {
+      if (typeof ex[label] !== "function") throw new Error("WASM is missing " + label);
+      const bytes = Math.max(16, count);
+      const ptr = ex[label](bytes);
+      const end = ptr + bytes;
+      if (!Number.isInteger(ptr) || ptr <= 0 || (ptr & 15) !== 0 || end > mem.buffer.byteLength ||
+          end > 64 * 1024 * 1024 || ranges.some(r => ptr < r.end && r.ptr < end)) {
+        throw new Error(`WASM ${label} returned an invalid or overlapping range (ptr=${ptr}, bytes=${bytes})`);
+      }
+      ranges.push({ptr, end});
+      return ptr;
     }
 
-    const framePtr = ex.frame_ptr(frame.byteLength);
-    checkWasmPtr(framePtr, frame.byteLength, mem, "frame_ptr");
+    const framePtr = allocate("frame_ptr", frame.byteLength);
+    const paramPtr = allocate("params_ptr", params.byteLength);
+    const outPtr = outNames.length ? allocate("output_ptr", outNames.length * 4) : 0;
     new Uint8Array(mem.buffer, framePtr, frame.byteLength).set(new Uint8Array(frame));
-
-    const paramBytes = Math.max(16, params.byteLength);
-    const paramPtr = ex.params_ptr(paramBytes);
-    checkWasmPtr(paramPtr, paramBytes, mem, "params_ptr");
-    new Uint8Array(mem.buffer, paramPtr, params.byteLength).set(new Uint8Array(params.buffer));
-
-    let outPtr = 0;
-    if (outNames.length > 0) {
-      if (typeof ex.output_ptr !== "function") throw new Error("WASM is missing an output_ptr export");
-      const outBytes = Math.max(16, outNames.length * 4);
-      outPtr = ex.output_ptr(outBytes);
-      checkWasmPtr(outPtr, outBytes, mem, "output_ptr");
-    }
+    new Uint8Array(mem.buffer, paramPtr, params.byteLength).set(new Uint8Array(params.buffer, params.byteOffset, params.byteLength));
+    if (outPtr) new Float32Array(mem.buffer, outPtr, Math.max(4, outNames.length)).fill(NaN);
 
     const rc = ex.prepare();
     if (rc !== 0) throw new Error(`WASM prepare returned a nonzero status: ${rc}`);
@@ -3125,7 +3246,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", type=Path, help=".g4n node package or draft directory containing manifest.json")
     parser.add_argument("--image", type=Path, default=None, help="Optional initial test image (JPEG, PNG, or WebP)")
-    parser.add_argument("--abi", type=Path, default=None, help="Optional path to g4-abi-1.wgsl (auto-detected by default)")
+    parser.add_argument("--abi", type=Path, default=None, help="Optional path to the layout file, g4-abi-2.wgsl (auto-detected by default)")
+    parser.add_argument("--analysis", type=Path, default=None,
+                        help="Analysis sidecar JSON for subject.bounds (default: <image>.analysis.json)")
     parser.add_argument("--port", type=int, default=0, help="Listening port (default 0 selects an available port)")
     parser.add_argument("--no-open", action="store_true", help="Print the local preview URL without opening a browser")
     args = parser.parse_args()
@@ -3134,7 +3257,7 @@ def main() -> None:
         parser.error("Port must be between 0 and 65535.")
     abi_path = find_abi_wgsl(args.abi)
     try:
-        source = NodeSource(args.target, abi_path, args.image)
+        source = NodeSource(args.target, abi_path, args.image, args.analysis)
         info = source.load_descriptor()
     except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as err:
         parser.exit(1, f"Could not start the node preview: {err}\n")

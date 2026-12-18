@@ -7,7 +7,7 @@
 // For source values up to 1, the result peaks at no more than 1 without highlight clipping or hue shifts. The raster is linear Rec.709.
 // Each channel represents its phosphor primary. Convert back to Rec.2020 on output.
 // Parameters: amount, curvature, mask.
-@group(0) @binding(2) var destination: texture_storage_2d<rgba32float, write>;
+@group(0) @binding(2) var destination: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var source: texture_2d<f32>;
 @group(1) @binding(2) var raster: texture_2d<f32>;
 
