@@ -450,6 +450,8 @@ final class G4CPageConverter {
             return (rule["values"] as? [String])?.contains(first)
         }
         if let phases = rule["phases"] as? [String] { return phases.contains("idle") }
+        if let states = rule["configurations"] as? [String] { return states.contains("ready") }
+        if rule["configurationTargets"] != nil { return false }
         if let child = (rule["not"] as? [Object])?.first { return resting(child).map { !$0 } }
         for op in ["all","any"] {
             if let terms = rule[op] as? [Object] {

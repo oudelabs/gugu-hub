@@ -4,15 +4,15 @@
   "files": [
     {
       "source": "docs/cameras.md",
-      "sourceSHA256": "a3cd16bf40b0dc667c7c2a5105388392f808accbbfd890256372c4aea509a4b2",
+      "sourceSHA256": "b34d3db38c6f108d50e1c7b5886900863ad4ecdde83c2e06984c2ed5e838bd9f",
       "snapshot": "camera-guide.md",
-      "snapshotSHA256": "94187bc464190896222f4d1df18915de24e6a2d4ebce536c8791536c50f52321"
+      "snapshotSHA256": "03bdc22ff2581d320aa87869c4849cbde16720aebdecbe451346eaccf303321f"
     },
     {
       "source": "docs/g4.md",
-      "sourceSHA256": "7b7da06f66f83e1d205e107f0b41d5f37212e8a366de4a780623d9e502e80f7e",
+      "sourceSHA256": "9bb61c934342cdaf7fd2fed55ac34dc23f920fe899d3c94980ff41e0f57a525a",
       "snapshot": "g4.md",
-      "snapshotSHA256": "ddae0c1fe4cbff39aab7054c52c6b4c560b4202afd7174cf79058e078cf24d41"
+      "snapshotSHA256": "6da540b31d8420f5dda9cb0047f8b90d930b599a8cf5fc254423a8918f7112b6"
     },
     {
       "source": "docs/nodes.md",
@@ -64,15 +64,15 @@
     },
     {
       "source": "docs/cameras.en.md",
-      "sourceSHA256": "efe492698a4e9cc6c04cc9968b0b1dc12ec4a243b7dd0940a1c0d92bc4a20693",
+      "sourceSHA256": "1822750e3613ed0d99669105a99567d6f9fa03ad0e1d14c4c38caa30b740056e",
       "snapshot": "camera-guide.en.md",
-      "snapshotSHA256": "568ba0d2e1b51958ece65536e460fcf54f06c88e154725615c843d166632667b"
+      "snapshotSHA256": "594e3f11146e7bde579233ad69024a02fc4729bb25bfc03bc44dde515ee6fc5e"
     },
     {
       "source": "docs/g4.en.md",
-      "sourceSHA256": "cf08c0ab5c06ce1bace1f78497ca9912d23eab34d67322be15ffa6edde8bbf90",
+      "sourceSHA256": "c725f4b5e97a271bf8d96d6a0422dfa8bc3c3db514bca96bd78b67904cdab8b0",
       "snapshot": "g4.en.md",
-      "snapshotSHA256": "c5fb50355ab35eb9b12238d81ffed9880c04f1b273d3123487e648882e8578bf"
+      "snapshotSHA256": "9a643900bcbef38476c12358eb6cd701e34a2ee22c5c498ed1601d44ddd09581"
     },
     {
       "source": "docs/nodes.en.md",
@@ -118,35 +118,35 @@
     },
     {
       "source": "skills/gugu-creator/scripts/camera_page.swift",
-      "sha256": "69505a0bcf788f2feab58afa1c42295da75ef15c286471d1b4cbcca83e6117ea"
+      "sha256": "9f87ae18f22de55f4a5ea61c66506521b94fa66c8f3ef639cb97d710d9d0cd70"
     },
     {
       "source": "skills/gugu-creator/scripts/camera_rules.py",
-      "sha256": "6fa4bb34918726a2785cc1b903860164e7ce380651f0d3a10d9f0518f8c30ff0"
+      "sha256": "c899e3ba958b2a0cc40d731184f45be183e14d6c02444d875d717a31ec4762c1"
     },
     {
       "source": "skills/gugu-creator/scripts/camera_check.py",
-      "sha256": "7e0c18cb91bdc31c73641ef5269c3950e1a2c75b0f6528f0ad38d6acb0df220a"
+      "sha256": "d37202b301eb78e870b4f88e02034db447d88fefc1a8f2b63fd338b2373d1b46"
     },
     {
       "source": "skills/gugu-creator/scripts/g4_check.py",
-      "sha256": "81842def86fd2893f9f6a97e9a5340aa4f6c77fa353fd9c23e7777a891e7f210"
+      "sha256": "4a9cfcc1719dd37f1631daa04255f86a15b9361be1a4ce8e0ea06272ad6c4595"
     },
     {
       "source": "skills/gugu-creator/scripts/camera_preview.py",
-      "sha256": "be2cfaf900fbb0441f05fdc1e854da34883420f656e3aab115d520c0503a424e"
+      "sha256": "942b9ab7d75a7d83fabc700afca76208dad6388122ffe556b725c14c9e925baa"
     },
     {
       "source": "skills/gugu-creator/scripts/camera_package.py",
-      "sha256": "caa4206c76303558be92a115797f4d8e4a06d568805dd2a4becbf55b6f60c8e2"
+      "sha256": "2d17c25a36355b327616a01802067fd24ef58803260cad10296ea7bfdbfe4844"
     },
     {
       "source": "skills/gugu-creator/scripts/pack_g4.py",
-      "sha256": "8af30b5502663124a736ae7018b3c61dc38a3488c7730785ae639671b2a7c907"
+      "sha256": "94172573c019d5a404373abec47f41210b98098d6d7b6f1b86fcb6231b7229d6"
     },
     {
       "source": "skills/gugu-creator/scripts/preview_g4.py",
-      "sha256": "cef7cec06a68baeb4c6a67cc5fac40482d287e6fe9c7174b48bfddd1f0a0f92e"
+      "sha256": "c69a621a2364e6ec9ac3669e6d36846a224b92bbabc00c967a344467f639cad8"
     },
     {
       "source": "skills/gugu-creator/scripts/serve_import_qr.py",

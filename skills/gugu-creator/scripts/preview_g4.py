@@ -2711,8 +2711,41 @@ function scheduleRender() {
   });
 }
 
-function canvasToJpegBlob(canvas, quality) {
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+// Only for freshly encoded sRGB canvases. Drop APP and COM segments without re-encoding pixels.
+// As in jpeg_segment_ranges, follow marker lengths and skip escaped bytes and restarts inside scans.
+function cleanCanvasJpeg(bytes) {
+  const parts = [];
+  let pos = 2, keep = 0, scan = false, sawScan = false;
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  while (pos < bytes.length) {
+    if (scan) pos = bytes.indexOf(0xff, pos);
+    if (pos < 0 || bytes[pos] !== 0xff) return null;
+    const start = pos;
+    while (bytes[pos] === 0xff) pos++;
+    const marker = bytes[pos++];
+    if (scan && (marker === 0 || (marker >= 0xd0 && marker <= 0xd7))) continue;
+    if (marker === 0xd9) {
+      if (!sawScan || pos !== bytes.length) return null;
+      parts.push(bytes.subarray(keep));
+      return new Blob(parts, {type: "image/jpeg"});
+    }
+    if (pos + 2 > bytes.length || marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8)) return null;
+    const size = bytes[pos] * 256 + bytes[pos + 1];
+    if (size < 2 || pos + size > bytes.length) return null;
+    pos += size;
+    scan = marker === 0xda;
+    if (scan) sawScan = true;
+    if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) {
+      parts.push(bytes.subarray(keep, start));
+      keep = pos;
+    }
+  }
+  return null;
+}
+
+async function canvasToJpegBlob(canvas, quality) {
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
+  return blob && cleanCanvasJpeg(new Uint8Array(await blob.arrayBuffer()));
 }
 
 async function exportCoverJpeg(cw = 640, ch = 480, filename = "cover.jpg", label = "node cover") {
@@ -2754,14 +2787,14 @@ async function exportCoverJpeg(cw = 640, ch = 480, filename = "cover.jpg", label
   }
 
   let blob = null;
-  for (const q of [0.92, 0.85, 0.76, 0.65, 0.52]) {
+  for (const q of [0.92, 0.85, 0.76, 0.65, 0.52, 0.45, 0.38, 0.30]) {
     blob = await canvasToJpegBlob(out, q);
     if (revision !== photoRevision) return;
-    if (blob && blob.size <= 512 * 1024) break;
+    if (!blob) return log("err", "Could not produce a clean JPEG. No cover was downloaded.");
+    if (blob.size <= 512 * 1024) break;
   }
-  if (!blob) return;
   if (blob.size > 512 * 1024) {
-    log("warn", `${filename} is ${blob.size} bytes, above the 512 KiB limit. Choose another image or compress it before packaging.`);
+    return log("err", "Cover still exceeds 512 KiB. Choose a less detailed image. No cover was downloaded.");
   }
   downloadBlob(blob, filename);
   log("ok", `Exported ${label} ${filename} (${cw}×${ch}, ${blob.size} bytes) without EXIF`);

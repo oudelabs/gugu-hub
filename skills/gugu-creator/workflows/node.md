@@ -6,6 +6,8 @@
 
 ## 快速试拍自制节点
 
+用 **Node cover** 和 **Recipe cover** 导出时，预览器会在下载前清除 JPEG 元数据。如果压缩后仍超过 512 KiB，预览器会提示错误并停止下载。请换一帧导出，发布前按原尺寸检查画质。
+
 制作[转换节点](../references/node-guide.md#转换输入与出口)时，用 `pack_g4.py --prepare` 封装 `.g4n`。按[配方接线](../references/recipe-guide.md#转换节点绑定)绑定输入、出口和后续转换，再用 `--prepare` 封装 `.g4r`。在支持该配置的宿主上分别核对拍摄默认结果和工作区导出。下列快速试拍步骤适用于普通成像节点、纯音频节点和[拍摄辅助节点](../references/node-guide.md#拍摄辅助)。
 
 1. 确定目标画面与关键调值。为已有配方补节点时，写明现有节点做不到的处理或交互。先决定[取景是否需要轻量计划](#先设计取景计划)，再按[规范定义与实现](#3-按规范定义与实现)起草干净的 `package/`，按需要[选择控件](#画面控件选型)。纯 WGSL 优先。有动态准备或跨帧 CPU 状态需求时用 WASM（需支持 `wasm32` 的 LLVM/Clang，可复用 [WASM 头文件](../references/g4_node.h)）。
@@ -18,7 +20,7 @@
 
    `--wrap-recipe` 生成 G4 协议级别 2 配方，试拍使用支持 G4 协议级别 2 的目标 App。复现已有样例时，`--prepare` 沿用样例清单声明的级别。
 
-   已有预览导出的参数与封面时，可加 `--params params.json --cover recipe-cover.jpg`。省略 `--params` 时沿用节点默认值。缺封面时封装器会补试拍用过渡封面。公开发布前用真实效果图，并在 `licenses/cover.txt` 写明封面作者、来源和许可。配方可用 `--author` 署名，用 `--license` 指定自己贡献部分的许可。沿用的节点内容保留原署名和许可。
+   已有预览导出的参数与封面时，可加 `--params params.json --cover recipe-cover.jpg`。省略 `--params` 时沿用节点默认值。缺封面时封装器会补试拍用过渡封面。公开发布前用真实效果图，并在 `licenses/cover.txt` 写明封面作者、来源和许可。用 `--author` 署名。发布时追加 `--license recipe-terms.txt --cover-notice cover-credit.txt`，两份 UTF-8 文件分别写配方许可和封面来源、作者与许可。保留原节点的署名与许可。发布检查会拒绝试装占位声明。
 3. 查看静态报告的 `warnings` 和 `notChecked`，把同一个 `.g4r` [导入手机](recipe.md#手机导入)。只交节点时，改用 `python3 scripts/pack_g4.py --prepare /path/to/package out.g4n`，再运行 `python3 scripts/g4_check.py out.g4n`。按[交付清单](#6-交付发版与下一步)收口。
 
 iOS 支持导入完整 WGSL 源码包。面向 Android 交付时，先核对目标 App 版本对第三方 WGSL 源码的支持。

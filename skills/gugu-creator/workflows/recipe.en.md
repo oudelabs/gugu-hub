@@ -26,6 +26,8 @@ Automatic app thumbnails and local album overrides are for local display. Inspec
 python3 scripts/pack_g4.py --wrap-recipe --title "Evening Breeze" --category color --cover chosen.jpg effect.g4n trial.g4r
 ```
 
+For a release candidate, supply `--cover chosen.jpg --license recipe-terms.txt --cover-notice cover-credit.txt` to the wrapper. Use separate UTF-8 files for your contribution’s terms and for the image source, author and terms. Preserve the original node’s notices. `--release` rejects the wrapper’s trial notices.
+
 Keep selection notes and unused candidates outside the package. Recheck the package after replacing the cover. Exclude local thumbnails, placeholders and unauthorized originals from publication.
 
 ## Check the target app

@@ -24,6 +24,8 @@ A `.g4c` is a ZIP for one camera with `manifest.json` at the root. Use lowercase
 
 ## Shooting page
 
+Standby means `phase: idle` and `configuration: ready` with no pending configuration target. A shutter shown only during a switch cannot serve as the standby shutter. For compatibility with earlier app builds, keep the shutter control unconditional and switch its artwork instead.
+
 Layers draw in array order. Each `frame` uses `[x,y,width,height]` in its parent’s design coordinates. Every idle layout needs a viewfinder, focus, shutter and visible one-tap album and settings buttons. Each button measures at least 36 design points on both axes. Provide a reachable control for each declared mode. The app confirms availability, actions and delivery.
 
 - Place the viewfinder with `finder` and recipe controls with `quick`. Draw with `shape`, `image` and `text`. Compose with `group`, generate options with `repeat` and show graduations with `scale`. Use `body.states` for local choices, `when` for visibility and `bindings` for numeric changes.

@@ -393,6 +393,7 @@ def wrap_node_as_recipe(
     title=None,
     author=None,
     license_file=None,
+    cover_notice=None,
     official_nodes=None,
 ):
     """Wrap a third-party node package or draft in a single-node recipe for a phone trial."""
@@ -431,8 +432,8 @@ def wrap_node_as_recipe(
             node_pkg = tmp_dir / "node.g4n"
             if not (source / g4_check.COVER).is_file():
                 cover_notice_path = "licenses/cover.txt"
-                cover_notice = next((path for name, path, _ in node_entries if name == cover_notice_path), None)
-                original_notice = cover_notice.read_bytes() if cover_notice is not None else b""
+                node_notice = next((path for name, path, _ in node_entries if name == cover_notice_path), None)
+                original_notice = node_notice.read_bytes() if node_notice is not None else b""
                 cover_files = {
                     g4_check.COVER: make_placeholder_jpeg(640, 480),
                     cover_notice_path: original_notice + (b"\n\n" if original_notice else b"") + (
@@ -506,13 +507,8 @@ def wrap_node_as_recipe(
 
         lic_dir = stage / "licenses"
         lic_dir.mkdir(parents=True, exist_ok=True)
-        recipe_terms = "The recipe creator has not specified a license for their contributions.\n"
-        if license_file is not None:
-            try:
-                recipe_terms = license_file.read_text(encoding="utf-8")
-            except UnicodeDecodeError as error:
-                raise g4_check.Invalid("--license must be a UTF-8 text file") from error
-            g4_check.require(recipe_terms.strip(), "--license file is empty")
+        recipe_terms = (g4_check.notice_text(license_file.read_bytes(), "--license") if license_file is not None
+                        else g4_check.TRIAL_RECIPE_LICENSE + "\n")
         node_author = node_manifest["author"]["name"]
         (lic_dir / "license.txt").write_text(
             f"Recipe {recipe_id} (revision {recipe_version})\n\n"
@@ -526,8 +522,11 @@ def wrap_node_as_recipe(
             f"Auto-generated 1280x960 placeholder cover for preview/testing recipe {recipe_id}.\n"
             f"Replace media/cover.jpg with a real EXIF-free rendered result before public release.\n"
             if used_placeholder_cover else
-            f"Author-supplied 1280x960 cover image for recipe {recipe_id} (node {node_id} {node_version}).\n"
+            f"{g4_check.TRIAL_RECIPE_COVER}{recipe_id} (node {node_id} {node_version}).\n"
         )
+        if cover_notice is not None:
+            g4_check.require(not used_placeholder_cover, "--cover-notice requires --cover")
+            cover_note = g4_check.notice_text(cover_notice.read_bytes(), "--cover-notice")
         (lic_dir / "cover.txt").write_text(cover_note, encoding="utf-8")
 
         instance_params = _node_instance_params(node_manifest, overrides, stage=stage)
@@ -628,6 +627,8 @@ def main():
     parser.add_argument("--version", dest="recipe_version", type=int, help="With --wrap-recipe: set the recipe revision (default 1)")
     parser.add_argument("--title", help="With --wrap-recipe: use one title across all languages. Defaults to localized node titles")
     parser.add_argument("--author", metavar="NAME", help="With --wrap-recipe: set the recipe author's name. Omit for no attribution")
+    parser.add_argument("--cover-notice", type=Path, metavar="FILE",
+                        help="With --wrap-recipe --cover: UTF-8 cover source, author and license notice")
     parser.add_argument("--license", dest="license_file", type=Path, metavar="FILE",
                         help="With --wrap-recipe: UTF-8 text of the license for the author's recipe contribution")
     parser.add_argument("directory", type=Path, help="Resource directory. With --wrap-recipe, a .g4n or node draft directory")
@@ -638,9 +639,9 @@ def main():
         parser.error("--wrap-recipe computes digests automatically. Omit --prepare.")
     if not args.wrap_recipe and any(
         value is not None for value in (args.cover, args.params, args.category, args.recipe_id, args.recipe_version, args.title,
-                                        args.author, args.license_file)
+                                        args.author, args.license_file, args.cover_notice)
     ):
-        parser.error("--cover/--params/--category/--id/--version/--title/--author/--license can only be used with --wrap-recipe.")
+        parser.error("--cover/--params/--category/--id/--version/--title/--author/--license/--cover-notice can only be used with --wrap-recipe.")
     try:
         if args.init_recipe:
             if args.prepare or args.wrap_recipe or args.official_nodes or str(args.directory) not in RECIPE_EXAMPLES:
@@ -658,6 +659,7 @@ def main():
                 title=args.title,
                 author=args.author,
                 license_file=args.license_file,
+                cover_notice=args.cover_notice,
                 official_nodes=args.official_nodes,
             )
         else:
