@@ -2,9 +2,9 @@
 
 # Node runtime interface
 
-Version: 2026-12-15. English · [简体中文](node-interface.md)
+Version: 2026-12-19. English · [简体中文](node-interface.md)
 
-**G4 Level 2 is not yet released.** Check the [level table](g4.en.md#level-table) and verify that your tools and target app support the features you use.
+**G4 Level 2 shipped with GUGU iOS 1.1.0.** Check the [level table](g4.en.md#level-table) and verify that your tools and target app support the features you use.
 
 This specification defines the interface between node programs and the app: G4 Levels, parameters and frame information, runtime data and events, GPU and WASM calls, time and random seeds, state transitions, and resource limits. See the [node specification](node-guide.en.md) for node definitions, execution plans, and packaging, and [G4 package terminology](g4.en.md#normative-language) for shared terms.
 
@@ -469,10 +469,10 @@ When ready, `down` is a unit vector aligned with one input-image axis, with x ri
 - Viewfinder, video, Live Photo, SDR workspace renders, and the photo SDR base pass supply `available = 1` and `headroom = 1.0`.
 - A photo HDR candidate pass, including an eligible single-photo export from the workspace, supplies `available = 1` and the capture's selected `headroom > 1.0`, within the host delivery limit.
 - With `available = 0` or `headroom <= 1.0`, the node must run at SDR (`1.0`), identical to execution without the declaration.
-- For `headroom > 1.0`, any pixel whose result at `headroom = 1.0` has a linear peak of at most `0.80` must be bit-identical to that SDR result. The remaining pixels may extend toward target headroom. The result must be continuous and monotonic with respect to the input and stay at or below `headroom`.
-  - Exception: a component that spreads light into the neighborhood (halation, soft glow, starburst, and similar) MAY use a substituted spread source for `headroom > 1.0` as described in the [node specification](node-guide.en.md#color-and-precision), and that component need not match `headroom = 1.0`. It must then satisfy this: when two inputs at the same headroom differ only in pixels whose peak exceeds `0.80`, the outputs differ only in those pixels.
-- Extension can come only from genuine highlights above SDR: the portion above reference white for display-referred inputs or above scene white for scene-referred inputs. Display-referred input pixels in the SDR range must retain their SDR brightness.
-- **Guidance for node authors.** One approach is to compute the SDR result, then apply gain to real highlights with a smoothstep transition between result peaks of 0.8 and 1.0. Display-referred input may use the peak relative to reference white. Scene-referred input may use the gain and soft ceiling of the [host bridge](#reference-domain-bridging). The bridge formulas bind the host only.
+- **Comparing headroom.** Render the same input with source highlights removed at `headroom = 1` for the SDR base and at target headroom `H > 1` for the control. Keep parameters, analysis, state and random seeds fixed. For a nontransparent pixel whose unpremultiplied linear RGB peak in the SDR result is at most `0.80`, the control must be bit-identical to the SDR result, subject to the spreading exception below.
+- **Comparing sources.** At the same target headroom `H > 1`, compare the candidate containing source highlights with the control without them. Use only local increments corresponding to genuine source highlights. Halation, soft glow, starburst and similar spreading components may use the same [substituted spread source](node-guide.en.md#color-and-precision) for both runs. That component need not match the SDR pass. When inputs differ only at unpremultiplied linear peaks above 0.80, spreading must cause no gain elsewhere.
+- **Source limits.** For display-referred input only genuine signal above reference white in the source primaries may extend the corresponding photographic content. A print transform may map white below 0.80 and still apply gain from real source highlights. Increasing headroom must never brighten display-referred input within SDR. For scene-referred input extend only luminance above scene white and retain the 0.80 result-peak threshold. Borders, text and other nonphotographic overlays receive no source gain. Extension must be continuous, monotonic and bounded by the target headroom.
+- **Guidance for node authors.** For scene-referred inputs you can use the gain and soft ceiling in the [host bridge](#reference-domain-bridging) and fade in the gain between result peaks of 0.8 and 1.0. The bridge formulas in the next section bind the host only.
 
 #### Heading and Altitude
 
@@ -627,6 +627,8 @@ The host resolves a [material list](node-guide.en.md#material-lists) to a single
 - Decode `.png` by the file reference's `layout`. A node parameter can default to `{"path":"materials/film.png","layout":"squareTiles"}`. A recipe value can be `{"package":"recipe","path":"materials/film.png","layout":"squareTiles"}` and can also use `package: "node"`.
 - `layout` is required only for `kind: "lut3d"` with a PNG reference, with values from the table below. Packaging and import reject missing, unknown, or dimensionally inconsistent layouts. Declare it again for each replacement. `.cube` and other materials forbid `layout`.
 - Both formats decode to `N³` RGB samples on input grid coordinates `(r,g,b)/(N−1)`, stored at `x=r`, `y=g`, `z=b` with alpha 1 and r varying fastest. Reject samples that become nonfinite when converted to `rgba16float`. The node program handles input and output color domains and sampling.
+
+Creator uses the same decoder for packing, checking and previewing referenced LUT files in a package. It validates the entire source grid at its declared layout and precision. PNGs may use non-interlaced or Adam7 encoding. For tables supplied by built-in nodes, Creator checks the reference only. Verify color, device budgets and image quality in the target app.
 
 #### PNG LUT Layouts
 
@@ -874,7 +876,7 @@ A source stream is a continuous viewfinder session, an imported video, or an imp
 - **Without an inheritance source**, for example when an instance has never advanced, run the first `advance` with zero state and `history` and `deltaTime = 0`. Nodes must produce a representative image on first advance. See [stateful and dynamic effects](node-guide.en.md#stateful-and-dynamic-effects). A required checkpoint that is missing, damaged, or incompatible is an error.
 - **Video and Live Photo orientation** freezes at capture acceptance. The viewfinder and delivery use the saved orientation and mirroring from acceptance for the duration of the take. Each node still runs in its declared input plane. Device rotation during the take does not trigger a viewfinder orientation reset.
 - Video and Live Photo process actual frame order and times with frozen initial state. Live delivery, resuming a live prefix and full post-capture runs follow the same commit and inheritance rules. Freeze live inputs and touches at acquisition and supply analysis for the matching frame.
-- **The Live Photo still** shares `uses.motionPhoto` with the motion clip. For a new capture, reuse the first actual motion frame. For an imported high-resolution paired still, run the photo plan using the checkpoint committed at the original paired key time. When there is no state to inherit, advance the motion clip frame by frame from zero. The still neither starts separate motion state nor selects `uses.photo`. For generated Live Photos, determine the key time from the [conversion outlet](node-guide.en.md#moving-results-and-duration).
+- **The Live Photo still** shares `uses.motionPhoto` with the motion clip. A new capture reuses the first actual motion frame. For imported pairs the clip determines the source branch and clock. Decode the high-resolution still from its own original, report its actual `capture.source` and use a supported host adaptation to align with the reference domain required by that branch. If source, geometry or state cannot be aligned, the use is unavailable. At each stage apply the [paired time mapping](node-guide.en.md#moving-results-and-duration) and use the checkpoint committed after advancing the frame covering that time for the photo plan. If there is no state to inherit, advance the motion clip frame by frame from zero. The still neither starts separate motion state nor selects `uses.photo`. Generated Live Photos take their key time from the conversion outlet.
 
 ### Host Guarantees
 

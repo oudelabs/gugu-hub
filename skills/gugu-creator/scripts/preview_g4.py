@@ -36,8 +36,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-
-import g4_check
 import http.server
 import json
 import mimetypes
@@ -49,50 +47,11 @@ import sys
 from urllib.parse import parse_qs, unquote, urlparse
 import webbrowser
 import zipfile
-import zlib
+
+import g4_check
 
 HERE = Path(__file__).resolve().parent
-NODE_BYTES = 256 << 20
-MAX_NODE_ENTRIES = 10_000
-PREVIEW_MAX_PIXELS = 50_000_000
-ZIP_END = struct.Struct("<4s4H2IH")
-ZIP64_END = struct.Struct("<4sQ2H2I4Q")
-ZIP64_LOCATOR = struct.Struct("<4sIQI")
-
-
-def validate_zip_directory(archive: mmap.mmap) -> None:
-    """Validate the ZIP central directory before ZipFile allocates entry objects."""
-    end = len(archive) - ZIP_END.size
-    if end < 0:
-        raise ValueError("Missing ZIP end of central directory record")
-    magic, *values, comment = ZIP_END.unpack_from(archive, end)
-    if magic != b"PK\x05\x06" or comment:
-        raise ValueError("G4 requires a ZIP without an archive comment")
-    locator = end - ZIP64_LOCATOR.size
-    if locator >= 0 and archive[locator:locator + 4] == b"PK\x06\x07":
-        _, disk, end, disks = ZIP64_LOCATOR.unpack_from(archive, locator)
-        if disk != 0 or disks != 1 or end + ZIP64_END.size > locator:
-            raise ValueError("Invalid ZIP64 locator")
-        magic, size, _, _, *resolved = ZIP64_END.unpack_from(archive, end)
-        if magic != b"PK\x06\x06" or end + 12 + size != locator:
-            raise ValueError("Invalid ZIP64 end of central directory record")
-        sentinels = (0xffff,) * 4 + (0xffffffff,) * 2
-        if any(value not in (sentinel, actual) for value, sentinel, actual in zip(values, sentinels, resolved)):
-            raise ValueError("ZIP64 and ZIP end records disagree")
-        values = resolved
-    disk, directory_disk, disk_entries, count, directory_bytes, offset = values
-    if disk != 0 or directory_disk != 0 or disk_entries != count:
-        raise ValueError("G4 does not support multi-disk ZIP archives")
-    if offset + directory_bytes != end:
-        raise ValueError("ZIP central directory offset or size does not match")
-    if not 0 < count <= MAX_NODE_ENTRIES:
-        raise ValueError("Node package exceeds the entry limit")
-    for _ in range(count):
-        if offset + 46 > end or archive[offset:offset + 4] != b"PK\x01\x02":
-            raise ValueError("Invalid node ZIP central directory")
-        offset += 46 + sum(struct.unpack_from("<HHH", archive, offset + 28))
-    if offset != end:
-        raise ValueError("Node ZIP central directory size does not match")
+NODE_BYTES = g4_check.LIMITS["node"]
 
 
 def read_preview_file(path: Path) -> bytes:
@@ -127,152 +86,9 @@ def find_abi_wgsl(explicit: Path | None) -> Path:
     raise SystemExit("g4-abi-2.wgsl not found. Use --abi to specify its path.")
 
 
-def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> dict:
-    """Decode static 8/16-bit gray, RGB, and RGBA PNG losslessly for numericImage and PNG LUT materials."""
-    if len(data) < 33 or len(data) > NODE_BYTES or data[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR":
-        raise ValueError("Not a valid PNG file")
-    pos = 8
-    width = height = bit_depth = color_type = interlace = None
-    compressed = bytearray()
-    ended = False
-    while pos + 8 <= len(data):
-        length = struct.unpack_from(">I", data, pos)[0]
-        if pos + 12 + length > len(data):
-            raise ValueError("Invalid PNG chunk length or truncated file")
-        ctype = data[pos + 4:pos + 8]
-        body = memoryview(data)[pos + 8:pos + 8 + length]
-        pos += 12 + length
-        if ctype == b"IHDR":
-            if width is not None or length != 13:
-                raise ValueError("Invalid PNG IHDR length")
-            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", body)
-            if not 1 <= width <= 16384 or not 1 <= height <= 16384:
-                raise ValueError("PNG dimensions must be 1…16384 pixels per edge")
-            if comp != 0 or filt != 0 or interlace != 0:
-                raise ValueError("Unsupported PNG interlacing or compression")
-            max_pixels = 65 ** 3 if forbid_transparency_chunk else PREVIEW_MAX_PIXELS
-            if width * height > max_pixels:
-                raise ValueError(f"PNG exceeds the preview's {max_pixels}-pixel limit")
-        elif ctype == b"acTL":
-            raise ValueError("Animated PNG files are unsupported")
-        elif ctype == b"tRNS" and forbid_transparency_chunk:
-            raise ValueError("PNG 3D LUTs must not contain a tRNS transparency key")
-        elif ctype == b"IDAT":
-            compressed.extend(body)
-        elif ctype == b"IEND":
-            ended = length == 0 and pos == len(data)
-            break
-    if not ended or not compressed or color_type not in (0, 2, 4, 6) or bit_depth not in (8, 16):
-        raise ValueError(f"Unsupported PNG format (bit_depth={bit_depth}, color_type={color_type})")
-    channels = {0: 1, 2: 3, 4: 2, 6: 4}[color_type]
-    bpp = channels * (bit_depth // 8)
-    stride = width * bpp
-    expected = height * (1 + stride)
-    decoder = zlib.decompressobj()
-    raw = decoder.decompress(compressed, expected + 1)
-    if len(raw) != expected or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
-        raise ValueError("Decompressed PNG data does not match the declared dimensions")
-    del compressed
-    out = bytearray(height * stride)
-    prev = bytearray(stride)
-
-    def paeth(a: int, b: int, c: int) -> int:
-        p = a + b - c
-        pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-        if pa <= pb and pa <= pc:
-            return a
-        return b if pb <= pc else c
-
-    src_pos = 0
-    for y in range(height):
-        ftype = raw[src_pos]
-        src_pos += 1
-        row = bytearray(raw[src_pos:src_pos + stride])
-        src_pos += stride
-        if ftype == 1:
-            for i in range(bpp, stride):
-                row[i] = (row[i] + row[i - bpp]) & 0xFF
-        elif ftype == 2:
-            for i in range(stride):
-                row[i] = (row[i] + prev[i]) & 0xFF
-        elif ftype == 3:
-            for i in range(stride):
-                a = row[i - bpp] if i >= bpp else 0
-                row[i] = (row[i] + ((a + prev[i]) >> 1)) & 0xFF
-        elif ftype == 4:
-            for i in range(stride):
-                a = row[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                c = prev[i - bpp] if i >= bpp else 0
-                row[i] = (row[i] + paeth(a, b, c)) & 0xFF
-        elif ftype != 0:
-            raise ValueError(f"Unrecognized PNG filter type: {ftype}")
-        out[y * stride:(y + 1) * stride] = row
-        prev = row
-    return {
-        "width": width,
-        "height": height,
-        "bitDepth": bit_depth,
-        "colorType": color_type,
-        "channels": channels,
-        "pixels": out,
-    }
-
-
-def decode_png_lut_f32(data: bytes, layout: str) -> tuple[int, bytes]:
-    """Decode a PNG 3D LUT to N³ little-endian RGBA f32 samples, with r varying fastest."""
-    img = decode_png_raw(data, forbid_transparency_chunk=True)
-    w, h, bd, ct, ch = img["width"], img["height"], img["bitDepth"], img["colorType"], img["channels"]
-    if ct not in (2, 6):
-        raise ValueError("PNG 3D LUT must use RGB or RGBA")
-    if layout == "horizontalStrip":
-        n = h
-        if w != n * n or not (2 <= n <= 65):
-            raise ValueError(f"Invalid horizontalStrip dimensions: {w}×{h}")
-    elif layout == "verticalStrip":
-        n = w
-        if h != n * n or not (2 <= n <= 65):
-            raise ValueError(f"Invalid verticalStrip dimensions: {w}×{h}")
-    elif layout in ("hald", "squareTiles"):
-        level = round(w ** (1 / 3))
-        if w != h or level ** 3 != w or not (2 <= level <= 8):
-            raise ValueError(f"Invalid {layout} dimensions: {w}×{h}")
-        n = level * level
-    else:
-        raise ValueError(f"Unrecognized PNG LUT layout: {layout}")
-
-    pix = img["pixels"]
-    max_val = (1 << bd) - 1
-    scale = 1.0 / max_val
-    fmt = ">" + ("H" if bd == 16 else "B") * ch
-    step = ch * (bd // 8)
-    floats = bytearray(n * n * n * 16)
-    out_off = 0
-    for b in range(n):
-        for g in range(n):
-            for r in range(n):
-                if layout == "horizontalStrip":
-                    x, y = b * n + r, g
-                elif layout == "verticalStrip":
-                    x, y = r, b * n + g
-                elif layout == "hald":
-                    idx = r + n * g + n * n * b
-                    x, y = idx % w, idx // w
-                else:
-                    cols = round(n ** 0.5)
-                    x, y = (b % cols) * n + r, (b // cols) * n + g
-                off = (y * w + x) * step
-                vals = struct.unpack_from(fmt, pix, off)
-                if ch == 4 and vals[3] != max_val:
-                    raise ValueError("RGBA PNG LUT samples must be fully opaque")
-                struct.pack_into("<ffff", floats, out_off, vals[0] * scale, vals[1] * scale, vals[2] * scale, 1.0)
-                out_off += 16
-    return n, bytes(floats)
-
-
 def decode_numeric_png_f32(data: bytes) -> tuple[int, int, bytearray]:
     """Decode a numericImage PNG to little-endian RGBA f32 without color management."""
-    img = decode_png_raw(data)
+    img = g4_check.decode_png_raw(data)
     w, h, bd, ch = img["width"], img["height"], img["bitDepth"], img["channels"]
     pix = img["pixels"]
     scale = 1.0 / ((1 << bd) - 1)
@@ -291,52 +107,6 @@ def decode_numeric_png_f32(data: bytes) -> tuple[int, int, bytearray]:
             r, g, b, a = vals[0] * scale, vals[1] * scale, vals[2] * scale, vals[3] * scale
         struct.pack_into("<ffff", floats, i * 16, r, g, b, a)
     return w, h, floats
-
-
-def validate_prepare_wasm(data: bytes) -> None:
-    """Check the WebAssembly module constraints required by the preview."""
-    if data[:8] != b"\0asm\x01\0\0\0":
-        raise ValueError("Invalid WASM module header")
-
-    def read_u32(offset: int, limit: int) -> tuple[int, int]:
-        value = 0
-        for shift in range(0, 35, 7):
-            if offset >= limit:
-                break
-            byte = data[offset]
-            offset += 1
-            if shift == 28 and byte > 15:
-                break
-            value |= (byte & 0x7F) << shift
-            if byte < 128:
-                return value, offset
-        raise ValueError("Invalid WASM unsigned integer encoding")
-
-    offset = 8
-    seen_memory = False
-    while offset < len(data):
-        section = data[offset]
-        size, start = read_u32(offset + 1, len(data))
-        end = start + size
-        if end > len(data):
-            raise ValueError("WASM section extends beyond the module")
-        if section == 2 and read_u32(start, end)[0] != 0:
-            raise ValueError("WASM must have no imports")
-        if section == 5:
-            count, cursor = read_u32(start, end)
-            flags, cursor = read_u32(cursor, end)
-            if seen_memory or count != 1 or flags != 1:
-                raise ValueError("WASM must declare one unshared linear memory with a maximum")
-            minimum, cursor = read_u32(cursor, end)
-            maximum, cursor = read_u32(cursor, end)
-            if minimum > maximum or maximum > 1024 or cursor != end:
-                raise ValueError("WASM linear memory cannot exceed 64 MiB")
-            seen_memory = True
-        if section == 8:
-            raise ValueError("WASM must have no start function")
-        offset = end
-    if not seen_memory:
-        raise ValueError("WASM is missing linear memory")
 
 
 class NodeSource:
@@ -414,7 +184,7 @@ class NodeSource:
             if not 0 < size <= NODE_BYTES + (64 << 20):
                 raise ValueError("Node package is empty or exceeds the entry limit")
             with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as archive:
-                validate_zip_directory(archive)
+                g4_check.directory_record(archive)
             with zipfile.ZipFile(file) as zf:
                 if sum(item.file_size for item in zf.infolist()) > NODE_BYTES:
                     raise ValueError("Uncompressed node package exceeds 256 MiB")
@@ -443,14 +213,37 @@ class NodeSource:
                 localizations[lang] = json.loads(self.read_entry(path).decode("utf-8"))
             except (FileNotFoundError, json.JSONDecodeError, OSError):
                 pass
+        programs, execution = manifest["programs"], manifest["execution"]
+        g4_check.require(isinstance(programs, dict) and isinstance(execution, dict),
+                         "manifest.json programs and execution must be objects")
+        dispatches = {}
+        for plan_name, plan in execution.items():
+            where = f"manifest.json.execution.{plan_name}.steps"
+            g4_check.require(isinstance(plan, dict) and isinstance(plan.get("steps"), list),
+                             where + " must be an array")
+            for index, step in enumerate(plan["steps"]):
+                g4_check.require(isinstance(step, dict) and isinstance(step.get("program"), str)
+                                 and step["program"] in programs, f"{where}[{index}] requires a known program")
+                dispatch = step.get("dispatch", "pixel")
+                g4_check.require(dispatch in ("pixel", "row"), f"{where}[{index}] has an invalid dispatch")
+                dispatches.setdefault(step["program"], set()).add(dispatch)
+            g4_check.check_temp_flow(plan, f"manifest.json.execution.{plan_name}")
         shaders = {}
-        for name, prog in (manifest.get("programs") or {}).items():
-            if isinstance(prog, dict) and prog.get("type") == "wgsl":
+        for name, prog in programs.items():
+            g4_check.require(isinstance(prog, dict) and prog.get("type") in ("wgsl", "wasm"),
+                             f"manifest.json.programs.{name} type must be wgsl or wasm")
+            if prog["type"] == "wgsl":
                 rel = f"shaders/{name}.wgsl"
                 try:
-                    shaders[name] = self.read_entry(rel).decode("utf-8")
+                    source = self.read_entry(rel)
+                    size = g4_check.check_wgsl_source(source, prog.get("entry"), None,
+                                                      dispatches.get(name, set()), rel)
+                    shaders[name] = {"source": source.decode("utf-8"), "workgroupSize": size}
                 except FileNotFoundError:
-                    shaders[name] = None
+                    shaders[name] = {"error": f"Missing {rel}"}
+                except g4_check.Invalid as error:
+                    # Keep the browser and hot reload active while the author edits the shader.
+                    shaders[name] = {"error": str(error)}
         has_cover = False
         cover_path = manifest.get("cover")
         if isinstance(cover_path, str):
@@ -1108,90 +901,6 @@ const DATA_FIXED_BYTES = {
   "subject.bounds": 1040,
 };
 
-// Strip WGSL line comments and nested block comments.
-function stripWgslComments(src) {
-  let out = "";
-  let i = 0;
-  let depth = 0;
-  const n = src.length;
-  while (i < n) {
-    if (depth === 0 && src[i] === "/" && src[i + 1] === "/") {
-      i += 2;
-      while (i < n && src[i] !== "\n") i++;
-    } else if (src[i] === "/" && src[i + 1] === "*") {
-      depth++;
-      i += 2;
-    } else if (depth > 0 && src[i] === "*" && src[i + 1] === "/") {
-      depth--;
-      i += 2;
-      if (depth === 0) out += " ";
-    } else {
-      if (depth === 0) out += src[i];
-      i++;
-    }
-  }
-  return out;
-}
-
-function parseWgslIntLiteral(token) {
-  const s = token.trim().replace(/[ui]$/i, "");
-  if (!s) return NaN;
-  return Number(s);
-}
-
-function parseWorkgroupSize(src, entry) {
-  const clean = stripWgslComments(src);
-  const re = new RegExp(`@workgroup_size\\s*\\(([^)]+)\\)[^{]*?fn\\s+${entry}\\b`);
-  const m = clean.match(re);
-  if (!m) return [8, 8, 1];
-  const nums = m[1].split(",").map(parseWgslIntLiteral).filter((n) => Number.isInteger(n) && n > 0);
-  return [nums[0] || 1, nums[1] || 1, nums[2] || 1];
-}
-
-function parseCubeLut(text) {
-  let size = 0;
-  const rows = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.split("#")[0].trim();
-    if (!line) continue;
-    if (line.startsWith("LUT_1D_SIZE")) {
-      throw new Error("G4 only supports 3D .cube LUTs");
-    }
-    if (line.startsWith("LUT_3D_SIZE")) {
-      size = parseInt(line.split(/\s+/)[1], 10);
-      continue;
-    }
-    if (line.startsWith("DOMAIN_MIN")) {
-      const vals = line.split(/\s+/).slice(1).map(Number);
-      if (vals.length !== 3 || vals.some((v) => v !== 0)) {
-        throw new Error(`Non-default DOMAIN_MIN is unsupported: ${line}`);
-      }
-      continue;
-    }
-    if (line.startsWith("DOMAIN_MAX")) {
-      const vals = line.split(/\s+/).slice(1).map(Number);
-      if (vals.length !== 3 || vals.some((v) => v !== 1)) {
-        throw new Error(`Non-default DOMAIN_MAX is unsupported: ${line}`);
-      }
-      continue;
-    }
-    if (/^[A-Z_]/.test(line)) continue;
-    const parts = line.split(/\s+/).map(Number);
-    if (parts.length >= 3 && parts.every(Number.isFinite)) rows.push(parts);
-  }
-  if (!(size >= 2 && size <= 65) || rows.length !== size * size * size) {
-    throw new Error(`Invalid .cube file (LUT_3D_SIZE=${size}, samples=${rows.length})`);
-  }
-  const f32 = new Float32Array(size * size * size * 4);
-  for (let i = 0; i < rows.length; i++) {
-    f32[i * 4] = rows[i][0];
-    f32[i * 4 + 1] = rows[i][1];
-    f32[i * 4 + 2] = rows[i][2];
-    f32[i * 4 + 3] = 1.0;
-  }
-  return { size, f32 };
-}
-
 function makeBuiltinTestImage() {
   const c = document.createElement("canvas");
   c.width = 1200;
@@ -1396,6 +1105,10 @@ function includedMaterial(p) {
   return p.included?.find((item) => item === paramValues[p.id]);
 }
 
+function isStaticOverlay(p) {
+  return p.type === "material" && p.kind === "image" && p.control && (p.media ?? "image") === "image";
+}
+
 function hasBundledPhoto(p) {
   if (includedMaterial(p)) return true;
   return p.list ? Number.isInteger(p.default?.selected) : typeof p.default === "string" && p.default !== "unselected";
@@ -1435,7 +1148,7 @@ function buildParamsUI() {
   panel.innerHTML = "";
   const params = descriptor.manifest.parameters || [];
   const parameters = new Map(params.map((p) => [p.id, p]));
-  const exportsPhotos = params.some((p) => p.type === "material" && p.kind === "image" && p.control && userPhotoFiles[p.id]);
+  const exportsPhotos = params.some((p) => isStaticOverlay(p) && userPhotoFiles[p.id]);
   $("copyParamsBtn").textContent = exportsPhotos ? "Export parameters and overlays" : "Copy parameters";
   $("copyParamsBtn").title = exportsPhotos ? "Download params.json with selected overlays for packaging" : "Copy parameter JSON for packaging";
   let lastGroup = null;
@@ -1599,7 +1312,7 @@ function buildParamsUI() {
         });
         wrap.appendChild(s);
       }
-    } else if (p.type === "material" && p.kind === "image") {
+    } else if (isStaticOverlay(p)) {
       const btnRow = document.createElement("div");
       btnRow.style.display = "flex"; btnRow.style.gap = "6px";
       const pick = document.createElement("button");
@@ -1625,6 +1338,8 @@ function buildParamsUI() {
       clr.onclick = () => changeOverlayPhoto(p, null);
       btnRow.append(pick, clr);
       wrap.appendChild(btnRow);
+    } else if (p.media === "motionPhoto" || p.media === "video") {
+      valSpan.textContent = p.media === "video" ? "Choose a video in GUGU" : "Choose a Live Photo in GUGU";
     } else {
       valSpan.textContent = `(${p.type} uses its default in preview)`;
     }
@@ -1826,10 +1541,10 @@ async function compileAllShaders() {
 
   for (const [name, prog] of Object.entries(descriptor.manifest.programs || {})) {
     if (prog.type !== "wgsl") continue;
-    const raw = descriptor.shaders[name];
-    if (raw == null) {
-      compiledPrograms.set(name, { name, error: `Missing shader shaders/${name}.wgsl` });
-      log("err", `[${name}] Missing shaders/${name}.wgsl`);
+    const { source: raw, workgroupSize, error } = descriptor.shaders[name];
+    if (error) {
+      compiledPrograms.set(name, { name, error });
+      log("err", `[${name}] ${error}`);
       errorCount++;
       continue;
     }
@@ -1851,47 +1566,23 @@ async function compileAllShaders() {
       for (const m of msgs) log("err", `[${name}] WGSL compilation failed: ${m}`);
       errorCount++;
     } else {
-      const entry = prog.entry || name;
-      const wg = parseWorkgroupSize(raw, entry);
-      compiledPrograms.set(name, { name, module: mod, workgroupSize: wg, entry });
-      log("ok", `[${name}] WGSL compiled (workgroup ${wg.join("×")})`);
+      compiledPrograms.set(name, { name, module: mod, workgroupSize, entry: prog.entry });
+      log("ok", `[${name}] WGSL compiled (workgroup ${workgroupSize.join("×")})`);
     }
   }
   return errorCount === 0;
 }
 
-function collectDynamicOutputs(plan) {
-  const names = new Set();
-  const progs = descriptor.manifest.programs || {};
-  if (plan.advance?.program && progs[plan.advance.program]) {
-    for (const o of progs[plan.advance.program].outputs || []) names.add(o);
-  }
-  for (const s of plan.steps || []) {
-    const p = progs[s.program];
-    if (p && p.type === "wasm") {
-      for (const o of p.outputs || []) names.add(o);
-    }
-  }
-  return names;
-}
-
-function encodeParamFloats(paramNames, preparedMap, dynamicOutputs, notes) {
+function encodeParamFloats(paramNames, outputs) {
   const paramSpecs = new Map((descriptor.manifest.parameters || []).map((p) => [p.id, p]));
   const out = [];
   for (const name of paramNames || []) {
-    if (preparedMap.has(name)) {
-      out.push(preparedMap.get(name));
+    if (outputs.has(name)) {
+      out.push(outputs.get(name));
       continue;
     }
     const spec = paramSpecs.get(name);
-    if (!spec) {
-      // advance / analyze use zero placeholders to preserve parameter offsets in still previews
-      out.push(0.0);
-      if (notes && dynamicOutputs?.has(name)) {
-        notes.add(`Still preview uses zero for dynamic output ${name}`);
-      }
-      continue;
-    }
+    if (!spec) throw new Error(`Unknown parameter or unavailable stage output: ${name}`);
     const val = paramValues[name];
     if (spec.type === "number" || spec.type === "integer") out.push(Number(val));
     else if (spec.type === "boolean") out.push(val ? 1.0 : 0.0);
@@ -1960,7 +1651,7 @@ async function runWasmPrepare(plan, inW, inH) {
     wasmCache.set(prog.file, mod);
   }
   const frame = makePrepareFrameBytes(inW, inH);
-  const params = encodeParamFloats(prog.parameters || [], prepared, null, null);
+  const params = encodeParamFloats(prog.parameters || [], prepared);
   const outNames = prog.outputs || [];
   const worker = new Worker("/wasm-prepare-worker.js");
   let timeout;
@@ -1985,10 +1676,10 @@ async function runWasmPrepare(plan, inW, inH) {
   }
 }
 
-function resolveStrictInt(val, prepared, minVal, maxVal, label) {
+function resolveStrictInt(val, outputs, minVal, maxVal, label) {
   let num;
   if (typeof val === "number") num = val;
-  else if (typeof val === "string" && prepared.has(val)) num = prepared.get(val);
+  else if (typeof val === "string" && outputs.has(val)) num = outputs.get(val);
   else throw new Error(`${label} references an unknown numeric value: ${val}`);
   if (!Number.isFinite(num) || !Number.isInteger(num) || num < minVal || num > maxVal) {
     throw new Error(`${label} must be an integer in ${minVal}…${maxVal}, found ${num}`);
@@ -1996,7 +1687,39 @@ function resolveStrictInt(val, prepared, minVal, maxVal, label) {
   return num;
 }
 
-async function resolveMaterialResource(spec, prepared) {
+const MOTION_LUT_SIZE = 33;
+
+function resampleMotionLut(source, size) {
+  // Tetrahedral interpolation on the original f32 grid, red fastest. Quantize only the result.
+  const n = MOTION_LUT_SIZE;
+  const grid = new Float32Array(n * n * n * 4);
+  const axis = Array.from({length: n}, (_, i) => {
+    const position = i * (size - 1) / (n - 1);
+    const lo = Math.floor(position);
+    return { lo, fraction: position - lo, step: lo === size - 1 ? 0 : 1 };
+  });
+  const round = Math.fround;
+  let dst = 0;
+  for (const b of axis) for (const g of axis) for (const r of axis) {
+    const start = ((b.lo * size + g.lo) * size + r.lo) * 4;
+    const f = [r.fraction, g.fraction, b.fraction];
+    const stride = [4 * r.step, 4 * size * g.step, 4 * size * size * b.step];
+    // Traverse the four corners in descending fractional order, breaking ties R, G, B.
+    const [x, y, z] = [0, 1, 2].sort((i, j) => f[j] - f[i]);
+    const first = start + stride[x], second = first + stride[y], last = second + stride[z];
+    for (let channel = 0; channel < 3; channel++) {
+      const v0 = source[start + channel], v1 = source[first + channel];
+      const v2 = source[second + channel], v3 = source[last + channel];
+      const a = round(v0 + round(f[x] * round(v1 - v0)));
+      const c = round(a + round(f[y] * round(v2 - v1)));
+      grid[dst++] = c + round(f[z] * round(v3 - v2));
+    }
+    grid[dst++] = 1;
+  }
+  return grid;
+}
+
+async function resolveMaterialResource(spec, outputs, use) {
   if (spec.kind === "image" && userPhotoFiles[spec.id]?.tex16f) {
     return { type: "tex2d-filter", resource: userPhotoFiles[spec.id].tex16f };
   }
@@ -2010,7 +1733,7 @@ async function resolveMaterialResource(spec, prepared) {
   }
   if (ref && typeof ref === "object" && Array.isArray(ref.items)) {
     let rawIdx;
-    if (prepared.has(ref.index)) rawIdx = prepared.get(ref.index);
+    if (outputs.has(ref.index)) rawIdx = outputs.get(ref.index);
     else {
       const idxSpec = (descriptor.manifest.parameters || []).find((p) => p.id === ref.index);
       if (idxSpec?.type === "choice") {
@@ -2028,7 +1751,8 @@ async function resolveMaterialResource(spec, prepared) {
   const path = typeof ref === "string" ? ref : ref?.path;
   const layout = typeof ref === "object" ? ref?.layout : null;
   if (!path) throw new Error(`Material ${spec.id} is missing a path`);
-  const key = `${spec.kind}|${path}|${layout || ""}`;
+  const motionLut = spec.kind === "lut3d" && use !== "photo";
+  const key = `${spec.kind}|${path}|${layout || ""}|${motionLut ? "motion" : "original"}`;
   if (materialCache.has(key)) return materialCache.get(key);
 
   let item;
@@ -2064,16 +1788,13 @@ async function resolveMaterialResource(spec, prepared) {
     device.queue.writeTexture({ texture: tex }, f32, { bytesPerRow: w * 16, rowsPerImage: h }, [w, h, 1]);
     item = { type: "tex2d-unfilter", resource: tex };
   } else if (spec.kind === "lut3d") {
-    let size, f32;
-    if (path.toLowerCase().endsWith(".cube")) {
-      const resp = await fetch("/asset/" + encodeURIComponent(path));
-      if (!resp.ok) throw new Error(`Could not load .cube: ${path}`);
-      ({ size, f32 } = parseCubeLut(await resp.text()));
-    } else {
-      const resp = await fetch(`/decode/png-lut?path=${encodeURIComponent(path)}&layout=${encodeURIComponent(layout || "")}`);
-      if (!resp.ok) throw new Error(`Could not decode PNG LUT: ${await resp.text()}`);
-      size = Number(resp.headers.get("X-Lut-Size"));
-      f32 = new Float32Array(await resp.arrayBuffer());
+    const resp = await fetch(`/decode/lut?path=${encodeURIComponent(path)}&layout=${encodeURIComponent(layout || "")}`);
+    if (!resp.ok) throw new Error(`Could not decode LUT: ${await resp.text()}`);
+    let size = Number(resp.headers.get("X-Lut-Size"));
+    let f32 = new Float32Array(await resp.arrayBuffer());
+    if (motionLut && size > MOTION_LUT_SIZE) {
+      f32 = resampleMotionLut(f32, size);
+      size = MOTION_LUT_SIZE;
     }
     const f16 = f32ArrayToF16(f32, { rejectNonFinite: true });
     const tex = device.createTexture({
@@ -2151,29 +1872,15 @@ function makeDataBinding(semantic, payload) {
   return { buf, tex };
 }
 
-function findAdvanceOrAnalyzeBufferBytes(refName, plan) {
-  const [prefix, bufName] = refName.split(".");
-  const progs = descriptor.manifest.programs || {};
-  const candidates = [];
-  if (prefix === "advance" && plan.advance?.program && progs[plan.advance.program]) {
-    candidates.push(progs[plan.advance.program]);
-  } else if (prefix === "analyze") {
-    for (const s of plan.steps || []) {
-      if (progs[s.program]?.type === "wasm") candidates.push(progs[s.program]);
+function registerStillOutputs(program, prefix, scalars, bufferSizes) {
+  for (const name of program.outputs || []) scalars.set(name, 0);
+  for (const { id, maximumBytes } of program.buffers || []) {
+    const ref = `${prefix}.${id}`;
+    if (!Number.isInteger(maximumBytes) || maximumBytes < 16 || maximumBytes > (16 << 20) || maximumBytes % 16 !== 0) {
+      throw new Error(`${ref}.maximumBytes must be a multiple of 16 bytes between 16 bytes and 16 MiB`);
     }
+    bufferSizes.set(ref, 16 + maximumBytes);
   }
-  for (const p of candidates) {
-    for (const b of p.buffers || []) {
-      if (b.id === bufName) {
-        const limit = b.maximumBytes;
-        if (!Number.isInteger(limit) || limit < 16 || limit > (16 << 20) || limit % 16 !== 0) {
-          throw new Error(`${refName}.maximumBytes must be a multiple of 16 bytes between 16 bytes and 16 MiB`);
-        }
-        return 16 + limit;
-      }
-    }
-  }
-  throw new Error(`Dynamic buffer declaration not found: ${refName}`);
 }
 
 function getOrCreateComputePipeline(progInfo, outFormat, imageSlots, materialSlots, dataSlots) {
@@ -2326,8 +2033,9 @@ async function renderFrame() {
   let pushedScopes = false;
   try {
     const m = descriptor.manifest;
-    const variant = (m.variants || {})[currentVariant];
-    if (!variant) throw new Error(`Missing variant for use: ${currentVariant}`);
+    const use = currentVariant;
+    const variant = (m.variants || {})[use];
+    if (!variant) throw new Error(`Missing variant for use: ${use}`);
     const plan = (m.execution || {})[variant.plan];
     if (!plan) throw new Error(`Missing execution plan: ${variant.plan}`);
 
@@ -2368,7 +2076,7 @@ async function renderFrame() {
       presentToCanvas();
       if (notes.size) setStatus("warn", "Pass-through preview");
       else setStatus("ok", "Preview ready", true);
-      $("perfLabel").textContent = `${currentVariant} (${variant.plan}) · 0 steps · ${(performance.now() - t0).toFixed(1)} ms`;
+      $("perfLabel").textContent = `${use} (${variant.plan}) · 0 steps · ${(performance.now() - t0).toFixed(1)} ms`;
       return;
     }
 
@@ -2408,34 +2116,55 @@ async function renderFrame() {
       return { texture: tex, w: tw, h: th, format: fmt, filterable: fmt === "rgba16float" };
     };
 
-    for (const [tName, tSpec] of Object.entries(plan.temp || {})) {
-      resources.set("temp." + tName, createPlane(tSpec, `temp.${tName}`));
-    }
     const historySpecs = plan.history || {};
     for (const [hName, hSpec] of Object.entries(historySpecs)) {
       resources.set("history." + hName, createPlane(hSpec, `history.${hName}`));
     }
 
-    const dynamicOutputs = collectDynamicOutputs(plan);
+    // Still previews do not advance time. Only prepare and advance can select materials or repeat counts.
+    const frameOutputs = new Map(prepared);
+    const bufferSizes = new Map();
+    if (plan.advance) {
+      const advance = m.programs[plan.advance.program];
+      if (advance?.type !== "wasm") throw new Error(`Invalid advance program: ${plan.advance.program}`);
+      registerStillOutputs(advance, "advance", frameOutputs, bufferSizes);
+    }
+    const scalarOutputs = new Map(frameOutputs);
     const dynamicBuffers = new Map();
     const encoder = device.createCommandEncoder();
 
     for (const step of plan.steps || []) {
       const progDef = m.programs[step.program];
-      if (!progDef || progDef.type !== "wgsl") {
-        notes.add(`Preview skips the photo-only WASM analysis step ${step.program}`);
+      if (!progDef) throw new Error(`Unknown program: ${step.program}`);
+      if ("repeat" in step && (progDef.type !== "wgsl" || !/^(temp|history)\./.test(step.output))) {
+        throw new Error(`Only GPU steps writing temp or history can repeat: ${step.program}`);
+      }
+      const repeatCount = "repeat" in step ? resolveStrictInt(step.repeat, frameOutputs, 0, 64, `${step.program}.repeat`) : 1;
+      if (repeatCount === 0) continue;
+      for (const input of step.inputs || []) {
+        if (input.startsWith("temp.") && !resources.has(input)) {
+          throw new Error(`Step ${step.program} reads ${input} before it was written in this frame`);
+        }
+      }
+      if (progDef.type === "wasm") {
+        if (use !== "photo" || "output" in step) throw new Error(`Only photo analysis can use a WASM step: ${step.program}`);
+        notes.add(`Still preview uses zero for outputs of photo analysis ${step.program}`);
+        registerStillOutputs(progDef, "analyze", scalarOutputs, bufferSizes);
         continue;
       }
       const progInfo = compiledPrograms.get(step.program);
       if (!progInfo || progInfo.error) throw new Error(`Program ${step.program} did not compile`);
 
       let outRes = resources.get(step.output);
+      const isTemp = step.output.startsWith("temp.");
+      if (isTemp) {
+        if (outRes) throw new Error(`Multiple writers for ${step.output}`);
+        const spec = plan.temp?.[step.output.slice(5)];
+        if (spec) outRes = createPlane(spec, step.output);
+      }
       if (!outRes) throw new Error(`Step output not found: ${step.output}`);
 
-      const repeatCount = step.repeat != null ? resolveStrictInt(step.repeat, prepared, 0, 64, `${step.program}.repeat`) : 1;
-      if (repeatCount === 0) continue;
-
-      const paramsArr = encodeParamFloats(progDef.parameters || [], prepared, dynamicOutputs, notes);
+      const paramsArr = encodeParamFloats(progDef.parameters || [], scalarOutputs);
       const paramsBuf = device.createBuffer({ size: Math.max(16, paramsArr.byteLength), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
       device.queue.writeBuffer(paramsBuf, 0, paramsArr);
       bufsToDestroy.push(paramsBuf);
@@ -2444,7 +2173,7 @@ async function renderFrame() {
       for (const pid of progDef.parameters || []) {
         const spec = paramById.get(pid);
         if (spec && spec.type === "material" && spec.kind !== "font" && spec.kind !== "audio") {
-          materialSlots.push(await resolveMaterialResource(spec, prepared));
+          materialSlots.push(await resolveMaterialResource(spec, frameOutputs, use));
         }
       }
 
@@ -2459,7 +2188,8 @@ async function renderFrame() {
           dataSlots.push(db);
         } else if (inp.startsWith("advance.") || inp.startsWith("analyze.")) {
           if (!dynamicBuffers.has(inp)) {
-            const size = findAdvanceOrAnalyzeBufferBytes(inp, plan);
+            const size = bufferSizes.get(inp);
+            if (!size) throw new Error(`Step ${step.program} references an unavailable buffer: ${inp}`);
             const buf = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE });
             dynamicBuffers.set(inp, buf);
             bufsToDestroy.push(buf);
@@ -2469,6 +2199,7 @@ async function renderFrame() {
         }
       }
 
+      let spareHistory;
       for (let rep = 0; rep < repeatCount; rep++) {
         const imageSlots = [];
         let selfFeedbackHistory = false;
@@ -2487,7 +2218,7 @@ async function renderFrame() {
         let writeRes = outRes;
         if (selfFeedbackHistory) {
           const hName = step.output.slice("history.".length);
-          writeRes = createPlane(historySpecs[hName], step.output);
+          writeRes = spareHistory ?? createPlane(historySpecs[hName], step.output);
         }
 
         const { pipeline, layouts } = getOrCreateComputePipeline(progInfo, writeRes.format, imageSlots, materialSlots, dataSlots);
@@ -2549,9 +2280,11 @@ async function renderFrame() {
 
         if (selfFeedbackHistory) {
           resources.set(step.output, writeRes);
+          spareHistory = outRes;
           outRes = writeRes;
         }
       }
+      if (isTemp) resources.set(step.output, outRes);
     }
 
     device.queue.submit([encoder.finish()]);
@@ -2572,7 +2305,7 @@ async function renderFrame() {
     presentToCanvas();
     if (notes.size) setStatus("warn", "Approximate preview");
     else setStatus("ok", "Preview ready", true);
-    $("perfLabel").textContent = `${currentVariant} (${variant.plan}) · ${plan.steps.length} steps · ${(performance.now() - t0).toFixed(1)} ms`;
+    $("perfLabel").textContent = `${use} (${variant.plan}) · ${plan.steps.length} steps · ${(performance.now() - t0).toFixed(1)} ms`;
   } catch (err) {
     if (pushedScopes) {
       await device.popErrorScope().catch(() => {});
@@ -2816,7 +2549,7 @@ async function copyCurrentParamsJson() {
   const exported = Object.create(null);
   const photos = [];
   for (const p of params) {
-    if (p.type === "material" && p.kind === "image" && p.control && userPhotoFiles[p.id]) {
+    if (isStaticOverlay(p) && userPhotoFiles[p.id]) {
       photos.push([p.id, userPhotoFiles[p.id].blob]);
     }
     if (p.type === "material") {
@@ -2903,7 +2636,7 @@ async function loadDescriptor(preserveParams = false) {
 
     const m = descriptor.manifest;
     for (const [id, photo] of Object.entries(userPhotoFiles)) {
-      const spec = (m.parameters || []).find((p) => p.id === id && p.kind === "image" && p.control);
+      const spec = (m.parameters || []).find((p) => p.id === id && isStaticOverlay(p));
       const suffix = photo.blob.type.replace("image/", ".");
       if (preserveParams && previousNode === m.id && !spec?.sources?.every((s) => s === "node")
           && (!spec?.list || spec.default.items.length < spec.list.max) &&
@@ -3247,18 +2980,18 @@ def make_handler(source: NodeSource):
                 elif path.startswith("/wasm-prepare/"):
                     rel = unquote(path[len("/wasm-prepare/"):])
                     data = source.read_entry(rel)
-                    validate_prepare_wasm(data)
+                    g4_check.check_wasm(data, {"prepare", "frame_ptr", "params_ptr"}, rel)
                     self.send_bytes(200, "application/wasm", data)
                 elif path.startswith("/asset/"):
                     rel = unquote(path[len("/asset/"):])
                     data = source.read_entry(rel)
                     ctype = mimetypes.guess_type(rel)[0] or "application/octet-stream"
                     self.send_bytes(200, ctype, data)
-                elif path == "/decode/png-lut":
+                elif path == "/decode/lut":
                     qs = parse_qs(parsed.query)
                     rel = qs.get("path", [""])[0]
                     layout = qs.get("layout", [""])[0]
-                    n, f32_bytes = decode_png_lut_f32(source.read_entry(rel), layout)
+                    n, f32_bytes = g4_check.decode_lut_f32(source.read_entry(rel), layout or None)
                     self.send_bytes(200, "application/octet-stream", f32_bytes, {"X-Lut-Size": str(n)})
                 elif path == "/decode/numeric-png":
                     qs = parse_qs(parsed.query)

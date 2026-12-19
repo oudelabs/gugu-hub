@@ -8,6 +8,7 @@ in shaders/<program>.wgsl for compilation at import. Recipes reference built-in 
 """
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -221,6 +222,7 @@ def pack(root, output, *, prepare=False, official_nodes=None, entries=None):
                 with path.open("rb") as source, archive.open(info, "w") as target:
                     shutil.copyfileobj(source, target, 1 << 20)
         report = g4_check.check_package(temporary, official_nodes=official_nodes)
+        g4_check.require_shareable_materials(report)
         os.replace(temporary, output)
     return report
 
@@ -370,6 +372,8 @@ def _node_instance_params(node_manifest, overrides=None, *, stage):
             g4_check.require(key in params, f"--params includes an unknown or non-overridable node parameter: {key}")
             if key in photo_specs and isinstance(value, str) and value.startswith("data:"):
                 spec = photo_specs[key]
+                g4_check.require(spec.get("media") not in ("video", "motionPhoto"),
+                                 f"{key} needs a movie and poster. Leave it unselected and choose media in GUGU")
                 g4_check.require("sources" not in spec or any(s != "node" for s in spec["sources"]),
                                  f"{key} only accepts bundled photos")
                 value = _stage_photo(value, spec, stage)
@@ -578,6 +582,106 @@ def wrap_node_as_recipe(
         return report
 
 
+# Hand-authored starting points for the public processing nodes. Keep the versions
+# explicit so changes to the available parameters require an editorial decision.
+INSTANCE_TEMPLATES = {
+    "tone": ("1.0.1", {"ev": 0.1, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}),
+    "auto-exposure": ("1.0.1", {"metering": "highlight"}),
+    "white-balance": ("1.0.1", {"temperature": 5500, "tint": 0}),
+    "saturation": ("1.0.1", {"saturation": 0, "vibrance": 8}),
+    "hsl": ("1.0.1", {
+        "band": "blue",
+        **{f"{band}_{channel}": 0
+           for band in ("red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta")
+           for channel in ("hue", "saturation", "lightness")},
+    }),
+    "curve": ("1.0.1", {
+        "channel": "rgb", "rgb": [[0, 0], [0.25, 0.22], [0.75, 0.78], [1, 1]],
+        **{channel: [[0, 0], [1, 1]] for channel in ("red", "green", "blue")},
+    }),
+    "lut": ("1.0.1", {
+        "lookup_table": {"package": "node", "path": "materials/neutral.cube"}, "amount": 80,
+        "input_encoding": "srgb", "output_encoding": "srgb", "interpolation": "tetrahedral",
+    }),
+    "fotufilm": ("1.1.0", {
+        "film": "gold200", "grain": 0.45, "halation": 0.2,
+        "stocks": {"package": "node", "path": "materials/stocks.f32"},
+    }),
+    "grain": ("1.0.1", {"amount": 0.45, "size": 1, "color": 0.15}),
+    "halation": ("1.1.0", {"amount": 0.25, "size": 1, "threshold": 0.7}),
+    "soft-glow": ("1.1.0", {"filter": "black-pro-mist", "density": "quarter"}),
+    "vignette": ("1.0.1", {"amount": -0.4, "radius": 75, "feather": 70}),
+    "film-accident": ("1.0.1", {"leak": 10, "dust": 15, "scratch": 0, "static_marks": 0}),
+    "tilt-shift": ("1.0.1", {
+        "style": "band", "blur": 3, "center": [0.5, 0.5], "range": 32, "transition": 24, "angle": 0,
+    }),
+    "rgb-split": ("1.0.1", {"distance": 1.5, "angle": 0}),
+    "crop-rotate": ("1.0.1", {
+        "aspect": "original", "center": [0.5, 0.5], "width": 100, "height": 100,
+        "turns": 0, "angle": 0, "flip_h": False, "flip_v": False,
+    }),
+    "border": ("1.1.0", {
+        "style": "classic", "aspect": "original", "finish": "white", "wall_size": 8, "film_format": "135",
+        "scale": 85, "width": 8, "backdrop_kind": "solid", "backdrop_pattern": "cotton", "color": [1, 1, 1, 1],
+        "backdrop_color_mode": "fixed", "backdrop_mood": "natural", "backdrop_image": "unselected",
+        "corner_radius": 0, "shadow": 0, "capture_info": "off", "show_location": False, "custom_text": "",
+        "font_bold": {"system": "bold"},
+    }),
+    "text": ("1.0.0", {
+        "caption": "Here", "font": {"system": "medium"}, "color": [1, 1, 1, 1], "position": [0.5, 0.8],
+        "size": 9, "rotation": 0, "opacity": 100, "blend": "normal", "shadow": 20, "stroke": 0,
+        "placement": "overlay",
+    }),
+    "date-stamp": ("1.0.1", {
+        "format": "yy-dot", "color": [1, 0.55, 0.18, 1], "position": [0.78, 0.9],
+        "size": 0.035, "rotation": 0, "opacity": 90,
+        "digits": {"package": "node", "path": "materials/digit-atlas.png"},
+    }),
+    "collage": ("1.0.0", {
+        "aspect": "3-4", "template": "duo-v", "margin": 2, "gap": 1, "corner_radius": 0, "inner_shadow": 0,
+        "slant_angle": 30, "backdrop_kind": "solid", "backdrop_pattern": "cotton", "background": [1, 1, 1, 1],
+        "backdrop_color_mode": "fixed", "backdrop_mood": "natural", "backdrop_image": "unselected",
+        **{f"photo_{i}": "unselected" for i in range(2, 10)},
+        **{f"slot_{i}_source": 0 if i == 0 else -1 for i in range(9)},
+        **{f"slot_{i}_offset": [0.5, 0.5] for i in range(9)},
+        **{f"slot_{i}_zoom": 1 for i in range(9)},
+    }),
+    "image-overlay": ("1.1.0", {
+        "image": "unselected", "position": [0.5, 0.5], "size": 40, "rotation": 0,
+        "opacity": 90, "blend": "normal", "placement": "overlay",
+    }),
+    "double-exposure": ("1.0.1", {
+        "image": "unselected", "mode": "screen", "strength": 0.55,
+        "position": [0.5, 0.5], "scale": 100, "rotation": 0,
+    }),
+}
+
+
+def builtin_instance(name, identifier, catalog):
+    """Return a paste-ready recipe instance checked against the pinned public version."""
+    g4_check.require(name in INSTANCE_TEMPLATES, "Choose a template from " + ", ".join(sorted(INSTANCE_TEMPLATES)))
+    g4_check.require(g4_check.RECIPE_NAME.fullmatch(identifier), "Instance ID must match [a-z][a-z0-9-]{0,63}")
+    version, values = INSTANCE_TEMPLATES[name]
+    node = g4_check.OFFICIAL_PREFIX + name
+    where = f"{node} {version}"
+    spec = catalog.get(node, {}).get(version)
+    g4_check.require(spec and spec.get("levelSource") and spec["kind"] == "processing" and spec["g4Level"] == 2,
+                     f"No matching public G4 Level 2 processing declaration for {where}")
+
+    def material(package, path, place):
+        g4_check.check_path(path, g4_check.PATH_LIMITS["node"])
+        g4_check.require(package == "node" and path in spec["nodeMaterials"],
+                         f"{place} requires a material supplied by {where}")
+
+    parameters = spec["instanceParameters"]
+    g4_check.check_instance_keys(values, parameters.keys(), where + ".parameters")
+    for key, value in values.items():
+        place = f"{where}.parameters.{key}"
+        g4_check.check_parameter_value(parameters[key], value, place, material)
+        g4_check.check_media_result(spec.get("mediaControls", {}).get(key), value, place)
+    return {"id": identifier, "node": {"id": node, "version": version}, "parameters": copy.deepcopy(values)}
+
+
 RECIPE_EXAMPLES = {
     "last-train": ("after-school", "dcf6e829-e326-4a39-b486-5a39d78b4afe"),
     "mms": ("mms-03", "9863e540-3b87-4495-90bc-b7b88a0a9378"),
@@ -585,13 +689,15 @@ RECIPE_EXAMPLES = {
 }
 
 
+def skill_directory():
+    folder = Path(__file__).resolve().parent
+    return folder.parent if folder.name == "scripts" else folder.parent / "skills/gugu-creator"
+
+
 def init_recipe(example, destination):
     """Make a new editable copy of one bundled recipe, retaining credit and provenance."""
     camera, identifier = RECIPE_EXAMPLES[example]
-    base = Path(__file__).resolve().parents[1]
-    if not (base / "assets/cameras").is_dir():
-        base = base / "skills/gugu-creator"
-    source = base / "assets/cameras" / camera / "recipes" / identifier
+    source = skill_directory() / "assets/cameras" / camera / "recipes" / identifier
     g4_check.require(not destination.resolve().is_relative_to(source.resolve()), "Choose a directory outside the example")
     files = {key: path.read_bytes() for key, path, _ in source_entries(source, None, "recipe")}
     g4_check.require(g4_check.MANIFEST in files, "Missing example manifest")
@@ -604,17 +710,21 @@ def init_recipe(example, destination):
     draft.pop("author", None)
     draft.update(id=str(uuid.uuid4()), version=1)
     files[g4_check.MANIFEST] = json.dumps(draft, ensure_ascii=False, indent=2).encode()
+    creator = g4_check.creator_identity()
     destination.mkdir()
     for key, data in files.items():
         path = destination / key
         path.parent.mkdir(exist_ok=True, parents=True)
         with path.open("xb") as out:
             out.write(data)
-    return {"source": str(destination), "id": draft["id"], "version": 1, "derivedFrom": draft["derivedFrom"]}
+    return {"source": str(destination), "id": draft["id"], "version": 1, "derivedFrom": draft["derivedFrom"],
+            "creator": creator}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--instance", nargs=2, metavar=("NODE", "ID"),
+                        help="Print an editable JSON instance for nodes[]. Templates: " + ", ".join(sorted(INSTANCE_TEMPLATES)))
     parser.add_argument("--init-recipe", action="store_true",
                         help="Create a new editable recipe: --init-recipe {last-train,mms,silver} NEW_DIRECTORY")
     parser.add_argument("--prepare", action="store_true", help="Compute the draft's manifest digests and write them only to the output package")
@@ -631,10 +741,15 @@ def main():
                         help="With --wrap-recipe --cover: UTF-8 cover source, author and license notice")
     parser.add_argument("--license", dest="license_file", type=Path, metavar="FILE",
                         help="With --wrap-recipe: UTF-8 text of the license for the author's recipe contribution")
-    parser.add_argument("directory", type=Path, help="Resource directory. With --wrap-recipe, a .g4n or node draft directory")
-    parser.add_argument("output", type=Path, help="Output .g4n, .g4r, or .g4o. Replaces an existing file only after successful validation")
+    parser.add_argument("directory", nargs="?", type=Path, help="Resource directory. With --wrap-recipe, a .g4n or node draft directory")
+    parser.add_argument("output", nargs="?", type=Path, help="Output .g4n, .g4r, or .g4o. Replaces an existing file only after successful validation")
     parser.add_argument("--official-nodes", type=Path, metavar="JSON", help=argparse.SUPPRESS)
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
+    if args.instance:
+        if args.directory or args.output or args.prepare or args.wrap_recipe or args.init_recipe or args.official_nodes:
+            parser.error("Use --instance NODE ID on its own")
+    elif args.directory is None or args.output is None:
+        parser.error("Provide a source and an output path")
     if args.wrap_recipe and args.prepare:
         parser.error("--wrap-recipe computes digests automatically. Omit --prepare.")
     if not args.wrap_recipe and any(
@@ -643,7 +758,10 @@ def main():
     ):
         parser.error("--cover/--params/--category/--id/--version/--title/--author/--license/--cover-notice can only be used with --wrap-recipe.")
     try:
-        if args.init_recipe:
+        if args.instance:
+            rules = skill_directory() / "references" / g4_check.BUILTIN_RULES
+            report = builtin_instance(*args.instance, catalog=g4_check.official_node_catalog(rules))
+        elif args.init_recipe:
             if args.prepare or args.wrap_recipe or args.official_nodes or str(args.directory) not in RECIPE_EXAMPLES:
                 parser.error("Use --init-recipe {last-train,mms,silver} NEW_DIRECTORY on its own")
             report = init_recipe(str(args.directory), args.output)

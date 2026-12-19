@@ -11,7 +11,9 @@ For a doodle camera, find out where the drawing should appear. Use G4C layers fo
 3. Give a new work separate trial and release IDs, each starting at revision 1. After installation or distribution, raise the revision for the affected ID when the root manifest changes. Supply a 1280 × 960 JPEG cover without a title or watermark at `media/cover.jpg` (up to 512 KiB), its source and usage rights in `licenses/cover.txt`, and the camera license in `licenses/license.txt`. Credit reused content, identify licenses and describe changes. Remove private metadata.
 4. Use `cameraLevel: 1` at the root. An empty `recipes` list allows shared recipes. For a bundled look, verify each G4R independently. Expand each complete recipe under `recipes/<id>/`, preserve its manifest bytes and record its ID, revision and manifest SHA-256 in the ordered camera list. Check each recipe against its own `g4Level`.
 
-Apply the [complete instance rules](recipe.en.md#complete-instance-parameters) to each bundled recipe. Check each `.g4r`, then review `recipeChecks[].officialNodes[].parameterCheck` and `notChecked` in the final `.g4c` report. Serve the same checked package when generating an import code.
+Apply the [complete instance rules](recipe.en.md#complete-instance-parameters) to each bundled recipe. Check each `.g4r`, then review `creator` in the final `.g4c` report and inspect `officialNodes[].parameterCheck`, `compatibleCaptureModes` and `notChecked` for each entry in `recipeChecks`. Serve the same checked package when generating an import code.
+
+`compatibleCaptureModes` lists the body's modes that match enabled recipe inputs, in camera order. A photo-only body cannot select a recipe with only video input enabled, even if the recipe outputs a photo. An empty list triggers a warning and fails `--release`. Compare the `enabled` values in the recipe's `uses` with the body's `captureModes`. Adjust the routes and controls or remove the incompatible recipe. Verify capture and delivery on the target device.
 
 ## Customize the interaction
 
@@ -21,7 +23,7 @@ Apply the [complete instance rules](recipe.en.md#complete-instance-parameters) t
 | Tap to switch lenses | Set `lensPolicy: "physical"`. Set `source: "physicalLenses"` and `select: "cycle"` on a `repeat` layer. Verify that the control hides on the front camera, skips switching with one rear lens and cycles multiple rear lenses. Check failure recovery and focus after switching. |
 | Recording feedback and print animation | Use `when` for visibility and `bindings` for movement or progress. A staged print needs root `photoCycleMs`, all four `body.stages` entries (preparing, presenting, holding, dismissing) and exactly one top-level dismissal group. With the starter’s album ID, set `"motion":{"kind":"moveTo","target":"album"}` on that group and use one layer with `preview: "capture"` inside it for the current shot. Check late images, holding, dragging, dismissal and reduced motion. Verify saving independently. |
 
-Consult the toolkit’s [Schema](../references/camera.schema.json) for page, layout, component and localization fields. Configuration, capture and presentation each follow app events. Level 1 excludes arbitrary keyframe scripts and direct bindings from the body to a specific recipe quick setting.
+Consult the toolkit’s [Schema](../references/camera.schema.json) for page, layout, component and localization fields. Use `finder.focusMarker` for feedback only. Its layers and referenced components receive no touch input, so controls such as `interaction` and `slide` have no effect there. The regular check warns about these layers and `--release` rejects the package. Move the controls outside the marker. Configuration, capture and presentation each follow app events. Level 1 excludes arbitrary keyframe scripts and direct bindings from the body to a specific recipe quick setting.
 
 ## Build and deliver
 

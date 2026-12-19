@@ -10,6 +10,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "palette": {
               "type": "choice",
@@ -44,7 +45,8 @@
             "contour": {
               "type": "number",
               "min": 0,
-              "max": 1
+              "max": 1,
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -59,6 +61,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "metering": {
               "type": "choice",
@@ -87,6 +90,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "affine",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "style": {
               "type": "choice",
@@ -260,10 +264,12 @@
                 {
                   "value": "botanical"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "color": {
-              "type": "color"
+              "type": "color",
+              "quickSetting": false
             },
             "backdrop_color_mode": {
               "type": "choice",
@@ -277,7 +283,8 @@
                 {
                   "value": "adaptive-dark"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_mood": {
               "type": "choice",
@@ -291,7 +298,8 @@
                 {
                   "value": "airy"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_image": {
               "type": "material",
@@ -304,7 +312,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "corner_radius": {
               "type": "number",
@@ -367,6 +376,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "bottom": {
               "type": "material",
@@ -398,6 +408,7 @@
           "version": "1.0.1",
           "g4Level": 2,
           "kind": "assist",
+          "audioEntryCount": 1,
           "instanceParameters": {
             "meow": {
               "type": "material",
@@ -433,6 +444,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "affine",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "aspect": {
               "type": "choice",
@@ -461,7 +473,8 @@
                 {
                   "value": "16-9"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "template": {
               "type": "choice",
@@ -508,7 +521,8 @@
                 {
                   "value": "slant-cross-quad"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "slot_0_offset": {
               "type": "point",
@@ -519,27 +533,32 @@
             "margin": {
               "type": "number",
               "min": 0.0,
-              "max": 16.0
+              "max": 16.0,
+              "quickSetting": false
             },
             "gap": {
               "type": "number",
               "min": 0.0,
-              "max": 16.0
+              "max": 16.0,
+              "quickSetting": false
             },
             "corner_radius": {
               "type": "number",
               "min": 0.0,
-              "max": 25.0
+              "max": 25.0,
+              "quickSetting": false
             },
             "inner_shadow": {
               "type": "number",
               "min": 0.0,
-              "max": 100.0
+              "max": 100.0,
+              "quickSetting": false
             },
             "slant_angle": {
               "type": "number",
               "min": -60.0,
-              "max": 60.0
+              "max": 60.0,
+              "quickSetting": false
             },
             "backdrop_kind": {
               "type": "choice",
@@ -556,7 +575,8 @@
                 {
                   "value": "blur"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_pattern": {
               "type": "choice",
@@ -609,10 +629,12 @@
                 {
                   "value": "botanical"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "background": {
-              "type": "color"
+              "type": "color",
+              "quickSetting": false
             },
             "backdrop_color_mode": {
               "type": "choice",
@@ -626,7 +648,8 @@
                 {
                   "value": "adaptive-dark"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_mood": {
               "type": "choice",
@@ -640,7 +663,8 @@
                 {
                   "value": "airy"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_image": {
               "type": "material",
@@ -653,7 +677,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_2": {
               "type": "material",
@@ -666,7 +691,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_3": {
               "type": "material",
@@ -679,7 +705,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_4": {
               "type": "material",
@@ -692,7 +719,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_5": {
               "type": "material",
@@ -705,7 +733,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_6": {
               "type": "material",
@@ -718,7 +747,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_7": {
               "type": "material",
@@ -731,7 +761,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_8": {
               "type": "material",
@@ -744,7 +775,8 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "photo_9": {
               "type": "material",
@@ -757,121 +789,148 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "slot_0_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_0_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_1_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_1_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_1_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_2_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_2_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_2_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_3_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_3_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_3_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_4_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_4_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_4_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_5_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_5_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_5_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_6_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_6_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_6_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_7_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_7_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_7_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_8_source": {
               "type": "integer",
               "min": -1,
-              "max": 8
+              "max": 8,
+              "quickSetting": false
             },
             "slot_8_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_8_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -886,6 +945,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "affine",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "mode": {
               "type": "choice",
@@ -952,6 +1012,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "affine",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "aspect": {
               "type": "choice",
@@ -983,39 +1044,47 @@
                 {
                   "value": "9-16"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "center": {
               "type": "point",
               "control": {
                 "type": "crop"
-              }
+              },
+              "quickSetting": false
             },
             "width": {
               "type": "number",
               "min": 1,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "height": {
               "type": "number",
               "min": 1,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "turns": {
               "type": "integer",
               "min": 0,
-              "max": 3
+              "max": 3,
+              "quickSetting": false
             },
             "angle": {
               "type": "number",
               "min": -45,
-              "max": 45
+              "max": 45,
+              "quickSetting": false
             },
             "flip_h": {
-              "type": "boolean"
+              "type": "boolean",
+              "quickSetting": false
             },
             "flip_v": {
-              "type": "boolean"
+              "type": "boolean",
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -1030,6 +1099,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "channel": {
               "type": "choice",
@@ -1049,16 +1119,20 @@
               ]
             },
             "rgb": {
-              "type": "curve"
+              "type": "curve",
+              "quickSetting": false
             },
             "red": {
-              "type": "curve"
+              "type": "curve",
+              "quickSetting": false
             },
             "green": {
-              "type": "curve"
+              "type": "curve",
+              "quickSetting": false
             },
             "blue": {
-              "type": "curve"
+              "type": "curve",
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -1073,6 +1147,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "amount": {
               "type": "number",
@@ -1097,6 +1172,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "format": {
               "type": "choice",
@@ -1130,12 +1206,14 @@
             "size": {
               "type": "number",
               "min": 0.015,
-              "max": 0.1
+              "max": 0.1,
+              "quickSetting": false
             },
             "rotation": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "opacity": {
               "type": "number",
@@ -1147,7 +1225,8 @@
               "kind": "image",
               "accept": [
                 ".png"
-              ]
+              ],
+              "quickSetting": false
             }
           },
           "nodeMaterials": [
@@ -1164,6 +1243,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "image": {
               "type": "material",
@@ -1212,12 +1292,14 @@
             "scale": {
               "type": "number",
               "min": 20,
-              "max": 300
+              "max": 300,
+              "quickSetting": false
             },
             "rotation": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -1232,6 +1314,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "leak": {
               "type": "number",
@@ -1266,6 +1349,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "film": {
               "type": "choice",
@@ -1428,7 +1512,8 @@
               "kind": "buffer",
               "accept": [
                 ".f32"
-              ]
+              ],
+              "quickSetting": false
             }
           },
           "nodeMaterials": [
@@ -1472,7 +1557,8 @@
                 {
                   "value": "16-9"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "template": {
               "type": "choice",
@@ -1519,7 +1605,8 @@
                 {
                   "value": "slant-cross-quad"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "slot_0_offset": {
               "type": "point",
@@ -1530,27 +1617,32 @@
             "margin": {
               "type": "number",
               "min": 0.0,
-              "max": 16.0
+              "max": 16.0,
+              "quickSetting": false
             },
             "gap": {
               "type": "number",
               "min": 0.0,
-              "max": 16.0
+              "max": 16.0,
+              "quickSetting": false
             },
             "corner_radius": {
               "type": "number",
               "min": 0.0,
-              "max": 25.0
+              "max": 25.0,
+              "quickSetting": false
             },
             "inner_shadow": {
               "type": "number",
               "min": 0.0,
-              "max": 100.0
+              "max": 100.0,
+              "quickSetting": false
             },
             "slant_angle": {
               "type": "number",
               "min": -60.0,
-              "max": 60.0
+              "max": 60.0,
+              "quickSetting": false
             },
             "backdrop_kind": {
               "type": "choice",
@@ -1567,7 +1659,8 @@
                 {
                   "value": "blur"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_pattern": {
               "type": "choice",
@@ -1620,10 +1713,12 @@
                 {
                   "value": "botanical"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "background": {
-              "type": "color"
+              "type": "color",
+              "quickSetting": false
             },
             "backdrop_color_mode": {
               "type": "choice",
@@ -1637,7 +1732,8 @@
                 {
                   "value": "adaptive-dark"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_mood": {
               "type": "choice",
@@ -1651,7 +1747,8 @@
                 {
                   "value": "airy"
                 }
-              ]
+              ],
+              "quickSetting": false
             },
             "backdrop_image": {
               "type": "material",
@@ -1664,76 +1761,94 @@
               ],
               "control": {
                 "type": "file"
-              }
+              },
+              "quickSetting": false
             },
             "slot_0_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_1_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_1_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_2_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_2_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_3_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_3_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_4_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_4_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_5_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_5_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_6_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_6_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_7_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_7_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             },
             "slot_8_offset": {
-              "type": "point"
+              "type": "point",
+              "quickSetting": false
             },
             "slot_8_zoom": {
               "type": "number",
               "min": 1.0,
-              "max": 3.0
+              "max": 3.0,
+              "quickSetting": false
             }
           },
           "nodeMaterials": [],
@@ -1766,6 +1881,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "warp",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "style": {
               "type": "choice",
@@ -1823,6 +1939,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "mode": {
               "type": "choice",
@@ -1853,12 +1970,14 @@
             "speed": {
               "type": "number",
               "min": 0,
-              "max": 3
+              "max": 3,
+              "quickSetting": false
             },
             "variant": {
               "type": "integer",
               "min": 1,
-              "max": 999
+              "max": 999,
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -1873,6 +1992,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "amount": {
               "type": "number",
@@ -1902,6 +2022,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "amount": {
               "type": "number",
@@ -1931,6 +2052,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "mode": {
               "type": "choice",
@@ -1972,6 +2094,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "band": {
               "type": "choice",
@@ -2005,122 +2128,146 @@
             "red_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "red_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "red_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "orange_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "orange_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "orange_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "yellow_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "yellow_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "yellow_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "green_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "green_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "green_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "aqua_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "aqua_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "aqua_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "blue_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "blue_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "blue_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "purple_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "purple_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "purple_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "magenta_hue": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "magenta_saturation": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "magenta_lightness": {
               "type": "number",
               "min": -100,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -2138,6 +2285,7 @@
           "mediaControls": {
             "image": "image"
           },
+          "audioEntryCount": 0,
           "instanceParameters": {
             "image": {
               "type": "material",
@@ -2167,12 +2315,14 @@
             "size": {
               "type": "number",
               "min": 4,
-              "max": 200
+              "max": 200,
+              "quickSetting": false
             },
             "rotation": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "opacity": {
               "type": "number",
@@ -2267,6 +2417,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "lookup_table": {
               "type": "material",
@@ -2458,6 +2609,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "warp",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "contour": {
               "type": "number",
@@ -2700,6 +2852,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "amount": {
               "type": "number",
@@ -2739,14 +2892,16 @@
               "kind": "image",
               "accept": [
                 ".png"
-              ]
+              ],
+              "quickSetting": false
             },
             "brushes": {
               "type": "material",
               "kind": "image",
               "accept": [
                 ".png"
-              ]
+              ],
+              "quickSetting": false
             },
             "score": {
               "type": "choice",
@@ -2790,6 +2945,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "paper_color": {
               "type": "color"
@@ -2821,6 +2977,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "outline": {
               "type": "boolean"
@@ -2913,6 +3070,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "warp",
+          "audioEntryCount": 1,
           "instanceParameters": {
             "density": {
               "type": "number",
@@ -2945,7 +3103,8 @@
               "accept": [
                 ".wav",
                 ".m4a"
-              ]
+              ],
+              "quickSetting": false
             }
           },
           "nodeMaterials": [
@@ -2962,6 +3121,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "distance": {
               "type": "number",
@@ -2986,6 +3146,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "saturation": {
               "type": "number",
@@ -3010,6 +3171,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "snow_type": {
               "type": "choice",
@@ -3051,6 +3213,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "filter": {
               "type": "choice",
@@ -3108,6 +3271,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "warp",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "strength": {
               "type": "number",
@@ -3126,6 +3290,7 @@
           "version": "1.0.0",
           "g4Level": 2,
           "kind": "processing",
+          "audioEntryCount": 1,
           "instanceParameters": {
             "tracks": {
               "type": "material",
@@ -3160,6 +3325,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "style": {
               "type": "choice",
@@ -3211,6 +3377,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "dot_size": {
               "type": "number",
@@ -3258,6 +3425,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "size": {
               "type": "number",
@@ -3301,6 +3469,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "caption": {
               "type": "text",
@@ -3329,12 +3498,14 @@
             "size": {
               "type": "number",
               "min": 5,
-              "max": 42
+              "max": 42,
+              "quickSetting": false
             },
             "rotation": {
               "type": "number",
               "min": -180,
-              "max": 180
+              "max": 180,
+              "quickSetting": false
             },
             "opacity": {
               "type": "number",
@@ -3395,6 +3566,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "style": {
               "type": "choice",
@@ -3421,17 +3593,20 @@
             "range": {
               "type": "number",
               "min": 0,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "transition": {
               "type": "number",
               "min": 1,
-              "max": 100
+              "max": 100,
+              "quickSetting": false
             },
             "angle": {
               "type": "number",
               "min": 0,
-              "max": 360
+              "max": 360,
+              "quickSetting": false
             }
           },
           "nodeMaterials": []
@@ -3446,6 +3621,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "ev": {
               "type": "number",
@@ -3490,6 +3666,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "density": {
               "type": "integer",
@@ -3528,6 +3705,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "amount": {
               "type": "number",
@@ -3585,6 +3763,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "amount": {
               "type": "number",
@@ -3614,6 +3793,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "warp",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "waves": {
               "type": "number",
@@ -3643,6 +3823,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "temperature": {
               "type": "number",
@@ -3667,6 +3848,7 @@
           "g4Level": 2,
           "kind": "processing",
           "videoGeometry": "preserve",
+          "audioEntryCount": 0,
           "instanceParameters": {
             "lines": {
               "type": "number",
@@ -3684,10 +3866,12 @@
               "max": 360
             },
             "original_ink": {
-              "type": "boolean"
+              "type": "boolean",
+              "quickSetting": false
             },
             "original_paper": {
-              "type": "boolean"
+              "type": "boolean",
+              "quickSetting": false
             },
             "ink": {
               "type": "color"

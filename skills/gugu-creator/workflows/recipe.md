@@ -53,6 +53,8 @@ python3 scripts/g4_check.py --release ../my-look.g4r
 
 选择 `last-train`（末班电车，曲线与柔光）、`mms`（彩信，影调、色散与颗粒）或 `silver`（银影，黑白胶片）。工具复制可编辑的配方，分配新 ID、修订 1，记录 `derivedFrom` 并保留署名与许可。编辑两份语言文件和 `manifest.json`，记录改动。试作时可沿用示例封面，分发前换成本版成片，更新封面来源和许可。
 
+**添加一个节点。** 运行 `python3 scripts/pack_g4.py --instance tone light`，第一个参数是节点短名，第二个是配方内唯一的实例 ID。命令只输出一个完整的 JSON 对象。模板使用独立编写的示例调值，保留已安装配方的设置时以原实例为准。用 `--help` 查看全部短名。常用的有 `curve`、`fotufilm`、`grain`、`border`、`text` 和 `collage`。使用拼图时，在 App 中为留空的格子选图。
+
 例如给末班电车添加曝光滑杆，默认 +0.1 EV，把下面的实例追加到 `nodes`，把 `routes[0].nodes` 改成 `["light","dusk","haze"]`。在根清单加 `"quickSettings":[{"instance":"light","parameter":"ev"},{"instance":"haze","property":"enabled"}]`，就能在取景时调亮度、开关柔光。改曲线时保留端点，控制点按横坐标递增。
 
 ```json
@@ -65,7 +67,15 @@ python3 scripts/g4_check.py --release ../my-look.g4r
 {"id":"grade","node":{"id":"ai.oude.node.lut","version":"1.0.1"},"parameters":{"lookup_table":{"package":"recipe","path":"materials/look.cube"},"amount":80,"input_encoding":"srgb","output_encoding":"srgb","interpolation":"tetrahedral"}}
 ```
 
+**检查材料。** 制包和预览共用 3D LUT 解码。512×512 的 PNG 可按实际排布声明 `squareTiles` 或 `hald`，填 `horizontalStrip` 会报错。核对切片次序，尺寸相同也可能有不同的颜色映射。`.cube` 只接受默认定义域的 3D 表，整表必须能转成有限的半精度数值。
+
+**清理分享副本。** 将未引用文件移出 `materials/`。对照片副本先应用拍摄方向，再清理 EXIF、XMP 和注释，保留所需的色彩配置。旧包可查看报告里的 `materialIssues`。制包、扫码分享和 `--release` 都会拦截这些问题。请另行检查画面里的隐私和授权。不要覆盖原件。
+
+**复核工具版本。** `python3 scripts/g4_check.py --identity` 可单独查看报告的 `creator` 字段。`releaseSHA256` 标识本次发行的来源清单，涵盖脚本、参考、入口、工作流和示例。`checkerSHA256` 和 `rulesSHA256` 对应实际检查器和规则文件。即使目标 `iosVersion` 和参考日期相同，排查差异时也要对比这三项。它们只用于报告，无需写入作品清单。
+
 **离线核对范围。** [内置节点校验规则](../references/builtin-validation.json)的 `iosVersion` 标明目标 GUGU iOS 版本。规则覆盖该版全部内置节点。配方与相机使用同一份规则，按引用的精确版本检查协议级别、实例参数、材料路径和转换接线。报告的 `levelSource` 标明依据的 App 版本，`builtin` 是规则解析出的兼容版本。没有精确声明时，即使有兼容版本也会警告并阻止 `--release`。请核对目标 App 和安装的 Creator 版本。离线检查不会查询手机。
+
+校验表中的 `audioEntryCount` 是每个处理或辅助节点的声明数。每段路线最多 4 项，停用实例仍计入，转换按出口的音轨数另计。音轨时间线可以多次引用同一文件，每项保留独立时间设置。按输入来源检查 `bySource` 的警告，确认 RAW 分支用于照片成片，Log 分支用于取景、录像或动图。
 
 ### 完整实例参数
 
@@ -77,7 +87,7 @@ python3 scripts/g4_check.py --release ../my-look.g4r
 {"letters":{"package":"node","path":"materials/lettering.png"},"brushes":{"package":"node","path":"materials/brushes.png"},"score":"shore"}
 ```
 
-查看每个 `officialNodes[].parameterCheck`。`values` 表示已静态核对参数名、取值和材料路径，`unverified` 表示缺少准确版本的参数声明。按报错中的实例和参数名修正草稿并重新制包。查看 `notChecked`，在目标 App 核实快捷项和运行效果。
+查看每个 `officialNodes[].parameterCheck`。`values` 表示已静态核对参数名、取值和材料路径，`unverified` 表示缺少准确版本的参数声明。内置节点校验表中的 `quickSetting: false` 表示不能将该参数直接绑定为快捷项，例如由复合控件代管的子参数。这个标记只供离线检查，不写入配方或节点包。旧校验表缺少标记时，仍须在 App 核实。按报错中的实例和参数名修正草稿并重新制包。查看 `notChecked`，在目标 App 核实快捷项和运行效果。
 
 ### 在 GUGU App 里制作
 

@@ -2,7 +2,7 @@
 
 # Original media specification
 
-Version: 2026-12-18. English · [简体中文](original-guide.md)
+Version: 2026-12-19. English · [简体中文](original-guide.md)
 
 This specification defines original media, how to capture and verify it, and how to package and license a `.g4o`. Original media is genuine input before processing. Use it to compare nodes, reproduce recipes, and investigate problems. The app calls this the original media library. See the [G4 package format](g4.en.md) for common packaging, identity, and version rules.
 
@@ -88,13 +88,15 @@ The decoded original establishes facts. Manifest values are declarations.
 - If the original cannot establish a fact, use the supported declaration. If neither establishes it, keep it unknown. File names, extensions, and descriptions do not establish decoding facts.
 - Resolve `inputSource` from the original first, then from a supported declaration. Missing or unrecognized declarations leave the evidence from the original in effect. Use `system` only when correct decoding as a normal image or video is established. **Unknown-Log exception:** when a `video` or `embeddedMotionPhoto` manifest declares `inputSource: "log"` and the host cannot identify a supported Log curve from file metadata, do not treat generic video decodability as a `system` conflict; treat the file's own Log curve as undetermined, adopt the declared `log` source, and mark the asset unavailable for `log` routes (and ineligible as a `system` input) under the final rule below until a supporting decoder is available. If the source is still unknown, the app flags it as unconfirmed and the asset cannot be selected as a recipe input.
 - Different decoder capabilities can make a fact verifiable on one side and unknown on the other. This alone is not a conflict.
-- Use an original only with a recipe input that matches its resolved source. Select the route's `bySource` sequence accordingly. The source declaration does not supply missing decode data or capabilities. If the app cannot decode the original correctly for that source, the asset is unavailable for that route.
+- For a single original, select a recipe input and `bySource` sequence that match its resolved source. For a pair, follow [Motion photos](#motion-photos). The source declaration does not supply missing decode data or capabilities. If the app cannot decode the original correctly for that source, the asset is unavailable for that route.
 
 ### Motion photos
 
 - In a two-file motion photo, such as a Live Photo, the files share one `group.id`. One has the role `still` and the other `motion`. Each group contains exactly those two entries.
 - In a single-file motion photo, set `kind: "embeddedMotionPhoto"` and omit `group`.
 - A grouping in the manifest is a declaration. The app must verify pairing metadata in the actual originals, such as Apple's content identifier or the XMP description of an Android motion photo. Reject the entire import if a component is missing or duplicated, pairing information is absent, or it conflicts with the declaration.
+- For a verified pair, use the motion clip’s actual source to select `sources` and `bySource` for `uses.motionPhoto`. The clip provides the clock. Decode the still according to its own source and report that source in `capture.source`. The still uses the same branch and reads the motion state at the corresponding frame. If the timeline changes, [map the key time](node-guide.en.md#moving-results-and-duration) to the new timeline.
+- For example, a `system` still paired with a recognized `log` clip uses the `log` branch. The still reports its SDR signal and original primaries in [`capture.source`](node-interface.en.md#image-sources). The clip reports a scene-referred signal. The motion photo use is unavailable if either component cannot be decoded correctly or if reference domains, geometry or state cannot be aligned on that branch. Never substitute the regular photo or video route or treat undecodable Log footage as `system`.
 
 ### Original file requirements
 
@@ -103,6 +105,8 @@ The decoded original establishes facts. Manifest values are declarations.
 - See [G4 size limits](g4.en.md#size-limits).
 
 ### After import
+
+Assess format validity, app import support and compatibility with a specific recipe separately. The current iOS original media library cannot import packages containing two-file or single-file motion photos. The workspace can read supported Live Photos from the system photo library through a separate entry point.
 
 The app registers originals in the original media library for use as recipe inputs during editing. They are separate from the recipe. An imported group from another creator is read-only. Different package identities with the same group ID and revision can coexist. Use the [import replacement rules](g4.en.md#import-replacement-rules) for higher revisions. Existing review inputs continue to resolve to their original references. [Revision rules](g4.en.md#recipe-and-original-media-revisions)
 
@@ -128,6 +132,31 @@ exiftool -r -a -G1 -s -ee /path/to/unpacked/originals/
 - If any fields require removal, correct the export copy, re-export, and inspect the final package. Confirm orientation, color, timing, and motion pairing remain readable.
 
 ## Example
+
+### Ordinary photo
+
+The current iOS original media library accepts a package like this with one decodable sRGB JPEG, verifiable color information and a license file. The ID and author are examples. The app fills in file sizes and digests from the actual files.
+
+```json
+{
+  "type": "ai.oude.original",
+  "id": "83eab224-e3cc-4671-84fe-2514bc22b137",
+  "version": 1,
+  "title": "Window light",
+  "author": {"name": "Example author"},
+  "assets": [
+    {"file": "originals/window.jpg", "kind": "photo", "inputSource": "system",
+     "source": "System camera, sRGB JPEG"}
+  ],
+  "license": "licenses/license.txt",
+  "files": {
+    "originals/window.jpg": {"bytes": 0, "sha256": "<filled by packager>"},
+    "licenses/license.txt": {"bytes": 0, "sha256": "<filled by packager>"}
+  }
+}
+```
+
+### RAW and a two-file motion photo
 
 This sample manifest describes a RAW photo and a paired Live Photo. The ID and author are examples. The file sizes and digests in `files` are placeholders. The app generates them from the actual files at export.
 

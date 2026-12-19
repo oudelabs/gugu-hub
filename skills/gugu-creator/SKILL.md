@@ -51,9 +51,13 @@ Run commands from the skill directory with Python 3.11+. WebGPU preview listens 
 | --- | --- |
 | Camera | [Build and import a camera](workflows/camera.en.md) |
 | Check a node, recipe or original media | `python3 scripts/g4_check.py <package>`. [Check offline](workflows/recipe.en.md#complete-instance-parameters) for the level, instance parameters, material paths and conversion bindings of all built-in nodes in the target release. Review warnings and unchecked items. Verify availability in the target app. |
+| Identify Creator | `python3 scripts/g4_check.py --identity`. Compare the release manifest, checker and rules digests with `creator` in the package report. |
+| Add a built-in instance | `python3 scripts/pack_g4.py --instance tone light`. Append the result to `nodes` and use `light` in a route. Use `--help` for available templates. |
 | Start a recipe with built-ins | `python3 scripts/pack_g4.py --init-recipe last-train ../my-look`. Also accepts `mms` or `silver`. See [desktop creation](workflows/recipe.en.md#start-on-a-computer). |
 | Pack draft files | `python3 scripts/pack_g4.py --prepare package out.g4n`. Use `out.g4r` when packing a recipe draft. See the [node source layout](workflows/node.en.md#source-layout) or [recipe package layout](workflows/recipe.en.md#packing-and-identity). |
 | Preview or try a single node | Use the [node quick start](workflows/node.en.md#quick-start) for commands and tuning steps. |
 | Import on a phone | See [Files, AirDrop, and QR import](workflows/recipe.en.md#import-on-a-phone). |
+
+Developing a package reader or GPU backend? The [GUGU Hub conformance suites](https://github.com/oudelabs/gugu-hub/tree/main/conformance) provide fixed test inputs and expected results. You can create and check your own packages without downloading either suite.
 
 Look up fields and behavior as needed in the [G4 package format](references/g4.en.md), [recipe guide](references/recipe-guide.en.md), [node guide](references/node-guide.en.md), and [node runtime interface](references/node-interface.en.md). In the [source manifest](references/source-manifest.json), `source` identifies the specification, `snapshot` is the path under `references/`, and `snapshotSHA256` verifies it. The paths in `tools[].source` start at the GUGU Hub root. For a standalone skill, remove the `skills/gugu-creator/` prefix and match each SHA-256 digest.

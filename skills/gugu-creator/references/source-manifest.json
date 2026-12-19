@@ -4,39 +4,39 @@
   "files": [
     {
       "source": "docs/cameras.md",
-      "sourceSHA256": "b34d3db38c6f108d50e1c7b5886900863ad4ecdde83c2e06984c2ed5e838bd9f",
+      "sourceSHA256": "912129deb0e018a96cc82677030eafb0665dbf43492e7d00e1d5ef28c344a755",
       "snapshot": "camera-guide.md",
-      "snapshotSHA256": "702a93e91f131f1f265455f19722f26843393928b4c39d35e779ac39b779ccd8"
+      "snapshotSHA256": "36e37e515a317b69414205701eec72a6c47eee4b39ea12c3576a268dab9f6880"
     },
     {
       "source": "docs/g4.md",
-      "sourceSHA256": "9bb61c934342cdaf7fd2fed55ac34dc23f920fe899d3c94980ff41e0f57a525a",
+      "sourceSHA256": "50f8f9338a9e1cd4d5769514ca27e80b35de90eadda1b6eb16df01bd69a6215a",
       "snapshot": "g4.md",
-      "snapshotSHA256": "89a318dedda9d7f3c320bcac1de4c0be32dcd8f0dc12279e86ccedd887cc41f2"
+      "snapshotSHA256": "201b1f50d1221fe0871ff4cf4b0db803d700bdfc235c410870a827f72b0f2a38"
     },
     {
       "source": "docs/nodes.md",
-      "sourceSHA256": "67398711bc6279b99dc0bed1ba63317935f8839450eed166966c98be5a0b8067",
+      "sourceSHA256": "79d280fdcdbf5f51700a38735ef8a0edab2651b4fa8f49f9b1ff9efdd2adc16b",
       "snapshot": "node-guide.md",
-      "snapshotSHA256": "a89dcff868dc376e2ed1d4022362a37eb4fe353912b3d7c9b27a763d09b6a430"
+      "snapshotSHA256": "569009c6234e977f09f5f001078dca2219c782df9085589d3cfe8f3347083d87"
     },
     {
       "source": "docs/recipes.md",
-      "sourceSHA256": "6ccc7ad456eb0e9dfb40f3d94fde0d5b6523b37ab3a3b52f50a0dca573560cf4",
+      "sourceSHA256": "75b6eb4b7837883c7cd0c00f568f06b82222bfeba2ccee30dc35bed1fe8390af",
       "snapshot": "recipe-guide.md",
-      "snapshotSHA256": "1e3e35224ea361da094aea42c9ade86ceab6fa3234eac5595119d451e80ecf76"
+      "snapshotSHA256": "1425904b38808564a57824a1821cc6fde54641ee09e778fe32bae1d18ad5a153"
     },
     {
       "source": "docs/originals.md",
-      "sourceSHA256": "185683b6002dbacba034421925961af09f6698517f7c64e92bb216c30e618134",
+      "sourceSHA256": "86ca8cd5c1ffd15e8f12553ddeb653538f643a5cdf607bf738aa812e0d0842fc",
       "snapshot": "original-guide.md",
-      "snapshotSHA256": "b2e37b14d59381997cab5af6e886efe846191d06659eee103cd1b38cca2070d2"
+      "snapshotSHA256": "7c5517b9543c715c1cfb248fbcbe554448041479fbe7d17224a2da5efe03d43a"
     },
     {
       "source": "docs/node-interface.md",
-      "sourceSHA256": "c3e038e7f76988b4892e696e741352eb8a6d95d3dfdd8bd78895b2e3540639bf",
+      "sourceSHA256": "48ddbe59291a01bc93c9c2f7ddd2ef4cc1f2e395fd5fdbc1acfa0bad99564ccf",
       "snapshot": "node-interface.md",
-      "snapshotSHA256": "86ff5b5cac4ea83d1062d7eabf318bae349fcf0cca6796adc14a64e87bbf975e"
+      "snapshotSHA256": "a8cc9c80dc4b0ca6ec94d23363e72b47d72cca1242384c410fa469c95db21e63"
     },
     {
       "source": "schemas/g4-abi-1.wgsl",
@@ -64,39 +64,39 @@
     },
     {
       "source": "docs/cameras.en.md",
-      "sourceSHA256": "1822750e3613ed0d99669105a99567d6f9fa03ad0e1d14c4c38caa30b740056e",
+      "sourceSHA256": "0a9697dbfc64f3644f11b920cca3b2eb3151061bb6858d3e32489eea05c5d885",
       "snapshot": "camera-guide.en.md",
-      "snapshotSHA256": "3feac6343ce0c58eaec62bf06719fff54103509f611a22ae7b6c13b71898f10d"
+      "snapshotSHA256": "469e4cebb8c87710d2fecab905579882881151783ba78a34006845c6a4f22821"
     },
     {
       "source": "docs/g4.en.md",
-      "sourceSHA256": "c725f4b5e97a271bf8d96d6a0422dfa8bc3c3db514bca96bd78b67904cdab8b0",
+      "sourceSHA256": "ab8327a6b98c4a3c91a9adbbd70496dbdfddbaea0b985320bd2427d1fec19eb2",
       "snapshot": "g4.en.md",
-      "snapshotSHA256": "83bf5fdfbe996a7bedd7c6cc6fbcdfbd14728f9ec39731e1769b4fd2f6d94242"
+      "snapshotSHA256": "2ac0f00f063027cccf77a1dd05e05656a0c747adb543218544c853d37ac24e87"
     },
     {
       "source": "docs/nodes.en.md",
-      "sourceSHA256": "35a3aa9f0b3451c31b55543613c8625bd4e70404c11134e57debd153af1363da",
+      "sourceSHA256": "6838abcc2862ffd5b5a1f86a07fe5b17f5a7527f1a1384d80f0a7ae22b36c66c",
       "snapshot": "node-guide.en.md",
-      "snapshotSHA256": "92e2dd4b5e7479f24faf642c445ad2005c8e4c39f1cf38e11866cdb8763382a6"
+      "snapshotSHA256": "852ff43f3b4234b374fbe3db8544dce479ddedda887fa116485929e3a6d039ad"
     },
     {
       "source": "docs/recipes.en.md",
-      "sourceSHA256": "a3f06e5597e2eb32ece05f2c3327eedd873a6e74ae495aed8161fe33a6eb72ca",
+      "sourceSHA256": "9ca8b42e0688dfe8700f3548f276a00e1b1279a81e7d265ea5ccb92f48958cb1",
       "snapshot": "recipe-guide.en.md",
-      "snapshotSHA256": "d4cc069143a1037deafa77de33262b170a1dfbf73f9fc447a70cfcec3c04fef0"
+      "snapshotSHA256": "2845baa07f44b624fb84b2e35a1e9841fbb45a4dc58b68b2dcd580faba9183c6"
     },
     {
       "source": "docs/originals.en.md",
-      "sourceSHA256": "807a57deba82ad226155100545b368448597f12c55f2810644f1f2550b9fed3d",
+      "sourceSHA256": "cd6c41f598625c66279a7680a080fd977e915c09eac91f56eb5b3af874efd697",
       "snapshot": "original-guide.en.md",
-      "snapshotSHA256": "c6c535a702803d48729a8147c47599a419a8fdbd130ab1e110ba05eb3ed63c0c"
+      "snapshotSHA256": "fb8789b8215ca4cfbe723e624f7578a1b38cf237652379250cb63306c91857bb"
     },
     {
       "source": "docs/node-interface.en.md",
-      "sourceSHA256": "1e45d30a5001b4390f82fc8cb00f122c64646e3727f72099c6c7d5c61a06836f",
+      "sourceSHA256": "d67933817c7d8361986c2c8390e7b920dc8509156d69617593b54bcd4195c8f3",
       "snapshot": "node-interface.en.md",
-      "snapshotSHA256": "ccda79339f7d484d365e61ccc1da2c67901b39cb35fa060bb5f3811f7c87c01a"
+      "snapshotSHA256": "8cdf49f61be3cf9308c6f90aa1a27f955cee6a173c01605ccb108727eaf46ef8"
     }
   ],
   "tools": [
@@ -122,19 +122,19 @@
     },
     {
       "source": "skills/gugu-creator/scripts/camera_rules.py",
-      "sha256": "c899e3ba958b2a0cc40d731184f45be183e14d6c02444d875d717a31ec4762c1"
+      "sha256": "087aeaa9861ab4ad70cf87888e394c559d015938b248c9cba8e89d3a4051f517"
     },
     {
       "source": "skills/gugu-creator/scripts/camera_check.py",
-      "sha256": "d37202b301eb78e870b4f88e02034db447d88fefc1a8f2b63fd338b2373d1b46"
+      "sha256": "7b0b14e26155ddb925ccdb6eb226e4346db464d6515e9b8b9b2404ae236bcf4c"
     },
     {
       "source": "skills/gugu-creator/references/builtin-validation.json",
-      "sha256": "1762addb528256a821ce67299f0876c34f4d430319fb551e59504ba6d1fc84d4"
+      "sha256": "96080ce550e891309142eb1920b574cf253da5a96d9066fad0e0dccdd5ac55f0"
     },
     {
       "source": "skills/gugu-creator/scripts/g4_check.py",
-      "sha256": "0b9be947c0c1e29d3abaf53f6f48904d6b3f437dd686c7483dfbdcedb6ef23e2"
+      "sha256": "734b9386b8e26874c70c0a2c8b85d67b32b46ecd1e93d23166dd86aa1f14b6b5"
     },
     {
       "source": "skills/gugu-creator/scripts/camera_preview.py",
@@ -142,19 +142,20 @@
     },
     {
       "source": "skills/gugu-creator/scripts/camera_package.py",
-      "sha256": "6de2f23c96ec607a9789842b4cf403662fc020823ce6ea7b2e369a6fdf968d50"
+      "sha256": "b48bc9899b86626da5464642f786c0aa5b33670b298b06955a319441d485adaf"
     },
     {
       "source": "skills/gugu-creator/scripts/pack_g4.py",
-      "sha256": "29f2aef55b5fe0b50d247461f59533a00acdf2841441749864635ddb1cce78f5"
+      "sha256": "3afabe8990189059f188eaebcee409150a569a4e08a8e8b9e8f2383208679680"
     },
     {
       "source": "skills/gugu-creator/scripts/preview_g4.py",
-      "sha256": "c69a621a2364e6ec9ac3669e6d36846a224b92bbabc00c967a344467f639cad8"
+      "sha256": "ea4e86b03a795adf876c1da19276a0582aa7802c843e0a22a05a8366d5a77144"
     },
     {
       "source": "skills/gugu-creator/scripts/serve_import_qr.py",
-      "sha256": "37ca77c1b8ab3a738c848e0f9a558f157b7cf23029a9ec1d56b1521c473f09c2"
+      "sha256": "42274eb9229942fd8a643bf33e2c9f9e384f86bd24ccbaed30f2993b2d944de3"
     }
-  ]
+  ],
+  "authoredSHA256": "85755fc5ea76db1e0facc783eca55f6f956442f0e1983117cd02724e3c1a8e42"
 }

@@ -54,6 +54,8 @@ python3 scripts/g4_check.py --release ../my-look.g4r
 
 Choose `last-train` (curves and soft glow), `mms` (tone, RGB split and grain) or `silver` (monochrome film). The new copy starts at revision 1 with a fresh ID, records `derivedFrom` and keeps credits and licenses. Edit both localization files and `manifest.json`. Describe your changes. Before distribution replace the sample cover with a result from your version and update its credit and license.
 
+**Add a node.** Run `python3 scripts/pack_g4.py --instance tone light` with the node's short name and a unique instance ID. The command prints a single complete JSON object. Templates have hand-authored starting values. To preserve settings in an existing recipe, keep that instance. Use `--help` for all templates, including `curve`, `fotufilm`, `grain`, `border`, `text` and `collage`. Fill empty collage slots in the app.
+
 To add exposure to Last Train, append this instance to `nodes`, set `routes[0].nodes` to `["light","dusk","haze"]` and add `"quickSettings":[{"instance":"light","parameter":"ev"},{"instance":"haze","property":"enabled"}]` at the root for exposure and glow toggling. Keep curve endpoints and increasing x coordinates.
 
 ```json
@@ -66,7 +68,15 @@ To add exposure to Last Train, append this instance to `nodes`, set `routes[0].n
 {"id":"grade","node":{"id":"ai.oude.node.lut","version":"1.0.1"},"parameters":{"lookup_table":{"package":"recipe","path":"materials/look.cube"},"amount":80,"input_encoding":"srgb","output_encoding":"srgb","interpolation":"tetrahedral"}}
 ```
 
+**Check materials.** Packaging and preview share a 3D LUT decoder. A 512×512 PNG may be `squareTiles` or `hald`, depending on its sample order. It cannot be a `horizontalStrip`. Check the sample order even when dimensions match. A `.cube` needs the default domain and a complete 3D table whose samples remain finite in half precision.
+
+**Prepare a shareable copy.** Move unused files out of `materials/`. Apply orientation to a copy of each photo, then remove EXIF, XMP and comments while keeping the required color profile. For existing packages, inspect `materialIssues`. Packaging, QR sharing and `--release` block those issues. Check visible private details and permissions separately. Keep the originals intact.
+
+**Identify the tools.** Run `python3 scripts/g4_check.py --identity` to print the contents of the report's `creator` field. `releaseSHA256` identifies the release manifest covering scripts, references, instructions, workflows and examples. `checkerSHA256` and `rulesSHA256` identify the checker and rules files in use. Compare all three even when `iosVersion` and the reference date match. Keep them in reports only.
+
 **Offline scope.** The [built-in validation rules](../references/builtin-validation.json) cover all built-in nodes for the GUGU iOS release named by `iosVersion`. Recipes and cameras use the same rules to check the level, instance parameters, material paths and conversion bindings for each exact reference. The report shows the target app in `levelSource` and the resolved compatible version in `builtin`. An unknown exact version triggers a warning and blocks `--release` even if a compatible version exists. Check the target app and installed Creator versions. Offline checks do not query devices.
+
+The rules record `audioEntryCount` for processing and assist nodes. The limit is four declarations per path, including disabled instances. Conversions contribute the tracks on each output. A timeline may reuse one file at different times. Review `bySource` warnings. Use RAW on photo output routes and Log on viewfinder, video or Live Photo routes.
 
 ### Complete instance parameters
 
@@ -78,7 +88,7 @@ For example, Levitan uses `ai.oude.node.oil-painting` 1.1.1. Supplying only the 
 {"letters":{"package":"node","path":"materials/lettering.png"},"brushes":{"package":"node","path":"materials/brushes.png"},"score":"shore"}
 ```
 
-Read `officialNodes[].parameterCheck` for each reference. The value `values` indicates static checks of parameter keys, values and material paths. The value `unverified` means the exact declaration was unavailable. Fix the reported instance and parameter names in the draft, then repack. Review `notChecked` and verify shortcuts and runtime behavior in the target app.
+Read `officialNodes[].parameterCheck` for each reference. The value `values` indicates static checks of parameter keys, values and material paths. The value `unverified` means the exact declaration was unavailable. In the built-in validation rules, `quickSetting: false` means that a parameter cannot be bound directly, for example when a composite control manages it. This flag is for offline checks only. Never add it to a recipe or node package. Verify eligibility in the app when an older table lacks the flag. Fix the reported instance and parameter names in the draft, then repack. Review `notChecked` and verify shortcuts and runtime behavior in the target app.
 
 ### Adapt an existing LUT recipe
 

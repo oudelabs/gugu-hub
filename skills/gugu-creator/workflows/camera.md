@@ -11,7 +11,9 @@
 3. 为新作品生成独立 ID。试装与公开发布各用独立 ID，各从修订 1 开始。安装或分发后，根清单有变化就提高对应身份的修订。补齐自己的无标题、无水印 1280 × 960 JPEG 封面 `media/cover.jpg`（最多 512 KiB）、来源和使用许可 `licenses/cover.txt`、作品许可 `licenses/license.txt`。标明复用内容的来源、许可与改动。去除不应公开的元数据。
 4. 机身外层用 `cameraLevel: 1`。保留空的 `recipes` 即可使用公共配方。若需要专属风格，先单独验证 G4R，再按 `recipes/<id>/` 展开完整配方，保留清单原始字节，在相机的有序列表登记配方 ID、修订和清单 SHA-256。内嵌配方按自身 `g4Level` 判断兼容性。
 
-自带配方与独立配方都要[写全实例参数](recipe.md#完整实例参数)。先逐份检查 `.g4r`，再检查最终 `.g4c` 的 `recipeChecks[].officialNodes[].parameterCheck` 与 `notChecked`。生成导入码前确认提供的是最后一次检查过的包。
+自带配方与独立配方都要[写全实例参数](recipe.md#完整实例参数)。先逐份检查 `.g4r`，再检查最终 `.g4c` 报告中的 `creator` 和每份 `recipeChecks` 的 `officialNodes[].parameterCheck`、`compatibleCaptureModes` 与 `notChecked`。生成导入码前确认提供的是最后一次检查过的包。
+
+`compatibleCaptureModes` 按机身顺序列出与配方已启用输入用途相符的档位。例如仅拍照的机身不能选用仅开启视频输入的配方，即使它最终输出照片。列表为空时，普通检查给出警告，`--release` 会失败。核对配方 `uses` 的 `enabled` 值和机身 `captureModes`，调整接线与操作入口或移除不匹配的配方。具体能否拍摄和交付仍需在目标设备确认。
 
 ## 按操作增加个性
 
@@ -21,7 +23,7 @@
 | 点按倍率切换镜头 | 设 `lensPolicy: "physical"`。在 `repeat` 层设 `source: "physicalLenses"`、`select: "cycle"`。检查前摄隐藏、单镜头不切换、多镜头循环、配置失败回退和切换后对焦。 |
 | 录时与收片 | 用 `when` 根据实际阶段显隐，用 `bindings` 驱动位移或进度。收片需同时声明根字段 `photoCycleMs`、`body.stages` 的 preparing、presenting、holding、dismissing 四段，以及唯一一个收起用的顶层 `group`。示例的相册 ID 为 `album`，组上设 `"motion":{"kind":"moveTo","target":"album"}`，组内用一个图层以 `preview: "capture"` 显示本拍成片。检查慢出图、停留、拖动、收回和减弱动态效果。收片完成不能证明保存成功。 |
 
-扩展时对照相机工具的 [Schema](../references/camera.schema.json)。检查页面、布局、组件和语言文件，避免猜测字段。配置中、拍摄中、展示中各自依赖宿主回执。首版不支持任意关键帧脚本或机身直接调用某个配方快捷项。
+扩展时对照相机工具的 [Schema](../references/camera.schema.json)。检查页面、布局、组件和语言文件，避免猜测字段。对焦标记 `finder.focusMarker` 只显示反馈。其子层和引用组件不接收触摸，`interaction` 和 `slide` 等操作在这里无效。普通检查会提示相关图层，`--release` 会拒绝发布。请把控件移到标记外。配置中、拍摄中、展示中各自依赖宿主回执。首版不支持任意关键帧脚本或机身直接调用某个配方快捷项。
 
 ## 制包与交付
 

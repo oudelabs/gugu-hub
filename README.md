@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md)
 
 **Choose a camera for the way you like to shoot and a recipe for the look you want.** Try shooting with the buttons on a flip phone and a film recipe. Keep that recipe when you switch cameras.
 
-OUDE maintains GUGU Hub. The examples here target **GUGU for iOS 1.1.0**.
+GUGU Hub brings together cameras, recipes, nodes and original media for **GUGU for iOS 1.1.0**. OUDE maintains the examples, the Creator skill and the tools for checking compatibility.
 
 | What would you like to make? | Start here | What you can change |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ OUDE maintains GUGU Hub. The examples here target **GUGU for iOS 1.1.0**.
 | Recipe `.g4r` | [Turn a LUT into a recipe](skills/gugu-creator/workflows/recipe.en.md) | Capture settings, node parameters and separate routes for the viewfinder, photos, Live Photos and video |
 | Node `.g4n` | [Write a two-tone effect in WGSL](nodes/duotone/README.md) | One processing step that other recipes can reuse |
 
-To try a finished example, look in [Releases](https://github.com/oudelabs/gugu-hub/releases) for camera level 1 or G4 Level 2 nodes and recipes. Check the file against the accompanying `SHA256SUMS.txt`. GUGU handles focus, exposure, capture, RAW development, color management and saving.
+To try a finished camera, [compare the four cameras and download one](cameras/README.md). For other packages, look in [Releases](https://github.com/oudelabs/gugu-hub/releases) for G4 Level 2 nodes and recipes. Check the file against the accompanying `SHA256SUMS.txt`. GUGU handles focus, exposure, capture, RAW development, color management and saving.
 
-[gugu.cam](https://gugu.cam/) · [Start shooting](#start-shooting) · [Specifications and tools](#specifications-and-tools)
+[gugu.cam](https://gugu.cam/) · [Choose a camera](cameras/README.md) · [Start shooting](#start-shooting) · [Specifications and tools](#specifications-and-tools) · [Conformance](conformance/README.md)
 
 ## See a recipe in action
 
@@ -61,7 +61,7 @@ Use `camera_package.py` for cameras and `g4_check.py` for the other three format
 
 | Resource | Purpose | Examples |
 | --- | --- | --- |
-| Camera `.g4c` | Viewfinder, controls and feedback with optional recipes | [Four camera examples](skills/gugu-creator/workflows/camera-starter.md) |
+| Camera `.g4c` | Viewfinder, controls and feedback with optional recipes | [Compare and download cameras](cameras/README.md) · [Reference builds and hashes](skills/gugu-creator/workflows/camera-starter.md) |
 | Node `.g4n` | Defines an image-processing step, such as grading, halation, or makeup | [Smart Collage](nodes/collage/README.md), [Duotone](nodes/duotone/README.md), [Spektranode](nodes/spektranode/README.md), [Pixelate](nodes/pixelate/README.md), [Emboss](nodes/emboss/README.md), [CRT](nodes/crt/README.md), [Riso Print](nodes/riso/README.md) |
 | Recipe `.g4r` | Combines nodes, settings, and materials into routes for different capture uses | The [Spektranode recipe](recipes/spektranode/README.md) combines built-in auto exposure with an open-source film node. Switch among eight film stocks in GUGU. |
 | Original media group `.g4o` | Holds original capture inputs for tuning and reproducing a look | [Autumn Ginkgo](originals/autumn-ginkgo/README.md) includes `linear-raw`, `raw`, `log`, and `system` inputs. |
@@ -96,7 +96,11 @@ python3 skills/gugu-creator/scripts/g4_check.py --release duotone.g4n
 python3 skills/gugu-creator/scripts/serve_import_qr.py path/to/recipe.g4r --qr import.png --port 0
 ```
 
-Review `digest`, `warnings`, and `notChecked` in the validation report. Test image quality, performance, and delivery for all four capture uses on a phone. [Review checklist](skills/gugu-creator/workflows/review.en.md)
+Review `digest`, `warnings`, and `notChecked` in the validation report. To reproduce a check, run `python3 skills/gugu-creator/scripts/g4_check.py --identity` and compare the Creator release, checker and rules hashes. Test image quality, performance, and delivery for all four capture uses on a phone. [Review checklist](skills/gugu-creator/workflows/review.en.md)
+
+### For reader and GPU backend developers
+
+Use the [conformance suites](conformance/README.md) to [compare a package reader](conformance/formats/README.md) or [check WGSL diagnostics and pixel output](conformance/wgsl/README.md). To check your own work, use the Creator tools above.
 
 ## Share and contribute
 
