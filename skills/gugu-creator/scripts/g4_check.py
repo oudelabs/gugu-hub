@@ -246,36 +246,32 @@ def require(condition, message):
 
 OFFICIAL_NODES = "official-nodes.json"
 
-# Exact G4 Level 2 processing references used in public examples for GUGU iOS 1.1.0.
-# No patch substitution or device availability inference in standalone mode.
-EXAMPLE_PROCESSING = {
-    "ai.oude.node.auto-exposure": "1.0.1",
-    "ai.oude.node.curve": "1.0.1",
-    "ai.oude.node.fotufilm": "1.1.0",
-    "ai.oude.node.grain": "1.0.1",
-    "ai.oude.node.lut": "1.0.1",
-    "ai.oude.node.rgb-split": "1.0.1",
-    "ai.oude.node.soft-glow": "1.1.0",
-    "ai.oude.node.tone": "1.0.1",
-}
+BUILTIN_RULES = "builtin-validation.json"
 
 
 def official_node_catalog(path=None):
-    """Read the optional official node catalog as {node ID: {version: record}}.
-        Without a catalog, identify official nodes by their reserved ID prefix and skip version lookup.
-
-        Look in schemas/ and references/ under the script directory's parent."""
+    """Load a supplied catalog, the bundled validation rules or the authoring catalog."""
     if path is None:
         here = Path(__file__).resolve().parent.parent
-        path = next((candidate for candidate in (here / "schemas" / OFFICIAL_NODES, here / "references" / OFFICIAL_NODES)
-                     if candidate.is_file()), None)
-        if path is None:
-            return None
+        if Path(__file__).resolve().parent.name == "scripts":
+            path = here / "references" / BUILTIN_RULES
+            require(path.is_file(), f"Missing {BUILTIN_RULES}. Reinstall the complete GUGU Creator skill")
+        else:
+            path = here / "schemas" / OFFICIAL_NODES
+            if not path.is_file():
+                return None
     path = Path(path)
     document = read_json(path.read_bytes(), path.name)
-    require(isinstance(document, dict) and isinstance(document.get("nodes"), list), path.name + " must contain a nodes array")
+    require(isinstance(document, dict), path.name + " must be an object")
+    public = document.get("format") == "gugu-builtin-validation"
+    if public:
+        object_fields(document, {"format", "iosVersion", "rules"}, set(), path.name)
+        require(isinstance(document["iosVersion"], str) and NODE_VERSION.fullmatch(document["iosVersion"]),
+                path.name + " must specify a target iOS version")
+    entries = document.get("rules" if public else "nodes")
+    require(isinstance(entries, list) and entries, path.name + " must contain built-in node declarations")
     catalog = {}
-    for item in document["nodes"]:
+    for item in entries:
         require(isinstance(item, dict) and isinstance(item.get("id"), str) and NODE_ID.fullmatch(item["id"])
                 and item["id"].startswith(OFFICIAL_PREFIX)
                 and item["id"] not in catalog and isinstance(item.get("versions"), list) and item["versions"],
@@ -283,9 +279,15 @@ def official_node_catalog(path=None):
         versions = {}
         for entry in item["versions"]:
             require(isinstance(entry, dict) and isinstance(entry.get("version"), str)
-                    and NODE_VERSION.fullmatch(entry["version"]) and entry["version"] not in versions
-                    and isinstance(entry.get("package"), str) and SHA256.fullmatch(entry["package"]),
+                    and NODE_VERSION.fullmatch(entry["version"]) and entry["version"] not in versions,
                     f"{path.name} has an invalid version entry for {item['id']}")
+            if public:
+                object_fields(entry, {"version", "g4Level", "kind", "instanceParameters", "nodeMaterials"},
+                              {"videoGeometry", "mediaControls", "overlayItemCount", "conversion"}, path.name)
+                entry["levelSource"] = "GUGU iOS " + document["iosVersion"]
+            else:
+                require(isinstance(entry.get("package"), str) and SHA256.fullmatch(entry["package"]),
+                        f"{path.name} has an invalid package identity for {item['id']}")
             require(is_int(entry.get("g4Level")) and entry["g4Level"] >= 2,
                     f"{path.name} has no valid g4Level for {item['id']} {entry['version']}")
             require(entry.get("videoGeometry") in (None, "preserve", "affine", "warp"),
@@ -302,6 +304,14 @@ def official_node_catalog(path=None):
                         f"{path.name} has an invalid capture assistance declaration")
             if "conversion" in entry:
                 conversion_sources({"g4Level": 2, "conversion": entry["conversion"]}, path.name)
+            if "instanceParameters" in entry:
+                specs = entry["instanceParameters"]
+                require(isinstance(specs, dict) and all(NAME.fullmatch(k) and isinstance(v, dict)
+                        and v.get("type") in CONTROLS for k, v in specs.items())
+                        and controls.keys() <= specs.keys(), f"{path.name} has invalid instance parameters")
+                materials = entry.get("nodeMaterials")
+                require(isinstance(materials, list) and all(isinstance(p, str) and p.startswith("materials/")
+                        for p in materials), f"{path.name} has invalid node materials")
             versions[entry["version"]] = entry
         catalog[item["id"]] = versions
     return catalog
@@ -1206,7 +1216,7 @@ def check_material_list_name(item, where):
 def check_material_list_value(parameter, value, where, materials):
     """Validate a recipe value for a material list. Return the list entry references without names.
 
-        parameter is None for built-in nodes, whose declarations the app checks."""
+        parameter is None when the built-in declaration is unavailable."""
     require(isinstance(value, dict), where + ' material list value must be {"items": [...], "selected": <index>}')
     object_fields(value, {"items"}, {"selected"}, where)
     items = value["items"]
@@ -1279,7 +1289,8 @@ def check_parameter_value(parameter, value, where, materials=None):
     elif kind == "boolean":
         require(type(value) is bool, where + " must be a boolean")
     elif kind == "choice":
-        require(value in {option["value"] for option in parameter["options"]}, where + " is not a valid option")
+        require(isinstance(value, str) and value in {option["value"] for option in parameter["options"]},
+                where + " is not a valid option")
     elif kind == "color":
         require(isinstance(value, list) and len(value) == 4 and all(map(is_number, value)), where + " must be [r, g, b, a]")
     elif kind == "point":
@@ -3585,6 +3596,19 @@ def check_host_capture(manifest, acquisition, files):
     return mode
 
 
+def check_instance_keys(values, expected, where):
+    require(isinstance(values, dict), where + " must be an object")
+    missing, extra = expected - values.keys(), values.keys() - expected
+    if missing or extra:
+        issues = []
+        if missing:
+            issues.append("missing " + ", ".join(sorted(missing)))
+        if extra:
+            issues.append("unexpected " + ", ".join(sorted(extra)))
+        raise Invalid(where + " must match the exact node version (" + "; ".join(issues)
+                      + "). Include defaults and omit node-selected indexed materials")
+
+
 def check_recipe(files, *, official=False, catalog=None):
     """Resolve references to built-in nodes by ID and compatible major/minor series in the app.
         When a catalog is available, also check that it contains a compatible version.
@@ -3680,15 +3704,13 @@ def check_recipe(files, *, official=False, catalog=None):
         check_identity("node", reference["id"], reference["version"], where + ".node")
         root = f"nodes/{reference['id']}/{reference['version']}"
         if reference["id"].startswith(OFFICIAL_PREFIX) and root not in node_dirs:
-            # Built-in references use ID and version. The app checks parameter declarations.
+            # Check the declared version. A compatible replacement can have different inputs.
             require("digest" not in reference, where + ".node must reference built-in nodes by id and version only")
             resolved = None
-            public_example = catalog is None and EXAMPLE_PROCESSING.get(reference["id"]) == reference["version"]
-            if public_example:
-                require(manifest["g4Level"] >= 2, where + " requires a higher recipe g4Level")
-            elif catalog is None:
+            declared = None
+            if catalog is None:
                 warnings.append(f"{where} cannot verify g4Level for {reference['id']} {reference['version']}. "
-                                "Use an exact documented example version or request a publisher check")
+                                "Use GUGU Creator with matching built-in validation rules")
             else:
                 declared = catalog.get(reference["id"], {}).get(reference["version"])
                 if declared is None:
@@ -3700,32 +3722,47 @@ def check_recipe(files, *, official=False, catalog=None):
                     warnings.append(f"{where} references {reference['id']} {reference['version']}, which is absent from the built-in node catalog. "
                                     "Use a GUGU version with a compatible built-in node")
             builtin[root] = {"id": reference["id"], "version": reference["version"], "builtin": resolved}
-            if public_example:
-                builtin[root]["levelSource"] = "GUGU iOS 1.1.0 public example"
+            if declared and "levelSource" in declared:
+                builtin[root]["levelSource"] = declared["levelSource"]
             require(type(instance.get("enabled", True)) is bool, where + ".enabled must be a boolean")
             check_instance_position(instance, where)
             require(isinstance(instance["parameters"], dict), where + ".parameters must be an object")
+            specs = (declared or {}).get("instanceParameters")
+            if declared is not None and specs is None:
+                warnings.append(f"{where} cannot verify parameter values for {reference['id']} {reference['version']}. "
+                                "Update the built-in node catalog with exact instance declarations")
+            label = f"{where}.parameters ({instance['id']}, {reference['id']} {reference['version']})"
+            if specs is not None:
+                check_instance_keys(instance["parameters"], specs.keys(), label)
+            builtin[root]["parameterCheck"] = "values" if specs is not None else "unverified"
+
+            def declared_material(package, path, place):
+                builtin_material(package, path, place)
+                require(package != "node" or path in declared["nodeMaterials"],
+                        place + " references a material absent from the declared node: " + path)
+
             playback = None
-            metadata = catalog[reference["id"]][resolved] if resolved is not None else {}
+            metadata = declared or {}
             require(metadata.get("mediaControls", {}).keys() <= instance["parameters"].keys(),
                     where + ".parameters must include declared media controls")
             for key, value in instance["parameters"].items():
-                place = f"{where}.parameters.{key}"
+                place = f"{label}.{key}"
+                if specs is not None:
+                    check_parameter_value(specs[key], value, place, declared_material)
                 media = metadata.get("mediaControls", {}).get(key)
                 has_clip = isinstance(value, dict) and "clip" in value
                 check_media_result(media, value, place)
                 if has_clip:
                     hold = isinstance(value["clip"], dict) and value["clip"].get("playback") == "hold"
                     if hold:
-                        # The documented processing examples have no motion media controls.
-                        if resolved is not None or public_example:
+                        if declared is not None:
                             require(media in ("motionPhoto", "video"),
                                     place + " requires a motion media control")
                     else:
                         require(instance["node"]["id"] == "ai.oude.node.collage" and re.fullmatch(r"photo_[2-9]", key),
                                 place + " clip requires a collage photo parameter")
                     check_collage_clip(value, place, manifest["g4Level"], common, hold=hold,
-                                       allows_full_live_photo=hold and (resolved is None or media == "motionPhoto"))
+                                       allows_full_live_photo=hold and (declared is None or media == "motionPhoto"))
                     require(value["path"].lower().endswith((".jpg", ".jpeg", ".png", ".webp")),
                             place + " invalid clip poster format")
                     if not hold:
@@ -3778,8 +3815,7 @@ def check_recipe(files, *, official=False, catalog=None):
         check_instance_position(instance, where)
         values = instance["parameters"]
         instance_keys = {name for name, spec in parameters.items() if indexed_material(spec) is None}
-        require(isinstance(values, dict) and values.keys() == instance_keys,
-                where + ".parameters must include all instance parameters for this node version and omit node-selected indexed materials")
+        check_instance_keys(values, instance_keys, where + ".parameters")
 
         def material(package, path, place, root=root):
             target = f"{root}/{path}" if package == "node" else path
@@ -3910,7 +3946,7 @@ def check_recipe(files, *, official=False, catalog=None):
     def builtin_metadata(ref):
         root = f"nodes/{ref['id']}/{ref['version']}"
         if catalog is None:
-            return {"kind": "processing", "videoGeometry": "preserve"} if "levelSource" in builtin[root] else {}
+            return {}
         resolved = builtin[root]["builtin"]
         return catalog.get(ref["id"], {}).get(resolved, {})
 
@@ -4016,7 +4052,7 @@ def check_recipe(files, *, official=False, catalog=None):
             require(PORT_ID.fullmatch(port) and (available is None or port in available), here + " is unavailable for this input")
             output = available[port] if available else {}
             media = output.get("media")
-            if output.get("secondary") == "reference" or "alignment" in output:
+            if output.get("requiresMatchingGeometry") or output.get("secondary") == "reference" or "alignment" in output:
                 check_segment(upstream, source, here, preserve=True)
             tail = after.get(port, [])
             require(isinstance(tail, list) and (port not in after or tail)
@@ -4027,7 +4063,8 @@ def check_recipe(files, *, official=False, catalog=None):
                     here + " exceeds 16 instances or repeats an instance")
             tail_instances.update(tail)
             check_segment(tail, media, f"{place}.after.{port}", tail=True)
-            used_audio = audio + len(output.get("audioTracks", [])) + audio_count(tail)
+            track_count = output.get("audioTrackCount", len(output.get("audioTracks", [])))
+            used_audio = audio + track_count + audio_count(tail)
             require(used_audio <= 4, here + " exceeds four audio declarations")
             selected = active and port in targets
             if port in children:
@@ -4607,7 +4644,10 @@ def recipe_not_checked(report):
     if report["uncheckedConversionTailRuntime"]:
         not_checked.append("Run-time input availability for effects downstream of conversion nodes and plan compatibility for built-in effects. The app checks at import")
     if report["officialNodes"]:
-        not_checked.append("Instance parameters and shortcuts that reference built-in nodes")
+        for node in report["officialNodes"]:
+            if node["parameterCheck"] != "values":
+                not_checked.append(f"Built-in parameter keys, values and material availability for {node['id']} {node['version']}")
+        not_checked.append("Shortcut behavior and runtime compatibility of built-in nodes")
         if any(node["builtin"] is None for node in report["officialNodes"]):
             not_checked.append("Availability of referenced built-in node versions. The app checks at import")
     return not_checked

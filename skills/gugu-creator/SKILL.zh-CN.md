@@ -8,7 +8,7 @@
 
 | 目标 App | 节点与配方 | 相机 |
 | --- | --- | --- |
-| GUGU iOS 1.1.0 | G4 协议级别 2 | 相机级别 1 |
+| [随附规则](references/builtin-validation.json) 的 `iosVersion` 对应的 GUGU iOS | G4 协议级别 2 | 相机级别 1 |
 | GUGU iOS 1.0.0 | 首发格式，使用原版示例 | 不支持 |
 
 这是本套示例的制作目标。实际安装、拍摄和保存需在目标版本确认。Android 请单独核对版本支持。
@@ -20,6 +20,8 @@
 - **开发自制节点**。用户明确要节点，或已有节点缺少必要的处理或交互时，走[节点快速试拍](workflows/node.md#快速试拍自制节点)。想马上拍出效果时封装为 `.g4r`，只要节点时交付 `.g4n`。
 - **检查节点、配方或原始素材**。只查包结构时跑 `g4_check.py`，说明 `warnings` 和 `notChecked`。要判断画质、用途交付或性能时，走[质量复核](workflows/review.md)。
 - **采集原始素材组**。用 GUGU App 采集和导出 `.g4o`，见[原始素材规范](references/original-guide.md#采集与导出)。
+
+制作独立配方或相机自带配方时，按[完整实例参数](workflows/recipe.md#完整实例参数)核对准确版本。导出时写全默认值和材料引用，省略由节点按索引选择的材料。交付时分别报告参数检查范围、App 导入和实拍结果。
 
 制作配方时，用户可[自选封面和作品信息](workflows/recipe.md#可选设置)，包括名称、语言、分类、快捷项与拍摄提示。已有选择直接沿用，用户交给你决定时按默认方案继续。
 
@@ -42,7 +44,7 @@
 | 工具 | 用法 |
 | --- | --- |
 | 相机 | [制作与导入相机](workflows/camera.md) |
-| 检查节点、配方和原始素材 | `python3 scripts/g4_check.py <包>`。核对报告中的未验项。[示例中的精确版本](workflows/recipe.md#电脑上从示例开始)可离线核对级别。其他内置引用需发布方核对。参数和实际可用性由 App 确认。 |
+| 检查节点、配方和原始素材 | `python3 scripts/g4_check.py <包>`。对目标版本全部内置节点[离线核对](workflows/recipe.md#完整实例参数)级别、实例参数、材料路径与转换接线。查看警告和未验项，在目标 App 确认实际可用性。 |
 | 从内置节点示例创建配方 | `python3 scripts/pack_g4.py --init-recipe last-train ../my-look`。也可选 `mms` 或 `silver`。见[电脑制作](workflows/recipe.md#电脑上从示例开始)。 |
 | 封装 | `python3 scripts/pack_g4.py --prepare <草稿目录> <输出.g4n 或 .g4r>`。草稿结构见[节点源码](workflows/node.md#源码工程source目录结构)或[配方源码](workflows/recipe.md#4-封装文案与身份规则)。 |
 | 单节点试拍与 WebGPU 预览 | 命令和调参步骤见[节点快速试拍](workflows/node.md#快速试拍自制节点)。 |

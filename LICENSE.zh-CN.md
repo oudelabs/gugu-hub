@@ -2,13 +2,13 @@
 
 [English](LICENSE.md) · 简体中文
 
-版本：2026-12-18。本仓库由 OUDE（杭州偶得网络科技有限公司，以下简称 OUDE）发布，Copyright (c) 2026 杭州偶得网络科技有限公司。各部分适用以下许可：
+版本：2026-12-19。本仓库由 OUDE（杭州偶得网络科技有限公司，以下简称 OUDE）发布，Copyright (c) 2026 杭州偶得网络科技有限公司。各部分适用以下许可：
 
 | 内容 | 许可 |
 | --- | --- |
 | `skills/gugu-creator/references/camera.schema.json`、`skills/gugu-creator/assets/cameras/` 下的相机清单、机身声明及机身本地化文案 | MIT |
 | `skills/gugu-creator/assets/cameras/` 下的插画、封面、自制音效与配方 | OUDE 按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 授权。MMS 03 的快门采样由 LamaMakesMusic 以 CC0 提供。保留各相机与配方中的署名及许可。 |
-| `skills/gugu-creator/scripts/camera_*.py`、`skills/gugu-creator/scripts/camera_page.swift` 及 `skills/gugu-creator/references/camera-body-rules.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
+| `skills/gugu-creator/scripts/camera_*.py`、`skills/gugu-creator/scripts/camera_page.swift`、`skills/gugu-creator/references/camera-body-rules.json` 及 `skills/gugu-creator/references/builtin-validation.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 | `CONTRIBUTING.md`、`SECURITY.md`、`README.md`、本文件及这些文档的语言版本，以及 `skills/gugu-creator/` 的说明、工作流、[独立分发许可](skills/gugu-creator/LICENSE.zh-CN.md)与规范文档快照 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `skills/gugu-creator/scripts/preview_g4.py`、`recipes/*/build.py`、根目录的 `.gitignore`、`.github/workflows/`、`.github/scripts/prepare_audit.py`、`.github/generated.json`，以及 `skills/gugu-creator/references/` 中的 ABI 接口文件与清单（`g4-abi-1.wgsl`、`g4-abi-2.wgsl`、`g4-gradient-mask.wgsl`、`g4_node.h`、`source-manifest.json`） | MIT，全文见下文 |
 | `skills/gugu-creator/scripts/` 中的 `g4_check.py`、`pack_g4.py`、`serve_import_qr.py` 与 `.github/scripts/audit_repo.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0)。Required Notice: Copyright (c) 2026 杭州偶得网络科技有限公司 |

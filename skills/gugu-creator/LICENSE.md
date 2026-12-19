@@ -8,7 +8,7 @@ Published by OUDE (Hangzhou Oude Network Technology Company Limited). Keep this 
 | --- | --- |
 | `references/camera.schema.json`, camera manifests, body declarations and camera-level localization files under `assets/cameras/` | MIT |
 | Artwork, covers, original sounds and recipes under `assets/cameras/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by OUDE. The MMS 03 shutter sample by LamaMakesMusic is CC0. Keep the individual credits and licenses in each camera and recipe. |
-| `scripts/camera_*.py`, `scripts/camera_page.swift` and `references/camera-body-rules.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
+| `scripts/camera_*.py`, `scripts/camera_page.swift`, `references/camera-body-rules.json` and `references/builtin-validation.json` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |
 | `SKILL.md`, localized skill instructions, `workflows/`, Markdown documents under `references/`, and this license notice and its translation | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `scripts/preview_g4.py`, `references/g4-abi-1.wgsl`, `references/g4-abi-2.wgsl`, `references/g4-gradient-mask.wgsl`, `references/g4_node.h`, and `references/source-manifest.json` | MIT, reproduced below |
 | `scripts/g4_check.py`, `scripts/pack_g4.py`, and `scripts/serve_import_qr.py` | [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0) |

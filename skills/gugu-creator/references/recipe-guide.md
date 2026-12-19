@@ -1,10 +1,10 @@
-<!-- 生成参考；源文件 docs/recipes.md；参考集版本 2026-12-18；请修改源文档后同步。命令从 Skill 根目录运行。 -->
+<!-- 生成参考；源文件 docs/recipes.md；参考集版本 2026-12-19；请修改源文档后同步。命令从 Skill 根目录运行。 -->
 
 # 配方规范
 
 [English](recipe-guide.en.md) · 简体中文
 
-版本：2026-12-17。本文规定配方的用途要求、分类、依赖、制作方法，以及 `.g4r` 包的目录与清单。配方把已有节点、参数和材料组合成可重复使用的成像方案。通用包格式、身份与版本见 [G4 通用包格式](g4.md)。
+版本：2026-12-19。本文规定配方的用途要求、分类、依赖、制作方法，以及 `.g4r` 包的目录与清单。配方把已有节点、参数和材料组合成可重复使用的成像方案。通用包格式、身份与版本见 [G4 通用包格式](g4.md)。
 
 **G4 协议级别 2 尚未发布。** 使用前请查阅[级别表](g4.md#级别表)，并确认所用工具和目标 App 支持所需功能。
 
@@ -465,7 +465,7 @@ LUT 是材料，不得代替完整配方。
     {"id": "tone-photo", "node": {"id": "ai.oude.node.tone", "version": "1.0.1"}, "parameters": {"ev": 0.3, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}},
     {"id": "tone-live", "node": {"id": "ai.oude.node.tone", "version": "1.0.1"}, "parameters": {"ev": 0.1, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}},
     {"id": "tone-movie", "node": {"id": "ai.oude.node.tone", "version": "1.0.1"}, "parameters": {"ev": 0.2, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}},
-    {"id": "halation", "node": {"id": "ai.oude.node.halation", "version": "1.1.0"}, "parameters": {"amount": 0.7, "size": 1}}
+    {"id": "halation", "node": {"id": "ai.oude.node.halation", "version": "1.1.0"}, "parameters": {"amount": 0.7, "size": 1, "threshold": 0.45}}
   ],
   "routes": [
     {"id": "photo", "nodes": ["tone-photo"]},

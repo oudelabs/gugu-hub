@@ -65,7 +65,19 @@ python3 scripts/g4_check.py --release ../my-look.g4r
 {"id":"grade","node":{"id":"ai.oude.node.lut","version":"1.0.1"},"parameters":{"lookup_table":{"package":"recipe","path":"materials/look.cube"},"amount":80,"input_encoding":"srgb","output_encoding":"srgb","interpolation":"tetrahedral"}}
 ```
 
-**离线核对范围。** 目标为 GUGU iOS 1.1.0。以下 G4 协议级别 2 处理节点可按公开示例精确核对，ID 前缀为 `ai.oude.node.`。1.0.1 包括 `tone`、`curve`、`grain`、`rgb-split`、`lut`、`auto-exposure`，1.1.0 包括 `soft-glow`、`fotufilm`。自动曝光示例使用 `{"metering":"overall"}`，用于静态 RAW 照片。离线报告的 `levelSource` 表示级别依据，`builtin: null` 表示没有查询设备。实际安装、参数、快捷项和成片仍由 App 确认。其他 ID 或版本会产生警告，严格检查会停止。请提交实际引用和检查报告供维护者核对，勿猜版本或伪造目录。
+**离线核对范围。** [内置节点校验规则](../references/builtin-validation.json)的 `iosVersion` 标明目标 GUGU iOS 版本。规则覆盖该版全部内置节点。配方与相机使用同一份规则，按引用的精确版本检查协议级别、实例参数、材料路径和转换接线。报告的 `levelSource` 标明依据的 App 版本，`builtin` 是规则解析出的兼容版本。没有精确声明时，即使有兼容版本也会警告并阻止 `--release`。请核对目标 App 和安装的 Creator 版本。离线检查不会查询手机。
+
+### 完整实例参数
+
+`nodes[].parameters` 要写出所引用版本的[全部实例参数](../references/recipe-guide.md#节点实例)，包括未调整的默认值。简写的调值表只记录改动项。优先从同版本 App 导出的配方取得完整实例，再修改目标值。内置材料引用使用 `package: "node"` 和准确路径。保留选择材料的参数，省略节点按索引选出的材料。`--prepare` 更新文件表和摘要，不会代填缺少的参数。
+
+例如「列维坦」使用 `ai.oude.node.oil-painting` 1.1.1。只写配乐 `score` 会缺少字样图和笔刷。完整实例保留以下三项，节点根据 `score` 选择的 `score_file` 不写入配方。
+
+```json
+{"letters":{"package":"node","path":"materials/lettering.png"},"brushes":{"package":"node","path":"materials/brushes.png"},"score":"shore"}
+```
+
+查看每个 `officialNodes[].parameterCheck`。`values` 表示已静态核对参数名、取值和材料路径，`unverified` 表示缺少准确版本的参数声明。按报错中的实例和参数名修正草稿并重新制包。查看 `notChecked`，在目标 App 核实快捷项和运行效果。
 
 ### 在 GUGU App 里制作
 
@@ -149,7 +161,7 @@ python3 scripts/g4_check.py --release ../my-look.g4r
     ffmpeg -y -i raw-cover.jpg -vf "scale=1280:960:force_original_aspect_ratio=increase,crop=1280:960" \
       -map_metadata -1 -fflags +bitexact -flags:v +bitexact -frames:v 1 -update 1 -q:v 4 media/cover.jpg
     ```
-    生成后先用 `g4_check.py` 核验。公开检查器不附带内置节点目录，未核实的内置引用还要在 App 中确认。
+    生成后先用 `g4_check.py` 核验。检查器按随附规则核对内置节点，实际安装与运行效果还要在目标 App 中确认。
 - **依赖都要能执行**：随包的自制节点保留全部 `shaders/<程序名>.wgsl` 及清单摘要，供 App 导入编译；App 不加载随包节点的 `builds/`，节点 ID 也不得以 `ai.oude.node.` 开头，否则整包被拒。引用内置官方节点时只在 `nodes[].node` 写 `id` 与 `version`，不写 `digest`，不随包放节点；导入时 App 核对所引用版本是否内置，没有时需要更高版本的 App，旧版 App 会提示更新。配方可无签名分享。见[依赖与升级](../references/recipe-guide.md#依赖与升级)与[配方包格式](../references/recipe-guide.md#配方包格式)。
 - **多语言与首次取景提示**：名称与说明写文案 key，至少完整提供默认语言；按实际成片起名，不用厂商、品牌或胶卷全称（模拟某款胶卷时可沿用胶片节点的通用简称或片号，如 P400、5219）。需要引导取景动作或拍摄条件时，可选填 `firstUseHint`（单行纯文本，去首尾空白后 1–80 Unicode 标量；多帧照片配方仅在照片模式展示），见 [配方多语言](../references/recipe-guide.md#配方多语言) 与 [首次取景提示](../references/recipe-guide.md#首次取景提示)。
 - **不混入临时或隐私数据**：本次拍摄的 EXIF、位置、人脸分析与触摸轨迹不回写配方；原始测试照片独立于配方，未授权公开时不随包附带。

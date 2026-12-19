@@ -595,7 +595,7 @@ def init_recipe(example, destination):
     g4_check.require(not destination.resolve().is_relative_to(source.resolve()), "Choose a directory outside the example")
     files = {key: path.read_bytes() for key, path, _ in source_entries(source, None, "recipe")}
     g4_check.require(g4_check.MANIFEST in files, "Missing example manifest")
-    report = g4_check.check_recipe(files)
+    report = g4_check.check_recipe(files, catalog=g4_check.official_node_catalog())
     g4_check.require(report["id"] == identifier and not report["warnings"], "Check the bundled recipe example")
     draft = g4_check.read_json(files.pop(g4_check.MANIFEST), g4_check.MANIFEST)
     parent = {key: report[key] for key in ("id", "version", "digest")}
