@@ -8,17 +8,15 @@ on:
     types: [opened, reopened, synchronize, edited]
   push:
     branches: [main]
-  release:
-    types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   audit:
-    if: github.event_name == 'pull_request_target' || github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      check_suites: ${{ steps.suites.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,10 +44,20 @@ jobs:
               print("OK:", p)
           PY
 
+      - name: Check for changes to the conformance guides or workflow
+        id: suites
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          changed=$(git diff --name-only --no-renames "$BEFORE" "$GITHUB_SHA" -- conformance/ .github/workflows/audit.yml)
+          if [ -n "$changed" ]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
   conformance:
-    if: >-
-      (github.event_name == 'release' && github.event.release.tag_name == 'g4-conformance-1.1.0-1') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: audit
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.audit.outputs.check_suites == 'true'
     runs-on: macos-15
     timeout-minutes: 15
     steps:
