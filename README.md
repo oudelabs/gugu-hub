@@ -62,7 +62,7 @@ Use `camera_package.py` for cameras and `g4_check.py` for the other three format
 | Resource | Purpose | Examples |
 | --- | --- | --- |
 | Camera `.g4c` | Viewfinder, controls and feedback with optional recipes | [Four camera examples](skills/gugu-creator/workflows/camera-starter.md) |
-| Node `.g4n` | Defines an image-processing step, such as grading, halation, or makeup | [Smart Collage](nodes/collage/README.md), [Duotone](nodes/duotone/README.md), [Spektranode](nodes/spektranode/README.md), [Pixelate](nodes/pixelate/README.md), [Emboss](nodes/emboss/README.md), [CRT](nodes/crt/README.md) |
+| Node `.g4n` | Defines an image-processing step, such as grading, halation, or makeup | [Smart Collage](nodes/collage/README.md), [Duotone](nodes/duotone/README.md), [Spektranode](nodes/spektranode/README.md), [Pixelate](nodes/pixelate/README.md), [Emboss](nodes/emboss/README.md), [CRT](nodes/crt/README.md), [Riso Print](nodes/riso/README.md) |
 | Recipe `.g4r` | Combines nodes, settings, and materials into routes for different capture uses | The [Spektranode recipe](recipes/spektranode/README.md) combines built-in auto exposure with an open-source film node. Switch among eight film stocks in GUGU. |
 | Original media group `.g4o` | Holds original capture inputs for tuning and reproducing a look | [Autumn Ginkgo](originals/autumn-ginkgo/README.md) includes `linear-raw`, `raw`, `log`, and `system` inputs. |
 

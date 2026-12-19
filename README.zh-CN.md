@@ -62,7 +62,7 @@ python3 skills/gugu-creator/scripts/camera_package.py preview ../blue-trial.g4c 
 | 资源 | 用途 | 示例 |
 | --- | --- | --- |
 | 相机 `.g4c` | 定义拍摄首页、操作和反馈，按需携带配方 | [四份可复建示例](skills/gugu-creator/workflows/camera-starter.md) |
-| 节点 `.g4n` | 定义一步画面处理，例如调色、加光晕或应用妆容 | [智能拼图](nodes/collage/README.zh-CN.md)、[Duotone 双色调](nodes/duotone/README.zh-CN.md)、[Spektranode 胶片模拟](nodes/spektranode/README.zh-CN.md)、[Pixelate 像素化](nodes/pixelate/README.zh-CN.md)、[Emboss 浮雕](nodes/emboss/README.zh-CN.md)、[CRT 老屏幕](nodes/crt/README.zh-CN.md) |
+| 节点 `.g4n` | 定义一步画面处理，例如调色、加光晕或应用妆容 | [智能拼图](nodes/collage/README.zh-CN.md)、[Duotone 双色调](nodes/duotone/README.zh-CN.md)、[Spektranode 胶片模拟](nodes/spektranode/README.zh-CN.md)、[Pixelate 像素化](nodes/pixelate/README.zh-CN.md)、[Emboss 浮雕](nodes/emboss/README.zh-CN.md)、[CRT 老屏幕](nodes/crt/README.zh-CN.md)、[Riso 孔版印刷](nodes/riso/README.zh-CN.md) |
 | 配方 `.g4r` | 组合节点、参数和材料，设定各拍摄用途的路线 | [Spektranode 胶片配方](recipes/spektranode/README.zh-CN.md)组合了内置自动曝光和开源胶片节点，可在 App 中切换 8 款胶卷。 |
 | 原始素材组 `.g4o` | 保存处理前的真实采集输入，供调校与复现 | [Autumn Ginkgo](originals/autumn-ginkgo/README.zh-CN.md)包含 `linear-raw`、`raw`、`log`、`system` 四类输入。 |
 

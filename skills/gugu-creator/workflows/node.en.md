@@ -6,6 +6,8 @@ Implement a new imaging capability as a reproducible `.g4n`. Follow the [node gu
 
 ## Quick start
 
+Choose the [node cover style](#node-cover-style) first. Prepare separate covers when delivering both a node and a recipe.
+
 **Node cover** and **Recipe cover** remove metadata from the rendered JPEG before download. If the file still exceeds 512 KiB after compression, the preview shows an error and skips the download. Choose another frame. Check the result at full size before release.
 
 For a [conversion node](../references/node-guide.en.md#conversion-inputs-and-outlets), pack the `.g4n` with `pack_g4.py --prepare`. Bind the input, outlets and any subsequent conversions in the [recipe](../references/recipe-guide.en.md#conversion-node-bindings), then pack the `.g4r` with `--prepare`. On a host that supports this configuration, verify both the default capture results and workspace exports. The quick capture steps below apply to ordinary imaging nodes, audio-only nodes and [capture assistance nodes](../references/node-guide.en.md#capture-assistance).
@@ -36,6 +38,17 @@ Use a browser with WebGPU. Compare against the original on the same image and in
 Each image plan has 1–64 steps. Assistance, audio-only processing and conversions with only same-type pass-through outlets preserve the input image. Omit `programs`, `execution`, `runtimeInputs` and `shaders/` for these nodes under the [manifest rules](../references/node-guide.en.md#manifestjson). Verify pose guides attached through the preview route's `assist`, including disabled state and isolation from output. Verify event playback and saved audio tracks in the app too.
 
 For pixel dispatch, check `id.xy` against `frame.outputExtent` and write to the bound tile with `textureStore(outputTexture, id.xy, value)`. Use `vec2<u32>(frame.outputOrigin) + id.xy` for input coordinates and full-image positions. A full-frame preview has zero origin and can hide a tile offset error.
+
+## Node cover style
+
+Help people recognize a tool among small thumbnails. For a new node with no style specified, use an optical illustration on charcoal. This works for independently distributed nodes too. Keep the author's chosen art and existing covers. A representative render is also a valid choice. For a proof, make a separate image and leave the package intact.
+
+1. **Show one action.** Describe what changes, then choose a shape that makes it visible. Let light spill from a ring for halation, break a disc's light boundary for refraction, or offset blue and pink halftone discs with a deep violet overlap for two-ink printing. Repeated positions can show movement.
+2. **Keep the composition consistent.** Use a landscape 4:3 canvas with lightly grained charcoal, slightly brighter at the center. Try `#131418` at the edges and `#202126` near the center. Center a disc, ring or diagonal cut at 45°, about 60% of the image height. Leave both upper corners clear for controls. Waveforms, curves and frames can follow their own geometry.
+3. **Distinguish materials.** Make a regular screen, random grain and translucent overprint look distinct. Use color and glow only where they explain the effect. Omit titles, badges, watermarks, decorative borders and before-and-after panels. Characters or dates may be the subject if the node produces them.
+4. **Check the thumbnail first.** Draw at 1280 × 960 and downsample to 640 × 480. Compare similar nodes at 64 × 48 without labels. If they look alike, change the silhouette or contrast. Then inspect fine lines, grain and overlap at full size. Follow the [cover requirements](../references/node-guide.en.md#cover) and record the source, author, license and drawing method in `licenses/cover.txt`.
+
+Illustrations explain the tool. Assess image quality with actual renders from the current version and use the recipe's own output for its cover.
 
 ## Set a visual baseline
 

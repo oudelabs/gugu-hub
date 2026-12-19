@@ -1,0 +1,23 @@
+{
+  "node.title": "Riso Print",
+  "node.description": "Print with one or two inks. Tone and ink hues guide separation, with grain and exposed paper in the highlights.",
+  "inks.title": "Print Mode",
+  "inks.blue": "Blue × Fluorescent Pink",
+  "inks.teal": "Teal × Orange",
+  "inks.black": "Black × Yellow",
+  "screen.title": "Halftone Mix",
+  "screen.description": "Move from scattered grain to an ordered dot screen.",
+  "density.title": "Texture Density",
+  "density.description": "Screen cells across the short edge. Higher values make both dots and grain finer.",
+  "offset.title": "Misregistration",
+  "offset.description": "Shift the second plate up and to the right. Set to zero to align both plates.",
+  "contrast.title": "Contrast",
+  "strength.title": "Strength",
+  "inks.custom": "Custom Pair",
+  "inks.mono": "Single Ink",
+  "ink_a.title": "First Ink",
+  "ink_b.title": "Second Ink",
+  "paper.title": "Paper",
+  "balance.title": "Ink Balance",
+  "balance.description": "Move left to favor the first ink or right for the second. Center uses automatic separation."
+}

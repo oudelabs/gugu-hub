@@ -2,7 +2,7 @@
 
 # Node specification
 
-Version: 2026-12-17. English · [简体中文](node-guide.md)
+Version: 2026-12-19. English · [简体中文](node-guide.md)
 
 **G4 Level 2 is not yet released.** Check the [level table](g4.en.md#level-table) and verify that your tools and target app support the features you use.
 
@@ -538,7 +538,9 @@ A GPU program uses the same binding layout in every step and use: count and orde
 
 #### Tiling
 
-GUGU on iOS selects the capture size automatically for new photos. For high-resolution single shots with system processing or RAW capture, an external processing node can opt into photo tiling or use a single per-pixel color step. The latter preserves the canvas and runs one GPU step without repetition. It reads the current pixel from `input`, writes to `output`, and declares `reads: "pixel"`. The plan may use parameters, `prepare`, `lut3d`, and `image.headroom`. It uses no other runtime inputs or materials, temporary images, `advance`, or `history`. The full photo route, device, and available memory determine capture and processing sizes. These capture limits do not apply to workspace exports of existing photos.
+GUGU on iOS defaults to 12 MP for single shots. Users can select 48 MP in supported recipes. Automatic source selection checks enabled photo sources in priority order and stops at the first system photo source. RAW branches listed after that source do not affect whether the 48 MP option appears. The photo route selected for the shot, the device, and available memory determine capture and processing sizes. These capture limits do not apply to workspace exports of existing photos.
+
+Both built-in and external processing nodes can qualify for high-resolution single shots with system processing or RAW capture by opting into photo tiling or using a single per-pixel color step. A single-step color plan preserves the canvas and runs one GPU step without repetition. It reads the current pixel from `input`, writes to `output`, and declares `reads: "pixel"`. The plan may use parameters, `prepare`, `lut3d`, and `image.headroom`. It uses no other runtime inputs or materials, temporary images, `advance`, or `history`. The app also supports some built-in nodes that use other plans.
 
 In G4 Level 2, a processing node may set `"tileable": true` on the plan referenced by `definition.variants.photo.plan`. It promises that tiled and whole-image execution produce identical pixel values. The field may be declared only on a `preserve` photo plan with no `advance` or `history` and a nonempty array of GPU-only `steps`; reject the field, whether `true` or `false`, on any other plan. A `prepare` program may compute sizes and radii. Omit the field or set it to `false` for whole-image execution. Viewfinder and video always run the whole image, even if they share that plan.
 

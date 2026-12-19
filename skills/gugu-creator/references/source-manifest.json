@@ -16,9 +16,9 @@
     },
     {
       "source": "docs/nodes.md",
-      "sourceSHA256": "1436e7ed982187ba7688fee00d78bf809788c769e02db6df3c9838b035ac37c3",
+      "sourceSHA256": "67398711bc6279b99dc0bed1ba63317935f8839450eed166966c98be5a0b8067",
       "snapshot": "node-guide.md",
-      "snapshotSHA256": "2bd6af2239bc4d0d62689cdb3a317e442027e53e3e6e5ea801a9107591e58289"
+      "snapshotSHA256": "a89dcff868dc376e2ed1d4022362a37eb4fe353912b3d7c9b27a763d09b6a430"
     },
     {
       "source": "docs/recipes.md",
@@ -76,9 +76,9 @@
     },
     {
       "source": "docs/nodes.en.md",
-      "sourceSHA256": "17e72357ac8996dbc170332eab885fca3b59df221bb8885e32d53d6d8548b045",
+      "sourceSHA256": "35a3aa9f0b3451c31b55543613c8625bd4e70404c11134e57debd153af1363da",
       "snapshot": "node-guide.en.md",
-      "snapshotSHA256": "27ada16f5991f42d5fcca2d788bf2c7d9d8b108c2d242e7f44194ea6d97bccd9"
+      "snapshotSHA256": "92e2dd4b5e7479f24faf642c445ad2005c8e4c39f1cf38e11866cdb8763382a6"
     },
     {
       "source": "docs/recipes.en.md",
