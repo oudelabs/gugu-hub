@@ -47,6 +47,7 @@ def source_files(root):
 
 
 def create(destination, example, title):
+    creator = g4.creator_identity()
     files = source_files(EXAMPLES / example)
     manifest = g4.read_json(files["manifest.json"], "manifest.json")
     manifest["id"] = str(uuid.uuid4())
@@ -66,7 +67,7 @@ def create(destination, example, title):
         out.parent.mkdir(exist_ok=True, parents=True)
         with out.open("xb") as stream:
             stream.write(data)
-    return {"source": str(destination), "id": manifest["id"], "version": manifest["version"]}
+    return {"source": str(destination), "id": manifest["id"], "version": manifest["version"], "creator": creator}
 
 
 def draft(source, index, recipes, *, official_nodes=None):
@@ -99,9 +100,10 @@ def verify(path, work, *, release=False, official_nodes=None, language=None):
         "SDKROOT", "SWIFT_EXEC", "SWIFT_MODULE_CACHE_PATH", "IPHONEOS_DEPLOYMENT_TARGET", "MACOSX_DEPLOYMENT_TARGET")}
     subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library", HERE / "camera_page.swift",
                     "-o", executable], check=True, env=env)
-    recipes = []
-    manifest, body = camera.check(files, executable, official_nodes=official_nodes, recipe_reports=recipes, language=language)
-    warnings = [f"{r['id']}: {message}" for r in recipes for message in r["warnings"]]
+    recipes, warnings = [], []
+    manifest, body = camera.check(files, executable, official_nodes=official_nodes, recipe_reports=recipes,
+                                  language=language, warnings=warnings)
+    warnings.extend(f"{r['id']}: {message}" for r in recipes for message in r["warnings"])
     g4.check_cover(files, "Camera", (1280, 960), warnings)
     for name, data in files.items():
         if name.endswith((".jpg", ".jpeg")):
@@ -130,13 +132,16 @@ def verify(path, work, *, release=False, official_nodes=None, language=None):
     report = {key: manifest[key] for key in ("cameraLevel", "id", "version", "captureModes", "recipes")}
     with path.open("rb") as stream:
         report["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
-    report.update(kind="camera", trial=camera.is_trial(manifest["id"]), digest=g4.sha(files["manifest.json"]), warnings=warnings,
+    report.update(kind="camera", creator=g4.creator_identity(official_nodes), trial=camera.is_trial(manifest["id"]),
+                  digest=g4.sha(files["manifest.json"]), warnings=warnings,
                   notChecked=["App and device support, installed node versions, gestures, rendering, saving",
                               "Rights, personal data, audio, fonts and metadata outside basic image checks"])
     report["recipeChecks"] = []
+    report["materialIssues"] = [f"{r['id']}: {issue}" for r in recipes for issue in r["materialIssues"]]
     for recipe in recipes:
         unchecked = g4.recipe_not_checked(recipe)
-        report["recipeChecks"].append({"id": recipe["id"], "officialNodes": recipe["officialNodes"],
+        report["recipeChecks"].append({"id": recipe["id"], "compatibleCaptureModes": recipe["compatibleCaptureModes"],
+                                       "officialNodes": recipe["officialNodes"],
                                        "notChecked": unchecked})
         report["notChecked"].extend(f"{recipe['id']}: {item}" for item in unchecked)
     return report, body, files
@@ -190,6 +195,7 @@ def main():
                     candidate = work / "preview.html"
                     candidate.write_text(render(body, files), encoding="utf-8")
                 if output:
+                    g4.require_shareable_materials(report)
                     os.link(candidate, output)
     except (ValueError, OSError, BadZipFile, RuntimeError, OverflowError, EOFError, zlib.error, TypeError,
             AttributeError, KeyError, IndexError, subprocess.CalledProcessError) as error:

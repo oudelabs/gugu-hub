@@ -75,14 +75,32 @@ def body_files(definition):
                 yield from body_files(value)
 
 
-def standby(page, mode, plan):
+def visible_rect(layer, clip):
+    import math
+    x, y, w, h = layer["frame"]
+    if clip is not None and (clip[0] >= clip[2] or clip[1] >= clip[3]):
+        return 0, 0, 0, 0
+    if (clip is None or layer.get("upright") or
+            any(key in layer for key in ("region", "onFinder", "mappings", "degreesPerStep"))):
+        return 0, 0, w, h
+    left, top, right, bottom = clip
+    angle = -layer.get("rotation", 0) * math.pi / 180
+    c, s = math.cos(angle), math.sin(angle)
+    sign = -1 if layer.get("mirrorX") else 1
+    points = [(u - (x + w/2), v - (y + h/2)) for u in (left, right) for v in (top, bottom)]
+    xs = [sign * (u*c - v*s) + w/2 for u, v in points]
+    ys = [u*s + v*c + h/2 for u, v in points]
+    return max(0, min(xs)), max(0, min(ys)), min(w, max(xs)), min(h, max(ys))
+
+
+def standby(page, mode, plan, *, reflows=False):
     """Check initial controls per layout in parent coordinates."""
     count = {"finder": 0, "quick": 0}
     controls = set()
     regions = plan.regions
     plan.mode_limit = 0
 
-    def visit(component):
+    def visit(component, clip):
         has_graphic = False
         anchors = {layer["id"] for layer in component["layers"] if layer.get("type") == "finder"
                    and ("region" not in layer or layer["region"] in regions) and validate.visible_at_rest(layer)}
@@ -92,30 +110,39 @@ def standby(page, mode, plan):
                 continue
             if not validate.visible_at_rest(layer, container=True):
                 continue
+            left, top, right, bottom = visible_rect(layer, clip)
+            reachable = left < right and top < bottom
             kind, action = layer.get("type"), layer.get("action")
             if kind in count:
                 count[kind] += 1
+            x, y, w, h = layer["frame"]
+            if kind == "finder" or action in ("shutter", "photo"):
+                require(reachable and x < component["width"] and y < component["height"] and x+w > 0 and y+h > 0,
+                        f"{mode}.{layer['id']} viewfinder or shutter outside the canvas")
+            graphic = validate.has_marker(layer)
+            if "children" in layer and kind != "finder" and "repeat" not in layer:
+                child = layer["children"]
+                sx, sy = child["width"]/w, child["height"]/h
+                child_clip = (left*sx, top*sy, right*sx, bottom*sy)
+                if reachable and reflows and any("pin" in item for item in child["layers"]):
+                    child_clip = None
+                graphic = visit(child, child_clip) or graphic
+            if action in ("album", "settings"):
+                require(reachable and min(w, h) >= 36 and x >= 0 and y >= 0 and x+w <= component["width"]
+                        and y+h <= component["height"], f"{mode}.{layer['id']} invalid control position or size at rest")
+                require(graphic, f"{mode}.{layer['id']} missing visible button marker")
+            if not reachable:
+                continue
+            has_graphic = has_graphic or graphic
             if layer.get("repeat") == "modes":
                 plan.mode_limit = max(plan.mode_limit, layer.get("limit", 3))
             if layer.get("hold") == "record":
                 controls.add("record")
-            x, y, w, h = layer["frame"]
-            if kind == "finder" or action in ("shutter", "photo"):
-                require(x < component["width"] and y < component["height"] and x+w > 0 and y+h > 0,
-                        f"{mode}.{layer['id']} viewfinder or shutter outside the canvas")
-            graphic = validate.has_marker(layer)
-            if "children" in layer and kind != "finder" and "repeat" not in layer:
-                graphic = visit(layer["children"]) or graphic
-            has_graphic = has_graphic or graphic
-            if action in ("album", "settings"):
-                require(graphic, f"{mode}.{layer['id']} missing visible button marker")
-                require(min(w, h) >= 36 and x >= 0 and y >= 0 and x+w <= component["width"]
-                        and y+h <= component["height"], f"{mode}.{layer['id']} invalid control position or size at rest")
             if action:
                 controls.add(action)
         return has_graphic
 
-    visit(page)
+    visit(page, None if reflows else (0, 0, page["width"], page["height"]))
     for action in ("photo", "shutter", "record"):
         if action not in controls:
             plan.capture.discard(action)
@@ -123,7 +150,7 @@ def standby(page, mode, plan):
     require({"settings", "album"} <= controls and {"photo", "shutter"} & controls, f"{mode} missing controls at rest")
 
 
-def check_body(files, camera, strings, exe):
+def check_body(files, camera, strings, exe, *, warnings=None):
     pages = {p: g4.read_json(data, p) for p, data in files.items() if p.endswith(".json")}
     fonts = {p: data for p, data in files.items() if p.endswith((".ttf", ".otf"))}
     require(sum(map(len, fonts.values())) <= 16 << 20, "Fonts exceed 16 MiB")
@@ -168,12 +195,16 @@ def check_body(files, camera, strings, exe):
         validate.read.cache_clear()
         plans = validate.validate(entry, True, {}, converted=body)
         for mode, plan in plans.items():
-            standby(body["page"], mode, plan)
+            standby(body["page"], mode, plan, reflows="layout" in body)
         validate.camera_controls(camera, plans, "manifest.json")
+        if warnings is not None:
+            inactive = {name for plan in plans.values() for name in plan.inactive_focus_controls}
+            if inactive:
+                warnings.append("Controls inside focusMarker receive no input. Move these layers outside the marker: " + ", ".join(sorted(inactive)))
     return body
 
 
-def check(files, exe, *, official_nodes=None, recipe_reports=None, language=None):
+def check(files, exe, *, official_nodes=None, recipe_reports=None, language=None, warnings=None):
     require(0 < len(files) <= 10000 and sum(map(len, files.values())) <= 512 << 20, "Camera file count or size exceeds the limit")
     for path, value in files.items():
         g4.check_path(path, 640)
@@ -205,7 +236,7 @@ def check(files, exe, *, official_nodes=None, recipe_reports=None, language=None
     require(strings[m["title"]].strip() and strings[m["description"]].strip(), "title / description")
     body = {p: data for p, data in files.items() if p.startswith("body/")}
     require(sum(map(len, body.values())) <= 64 << 20, "Body exceeds 64 MiB")
-    definition = check_body(body, m, strings, exe)
+    definition = check_body(body, m, strings, exe, warnings=warnings)
     if language is not None:
         tag = next((key for key in m["localizations"] if key.lower() == language.lower()), None)
         require(tag, "Choose a language from: " + ", ".join(m["localizations"]))
@@ -216,6 +247,7 @@ def check(files, exe, *, official_nodes=None, recipe_reports=None, language=None
     releases = m["recipes"]
     require(isinstance(releases, list) and len(releases) <= 16 and
             len({r["id"] for r in releases}) == len(releases), "recipes")
+    catalog = g4.official_node_catalog(official_nodes) if releases else None
     for ref in releases:
         prefix = "recipes/" + ref["id"] + "/"
         contents = {p[len(prefix):]: v for p, v in files.items() if p.startswith(prefix)}
@@ -224,10 +256,15 @@ def check(files, exe, *, official_nodes=None, recipe_reports=None, language=None
             g4.check_path(path, 512)
             require(not path.startswith("nodes/ai.oude.node."), prefix + path)
             allowed.add(prefix + path)
-        report = g4.check_recipe(contents, catalog=g4.official_node_catalog(official_nodes))
-        if recipe_reports is not None:
-            recipe_reports.append(report)
+        report = g4.check_recipe(contents, catalog=catalog)
         require(type(ref["version"]) is int and ref == {k: report[k] for k in ("id", "version", "digest")}, prefix)
+        if recipe_reports is not None:
+            uses = g4.read_json(contents["manifest.json"], prefix + "manifest.json")["uses"]
+            enabled = [mode for mode, use in uses.items() if use["enabled"]]
+            report["compatibleCaptureModes"] = [mode for mode in m["captureModes"] if mode in enabled]
+            if not report["compatibleCaptureModes"]:
+                report["warnings"].append(f"No enabled recipe input {enabled} matches the camera captureModes {m['captureModes']}")
+            recipe_reports.append(report)
     require(all(p in allowed or p.startswith("licenses/") for p in files), "Unlisted files")
     return m, definition
 

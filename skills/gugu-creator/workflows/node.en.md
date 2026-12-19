@@ -33,7 +33,11 @@ GUGU for iOS compiles WGSL on import. Check support in the target GUGU version b
 python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ```
 
-Use a browser with WebGPU. Compare against the original on the same image and inspect compiler errors. When previewing a directory, save the source to reload. Choose **Copy parameters**, or **Export parameters and overlays** if you used an overlay. For a representative single-frame result, choose **Node cover** (640 × 480) or **Recipe cover** (1280 × 960). Test runtime inputs, multi-frame state, and full-recipe results in GUGU.
+Use a browser with WebGPU. Compare against the original on the same image and inspect compiler errors. When previewing a directory, save the source to reload. Both preview and packaging reject WGSL `override` constants. Photos use the original 3D LUT. Viewfinder and video plans resample grids larger than 33³ to 33³ using [tetrahedral interpolation](../references/node-interface.en.md#3d-luts).
+
+The single-frame preview runs `prepare` and uses zero for outputs from `advance` and photo WASM analysis. An `advance` output used as a material index selects the first item. As a `repeat` count, it skips the step. If a later step runs and reads a `temp` that has not been written this frame, the preview reports the step and resource. Verify actual inputs, multi-frame state, and the full recipe in GUGU.
+
+Choose **Copy parameters** and save the JSON as `params.json`. For still overlays, choose **Export parameters and overlays** to include the images. Video and Live Photo slots stay unselected until you choose media in GUGU after import. For a representative single-frame result, choose **Node cover** (640 × 480) or **Recipe cover** (1280 × 960).
 
 Each image plan has 1–64 steps. Assistance, audio-only processing and conversions with only same-type pass-through outlets preserve the input image. Omit `programs`, `execution`, `runtimeInputs` and `shaders/` for these nodes under the [manifest rules](../references/node-guide.en.md#manifestjson). Verify pose guides attached through the preview route's `assist`, including disabled state and isolation from output. Verify event playback and saved audio tracks in the app too.
 

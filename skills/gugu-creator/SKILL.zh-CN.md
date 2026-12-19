@@ -46,9 +46,13 @@
 | --- | --- |
 | 相机 | [制作与导入相机](workflows/camera.md) |
 | 检查节点、配方和原始素材 | `python3 scripts/g4_check.py <包>`。对目标版本全部内置节点[离线核对](workflows/recipe.md#完整实例参数)级别、实例参数、材料路径与转换接线。查看警告和未验项，在目标 App 确认实际可用性。 |
+| 核对 Creator 版本 | `python3 scripts/g4_check.py --identity`。将发行清单、检查器和规则摘要与制包报告的 `creator` 对照。 |
+| 添加内置节点实例 | `python3 scripts/pack_g4.py --instance tone light`。将输出加入 `nodes` 并在路线中引用 `light`。用 `--help` 查看可选模板。 |
 | 从内置节点示例创建配方 | `python3 scripts/pack_g4.py --init-recipe last-train ../my-look`。也可选 `mms` 或 `silver`。见[电脑制作](workflows/recipe.md#电脑上从示例开始)。 |
 | 封装 | `python3 scripts/pack_g4.py --prepare <草稿目录> <输出.g4n 或 .g4r>`。草稿结构见[节点源码](workflows/node.md#源码工程source目录结构)或[配方源码](workflows/recipe.md#4-封装文案与身份规则)。 |
 | 单节点试拍与 WebGPU 预览 | 命令和调参步骤见[节点快速试拍](workflows/node.md#快速试拍自制节点)。 |
 | 手机导入 | 文件、AirDrop 与扫码步骤见[手机导入](workflows/recipe.md#手机导入)。 |
+
+开发包读取器或 GPU 后端时，可用 [GUGU Hub 一致性验证套件](https://github.com/oudelabs/gugu-hub/blob/main/conformance/README.zh-CN.md)比对固定样本和预期结果。制作和检查自己的作品无需下载套件。
 
 字段与接口按需查 [G4 包格式](references/g4.md)、[配方规范](references/recipe-guide.md)、[节点规范](references/node-guide.md)及[节点运行接口](references/node-interface.md)。[来源清单](references/source-manifest.json)用 `source` 标识上游规范，公开副本用 `snapshot` 定位到 `references/`，核对 `snapshotSHA256`。工具的 `tools[].source` 从 GUGU Hub 根目录解析，单独安装 Skill 时去掉 `skills/gugu-creator/` 前缀后逐项核对 `sha256`。

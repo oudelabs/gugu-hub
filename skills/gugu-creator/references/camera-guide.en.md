@@ -2,15 +2,15 @@
 
 # G4C camera package
 
-Version: 2026-12-18. English · [简体中文](camera-guide.md)
+Version: 2026-12-19. English · [简体中文](camera-guide.md)
 
-Camera level 1 targets GUGU iOS 1.1.0 and requires an app with camera import. The outer camera uses `cameraLevel`. Embedded [recipes](recipe-guide.en.md) and nodes use their own `g4Level`. Check both levels independently.
+**Camera level 1 shipped with GUGU iOS 1.1.0.** The outer camera uses `cameraLevel`. Embedded [recipes](recipe-guide.en.md) and nodes use their own `g4Level`. Check both levels independently.
 
 ## Files and identity
 
 On compatible versions of GUGU for iOS, open a camera from Files or AirDrop, choose it in camera management, or scan a local network import code with the GUGU viewfinder or system camera. The code carries the SHA-256 of the raw root `manifest.json` bytes in `sha256`. Select a newly installed camera in camera management to start using it. Updates require confirmation.
 
-A `.g4c` is a ZIP for one camera with `manifest.json` at the root. Use lowercase ASCII letters, digits, hyphens, underscores and periods. No path segment starts with a period. Include regular files only. Exclude wrapper folders, scripts, hidden files and links. The [formal schema](../references/camera.schema.json) ships with the tools. Keep it outside the camera.
+A `.g4c` is a ZIP for one camera with `manifest.json` at the root. Follow the [G4 file format](g4.en.md#file-format) rules for compression, entries, ZIP64, archive structure and agreement between local headers and the central directory. Use lowercase ASCII letters, digits, hyphens, underscores and periods. No path segment starts with a period. Include regular files only. Exclude wrapper folders, scripts, hidden files and links. The [formal schema](../references/camera.schema.json) ships with the tools. Keep it outside the camera.
 
 | File or field | Rules |
 | --- | --- |
@@ -22,25 +22,40 @@ A `.g4c` is a ZIP for one camera with `manifest.json` at the root. Use lowercase
 | Index | Generate `files` with the packager. Each relative path has `bytes` and `sha256`. Exclude the root manifest and separately validated platform builds in embedded nodes. Reformatting an embedded recipe manifest changes its digest. |
 | License and cover | Point `license` to a notice under `licenses/`. Credit the cover in `licenses/cover.txt`. Use `media/cover.jpg`, 1280 × 960, at most 512 KiB, without titles or watermarks. |
 
+## Modes and framing
+
+- GUGU Creator lists the modes shared by the camera's `captureModes` and each embedded recipe's enabled inputs (`uses.<use>.enabled` set to `true`) in `recipeChecks[].compatibleCaptureModes`, in camera order. A video-to-photo conversion still uses video mode. If any embedded recipe has no matching mode, a normal check warns and `--release` fails. Actual availability also depends on the app and device support for preview, capture and delivery.
+- On first use, choose the first mode in `captureModes` order that the body controls, recipe and device all support. When returning to a camera, prefer its last confirmed standby mode if still available. A body with tap for photo and hold for video returns to photo standby on release.
+- When [selecting a recipe](recipe-guide.en.md), keep the current mode if possible. Otherwise use the body order above. Disable incompatible choices and reject edits that would remove the last compatible mode of the active recipe. On recovery or update, if the previous mode is unavailable, select a compatible mode in body order and notify the user. Return to the Original recipe only when no compatible mode remains for the saved recipe.
+- Dual camera, manual segments or steady capture may need native controls. Use them only for a compatible combination and keep the body's mode restrictions. If preparation fails, keep the previous combination and explain the failure. Discard stale shutter requests.
+- Explicit dual-camera framing takes priority over `fixedFraming`, then the user's framing for this camera. Do not crop the composite again to the body framing. The recipe controls the final canvas.
+
 ## Shooting page
 
 Standby means `phase: idle` and `configuration: ready` with no pending configuration target. A shutter shown only during a switch cannot serve as the standby shutter. For compatibility with earlier app builds, keep the shutter control unconditional and switch its artwork instead.
 
-Layers draw in array order. Each `frame` uses `[x,y,width,height]` in its parent’s design coordinates. Every idle layout needs a viewfinder, focus, shutter and visible one-tap album and settings buttons. Each button measures at least 36 design points on both axes. Provide a reachable control for each declared mode. The app confirms availability, actions and delivery.
+Layers draw in array order. Each `frame` uses `[x,y,width,height]` in its parent’s design coordinates. Every idle layout needs a viewfinder, focus, shutter and visible one-tap album and settings buttons. Each button measures at least 36 design points on both axes. Both buttons must fit entirely in their immediate parent canvas. Check position, scaling, mirroring, rotation and clipping through all ancestors. Controls and markers entirely outside the visible area cannot count as standby controls. Verify window-dependent placement, bindings and occlusion on devices. Provide a reachable control for each declared mode. The app confirms availability, actions and delivery.
 
 - Place the viewfinder with `finder` and recipe controls with `quick`. Draw with `shape`, `image` and `text`. Compose with `group`, generate options with `repeat` and show graduations with `scale`. Use `body.states` for local choices, `when` for visibility and `bindings` for numeric changes.
+- Use `finder.focusMarker` for focus feedback. Its layers and referenced components receive no touch input and cannot serve as standby controls. Creator warns about inactive interactions or slides there. Fix them before running `--release`.
 - Bind taps, holds and drags through `interaction`. The default lens policy is `physical`. With `automatic` the device selects lenses. Show the pending state through `configuring` and read the actual selection after confirmation. A lens or exposure change does not confirm capture.
 - For optional print feedback, enable photo mode, set `photoCycleMs` to 1 through 2500 ms, supply all four `body.stages` and add one top-level dismissal group. Wait for the current result and minimum delay, present it, hold, then dismiss to the album automatically or by drag. Display the current result with `preview: "capture"`. Keep stage and capture progress separate. The app handles timeouts, failure, interruption and reduced motion.
 
+For multiple products from a photo or motion photo, traverse selected leaves depth first in the declared `outputs` order at each level. Show only the first final product matching the capture mode in `preview: "capture"`. For example, if a motion photo produces a still followed by a motion photo, show the latter's paired still and movie. If no product matches or the chosen result is missing or late, skip presentation. Never substitute a different product or a finder frame. Deliver, save and retry each product using its full path.
+
 ## Limits and updates
 
-Allow up to 10,000 files and 512 MiB unpacked, including up to 64 MiB for the body and 256 MiB per recipe. Each JSON file is at most 2 MiB. Expand up to 512 layers at up to 8 component levels. Static PNG and JPEG images measure up to 2048 pixels per side and 32 million pixels overall. Use up to four TTF or OTF fonts, 8 MiB each and 16 MiB total. Sounds use mono or stereo linear PCM WAV at 8 to 48 kHz. Shutter and print sounds allow 256 KiB and 2.5 seconds each. Other cues allow 128 KiB and 0.5 seconds each.
+Allow up to 528 MiB for the ZIP, 10,000 files and 512 MiB unpacked, including up to 64 MiB for the body and 256 MiB per recipe. Each JSON file is at most 2 MiB. Expand up to 512 layers at up to 8 component levels. Static PNG and JPEG images measure up to 2048 pixels per side and 32 million pixels overall. Use up to four TTF or OTF fonts, 8 MiB each and 16 MiB total. Sounds use mono or stereo linear PCM WAV at 8 to 48 kHz. Shutter and print sounds allow 256 KiB and 2.5 seconds each. Other cues allow 128 KiB and 0.5 seconds each.
 
 Use separate camera IDs for local trials and distribution. Each starts at revision 1. Trial builds never advance the release revision. If an old ID was used only for test installs, leave it with those installs and choose a fresh ID for the first release. Keep the ID of a distributed or bundled camera.
 
 For each ID, an installed, distributed or bundled revision identifies one root manifest digest. If the raw manifest bytes change, keep that ID and use a revision higher than any already used for it. An uninstalled, undistributed draft may keep its revision. Recompressing the ZIP alone keeps the revision.
 
-Reimporting the same ID, revision and digest only locates the installed camera. Reject a lower revision or a different digest at the same revision. Updating an external camera requires confirmation. External packages cannot replace built-in cameras. Embedded recipes have independent identities and revisions. Changing a recipe manifest also changes the camera manifest, so apply the same revision rule to the camera. See the [camera workflow](../workflows/camera.en.md).
+Reimporting the same ID, revision and digest only locates the installed camera. Reject a lower revision or a different digest at the same revision. Updating an external camera requires confirmation. External packages cannot replace built-in cameras. Embedded recipes have independent identities and revisions. Changing a recipe manifest also changes the camera manifest, so apply the same revision rule to the camera.
+
+When upgrading the same camera, compare factory revisions by embedded recipe ID. Reject a downgrade or a changed digest at the same revision. For example, reject a camera upgrade from revision 1 to 2 if an embedded recipe stays at revision 3 but changes digest. Standalone recipe coexistence rules do not apply here. Bind confirmation to both camera digests. Replace only the retained recipe's factory snapshot and preserve even an unedited local copy. Only an explicit restore creates a new local revision from the snapshot. Before removing an entry, confirm retention as an independent copy.
+
+Reject updates or removal while a task holds the camera or an embedded recipe. Do not queue the operation. A capture with a shared recipe still holds the original camera after switching to another camera. After the last task releases it, require a new request and confirmation. See the [camera workflow](../workflows/camera.en.md).
 
 ## Declarations and interaction
 

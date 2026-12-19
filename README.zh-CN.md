@@ -4,7 +4,7 @@
 
 **用 GUGU 拍照，你可以先选一台喜欢的相机，再配上自己喜欢的成片风格。** 比如用翻盖机的按键拍照，套用胶片配方。换一台相机，也可以继续用这套配方。
 
-GUGU Hub 由 OUDE（杭州偶得网络科技有限公司）维护。面向 **GUGU iOS 1.1.0** 的示例分为三种创作任务。
+GUGU Hub 由 OUDE（杭州偶得网络科技有限公司）维护。这里有面向 **GUGU iOS 1.1.0** 的相机、配方、节点和原始素材，也提供创作工具与一致性验证套件。
 
 | 想做什么 | 从这里开始 | 可以改什么 |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ GUGU Hub 由 OUDE（杭州偶得网络科技有限公司）维护。面向 **GUG
 | 调一套配方 `.g4r` | [把 LUT 做成配方](skills/gugu-creator/workflows/recipe.md) | 采集方式、节点参数，以及取景、照片、实况照片和视频各自的处理路线 |
 | 写一个节点 `.g4n` | [用 WGSL 做双色调](nodes/duotone/README.zh-CN.md) | 一步图像处理，让其他配方也能使用这个效果 |
 
-只想试拍，去 [Releases](https://github.com/oudelabs/gugu-hub/releases) 找已发布的文件。相机选相机级别 1，节点和配方选 G4 协议级别 2。下载后可对照随附的 `SHA256SUMS.txt` 核对文件。导入后由 GUGU 负责对焦、曝光、采集、显影、色彩管理与保存。
+想直接试拍，可以先[比较四台相机并下载](cameras/README.zh-CN.md)，再到 [Releases](https://github.com/oudelabs/gugu-hub/releases) 选择 G4 协议级别 2 的节点和配方。下载后可对照随附的 `SHA256SUMS.txt` 核对文件。导入后由 GUGU 负责对焦、曝光、采集、显影、色彩管理与保存。
 
-[gugu.cam](https://gugu.cam/) · [开始试拍](#开始试拍) · [规范与工具](#规范与工具)
+[gugu.cam](https://gugu.cam/) · [选相机](cameras/README.zh-CN.md) · [开始试拍](#开始试拍) · [规范与工具](#规范与工具) · [一致性验证](conformance/README.zh-CN.md)
 
 ## 看一个成像示例
 
@@ -61,7 +61,7 @@ python3 skills/gugu-creator/scripts/camera_package.py preview ../blue-trial.g4c 
 
 | 资源 | 用途 | 示例 |
 | --- | --- | --- |
-| 相机 `.g4c` | 定义拍摄首页、操作和反馈，按需携带配方 | [四份可复建示例](skills/gugu-creator/workflows/camera-starter.md) |
+| 相机 `.g4c` | 定义拍摄首页、操作和反馈，按需携带配方 | [选机与下载](cameras/README.zh-CN.md) · [复建与摘要](skills/gugu-creator/workflows/camera-starter.md) |
 | 节点 `.g4n` | 定义一步画面处理，例如调色、加光晕或应用妆容 | [智能拼图](nodes/collage/README.zh-CN.md)、[Duotone 双色调](nodes/duotone/README.zh-CN.md)、[Spektranode 胶片模拟](nodes/spektranode/README.zh-CN.md)、[Pixelate 像素化](nodes/pixelate/README.zh-CN.md)、[Emboss 浮雕](nodes/emboss/README.zh-CN.md)、[CRT 老屏幕](nodes/crt/README.zh-CN.md)、[Riso 孔版印刷](nodes/riso/README.zh-CN.md) |
 | 配方 `.g4r` | 组合节点、参数和材料，设定各拍摄用途的路线 | [Spektranode 胶片配方](recipes/spektranode/README.zh-CN.md)组合了内置自动曝光和开源胶片节点，可在 App 中切换 8 款胶卷。 |
 | 原始素材组 `.g4o` | 保存处理前的真实采集输入，供调校与复现 | [Autumn Ginkgo](originals/autumn-ginkgo/README.zh-CN.md)包含 `linear-raw`、`raw`、`log`、`system` 四类输入。 |
@@ -94,7 +94,11 @@ python3 skills/gugu-creator/scripts/g4_check.py --release duotone.g4n
 python3 skills/gugu-creator/scripts/serve_import_qr.py path/to/recipe.g4r --qr import.png --port 0
 ```
 
-校验报告包含 `digest`、`warnings` 和 `notChecked`。画质、性能和四种用途的实际交付请在手机上验证。 [质量复核清单](skills/gugu-creator/workflows/review.md)
+校验报告包含 `digest`、`warnings` 和 `notChecked`。要复现同一次检查，请用 `python3 skills/gugu-creator/scripts/g4_check.py --identity` 核对 Creator 的发行清单、检查器和规则摘要。画质、性能和四种用途的实际交付请在手机上验证。 [质量复核清单](skills/gugu-creator/workflows/review.md)
+
+### 验证读取器与 GPU 后端
+
+开发者可以按[一致性验证指南](conformance/README.zh-CN.md)选择套件，用来[比对四种包的读取结果](conformance/formats/README.zh-CN.md)，或[检查 WGSL 编译诊断与成像结果](conformance/wgsl/README.zh-CN.md)。检查自己的作品直接用上面的 Creator 工具即可。
 
 ## 分发与参与
 

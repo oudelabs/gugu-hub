@@ -33,7 +33,11 @@ iOS 支持导入完整 WGSL 源码包。面向 Android 交付时，先核对目�
 python3 scripts/preview_g4.py /path/to/package --image test.jpg
 ```
 
-使用支持 WebGPU 的浏览器，在同一张图上查看编译报错、调参和对比原图。目录模式下保存源码可热重载。点 **Copy parameters** 复制参数，保存为 `params.json`。用到叠加图时选 **Export parameters and overlays**，以便制包时复用材料。预览能代表当前效果时，用 **Node cover** 下载 640×480 的 `cover.jpg` 并放进草稿的 `media/`，或用 **Recipe cover** 下载 1280×960 的 `recipe-cover.jpg`。依赖手机运行输入、运动状态或完整配方的效果到 GUGU 中核对。
+使用支持 WebGPU 的浏览器，在同一张图上查看编译报错、调参和对比原图。目录模式下保存源码可热重载。预览和制包都拒绝 WGSL `override` 常量。照片使用原始 3D LUT，取景和视频把大于 33³ 的表按[四面体插值](../references/node-interface.md#3d-lut)重采样到 33³。
+
+单帧预览运行 `prepare`，对 `advance` 和照片 WASM 分析的输出填零。因此 `advance` 控制的材料索引取 0，控制的 `repeat` 也取 0，跳过该步骤。后续实际执行的步骤若读取本帧未写入的 `temp`，预览会报出步骤和资源名。请在 GUGU 中核对真实输入、动态状态和完整配方。
+
+点 **Copy parameters** 复制参数，保存为 `params.json`。选了静态叠加图时，用 **Export parameters and overlays** 导出参数与图片。需要视频或 Live Photo 的材料槽保持未选，导入后在 GUGU 中选择。预览能代表当前效果时，用 **Node cover** 下载 640×480 的 `cover.jpg` 并放进草稿的 `media/`，或用 **Recipe cover** 下载 1280×960 的 `recipe-cover.jpg`。
 
 无图像计划的节点保留输入画面。姿势引导挂在取景路线的 `assist` 上，在目标 App 核验入口、停用和成片隔离。事件外放与成片音轨也在 App 核验。
 

@@ -8,12 +8,16 @@ on:
     types: [opened, reopened, synchronize, edited]
   push:
     branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   audit:
+    if: github.event_name == 'pull_request_target' || github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,3 +45,33 @@ jobs:
                   raise SystemExit(f"Invalid recipe type in {p}")
               print("OK:", p)
           PY
+
+  conformance:
+    if: >-
+      (github.event_name == 'release' && github.event.release.tag_name == 'g4-conformance-1.1.0-1') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify published archives before extracting any files
+        run: |
+          base=https://github.com/oudelabs/gugu-hub/releases/download/g4-conformance-1.1.0-1
+          for file in SHA256SUMS.txt g4-conformance-1.1.0-1.zip g4-wgsl-1.1.0-1.zip; do
+            curl --proto '=https' --fail --location --retry 4 --retry-all-errors -o "$file" "$base/$file"
+          done
+          echo 'fb98e7e936e8d92e91b48219a9c42fb5abff7309b4c5c498016180ccb86d0497  SHA256SUMS.txt' | shasum -a 256 -c -
+          shasum -a 256 -c SHA256SUMS.txt
+          unzip -q g4-conformance-1.1.0-1.zip
+          unzip -q g4-wgsl-1.1.0-1.zip
+      - name: Verify the reader corpus and all four formats with the bundled Creator
+        working-directory: g4-conformance
+        run: |
+          python3 run.py check
+          python3 gugu-creator/scripts/g4_check.py --identity
+          python3 run.py verify --report creator.json
+      - name: Verify the WGSL corpus and scalar references without a GPU
+        working-directory: g4-wgsl-conformance
+        run: python3 run.py check

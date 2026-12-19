@@ -384,13 +384,22 @@ def serve(parser, args, scheme="gugu"):
         if camera and args.package.stat().st_size > 528 << 20:
             parser.error("Camera exceeds size limit")
         shutil.copyfile(args.package, served)
-        if camera:
-            folder = Path(__file__).resolve().parent
-            if not (folder / "camera_package.py").is_file():
-                folder = folder.parent / "skills/gugu-creator/scripts"
-            sys.path.insert(0, str(folder))
-            from camera_package import verify
-            verify(served, Path(directory))
+        if camera or served.suffix == ".g4r":
+            try:
+                if camera:
+                    folder = Path(__file__).resolve().parent
+                    if not (folder / "camera_package.py").is_file():
+                        folder = folder.parent / "skills/gugu-creator/scripts"
+                    sys.path.insert(0, str(folder))
+                    from camera_package import verify
+                    report, _, _ = verify(served, Path(directory))
+                else:
+                    from g4_check import check_package
+                    report = check_package(served)
+                from g4_check import require_shareable_materials
+                require_shareable_materials(report)
+            except (ValueError, OSError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
+                parser.error(str(error))
         try:
             with zipfile.ZipFile(served) as archive:
                 info = archive.getinfo("manifest.json")

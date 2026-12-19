@@ -4,7 +4,9 @@ English · [简体中文](CONTRIBUTING.zh-CN.md)
 
 Contribute an open-source node or recipe, an original media group you can publicly distribute, or an improvement to an existing example.
 
-**Sharing cameras.** Follow the [camera workflow](skills/gugu-creator/workflows/camera.en.md) to build and distribute your own `.g4c`. Check rights to artwork, audio, covers and bundled recipes, then verify import, controls and saving on a phone. The four example cameras ship with GUGU Creator. Suggest improvements in an issue or proposal PR. We currently accept no separate submissions of third-party camera packages.
+**Sharing cameras.** Follow the [camera workflow](skills/gugu-creator/workflows/camera.en.md) to build and distribute your own `.g4c`. Check rights to artwork, audio, covers and bundled recipes, then verify import, controls and saving on a phone. The [camera guide](cameras/README.md) links to the four sources in GUGU Creator. Update both languages together and reference the existing source, cover and release. Suggest improvements in an issue or proposal PR. We currently accept no separate submissions of third-party camera packages.
+
+**Testing an implementation.** Use the [conformance guide](conformance/README.md) to select a suite and report a discrepancy. The guides in `conformance/` link to versioned releases. Keep test packages out of contributions and Creator installations.
 
 ## Get started
 
@@ -31,7 +33,7 @@ Git holds source and small assets, with a limit of 1 MiB per file. Binary files 
 
 ## Check locally
 
-Run the repository audit from the root and check finished packages with `--release`. Creator uses the [bundled rules](skills/gugu-creator/references/builtin-validation.json) to check G4 levels, instance parameters, material paths and conversion bindings offline for every built-in node in the specified GUGU iOS version. Release checks stop if the exact version of a referenced node is missing. Verify availability in the target app. Include node IDs, versions, warnings and unchecked items in your PR. Maintainers recheck with the matching private catalog. Publication requires zero warnings.
+Run the repository audit from the root and check finished packages with `--release`. Creator uses the [bundled rules](skills/gugu-creator/references/builtin-validation.json) to check G4 levels, instance parameters, material paths, audio counts and conversion bindings offline for every built-in node in the specified GUGU iOS version. Release checks stop if the exact version of a referenced node is missing. Verify availability in the target app. Include node IDs, versions, warnings and unchecked items in your PR. Maintainers recheck with the matching private catalog. Publication requires zero warnings.
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .
@@ -39,6 +41,7 @@ python3 skills/gugu-creator/scripts/g4_check.py --release path/to/node.g4n
 ```
 
 - **Licenses.** State the license you chose for your work. Keep third-party license texts, required `NOTICE` files, and attribution. Obtain consent for any identifiable person in media, and obtain a guardian's consent for minors. [License table](LICENSE.md)
+- **Recipe materials.** Check `materialIssues` for standalone and bundled recipes. Remove unused files and sensitive photo metadata from the copy you share, then review what the images show. Include the output of `g4_check.py --identity` when reporting issues. Keep private originals off the issue tracker.
 - **Covers and privacy.** Keep covers at or below 512 KiB. Remove EXIF, XMP, IPTC, non-empty comments, APP11/C2PA, MPF, embedded thumbnails, and trailing data. You may retain the ICC profile. Use `exiftool` to check original media for location or other sensitive metadata. Remove any staged Python bytecode, private media, logs, secrets, and local paths from the contribution. [Cover rules](skills/gugu-creator/references/g4.en.md#covers-and-samples) · [Original media review](skills/gugu-creator/references/original-guide.en.md#acceptance)
 - **On-device tests.** Before a node or recipe is accepted, the final candidate must pass the required checks for viewfinder, photo, Live Photo, and video on a phone. [Review checklist](skills/gugu-creator/workflows/review.en.md)
 

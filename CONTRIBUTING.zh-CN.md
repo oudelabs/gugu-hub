@@ -4,7 +4,9 @@
 
 GUGU Hub 欢迎通过 PR 投稿开源节点、配方和可公开分发的原始素材组，也欢迎改进已有作品。
 
-**分享相机。** 你可以按[相机制作流程](skills/gugu-creator/workflows/camera.md)制作并自行分发 `.g4c`。发布前核对机身素材、声音、封面和自带配方的授权，在手机上检查导入、操作和保存。仓库中的四台相机随 GUGU Creator 维护。改进示例可提 Issue 或建议 PR，暂不单独收录第三方相机包。
+**分享相机。** 你可以按[相机制作流程](skills/gugu-creator/workflows/camera.md)制作并自行分发 `.g4c`。发布前核对机身素材、声音、封面和自带配方的授权，在手机上检查导入、操作和保存。[相机目录](cameras/README.zh-CN.md)链接到 GUGU Creator 中的四份源码。改介绍时请同步中英文，直接引用原有源码、封面和发布包。改进示例可提 Issue 或建议 PR，暂不单独收录第三方相机包。
+
+**验证实现。** 按[一致性验证指南](conformance/README.zh-CN.md)选择套件和反馈差异。`conformance/` 只收录指南，套件按版次单独发布。请勿把测试包放进投稿作品或 Creator 安装目录。
 
 ## 从哪里开始
 
@@ -31,7 +33,7 @@ Git 中放源码和小素材，单文件上限 1 MiB，二进制限无 EXIF 封�
 
 ## 本地检查
 
-在仓库根目录运行审计，对成品包执行 `--release`。Creator 按[随附规则](skills/gugu-creator/references/builtin-validation.json)标明的 GUGU iOS 版本，离线核对该版全部内置节点的协议级别、实例参数、材料路径和转换接线。引用的精确版本缺少声明时，发布检查会停止。请在目标 App 确认实际可用性，投稿时列出节点 ID、版本、警告与未验项。维护者会用匹配的内部目录复核。所有包均须零警告才能发布。
+在仓库根目录运行审计，对成品包执行 `--release`。Creator 按[随附规则](skills/gugu-creator/references/builtin-validation.json)标明的 GUGU iOS 版本，离线核对该版全部内置节点的协议级别、实例参数、材料路径、音轨数量和转换接线。引用的精确版本缺少声明时，发布检查会停止。请在目标 App 确认实际可用性，投稿时列出节点 ID、版本、警告与未验项。维护者会用匹配的内部目录复核。所有包均须零警告才能发布。
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .
@@ -39,6 +41,7 @@ python3 skills/gugu-creator/scripts/g4_check.py --release path/to/node.g4n
 ```
 
 - **许可**。声明作者选择的许可，保留第三方素材的许可全文、所需 `NOTICE` 和署名。含可识别人物的影像须取得本人同意，未成年人须取得监护人同意。 [许可表](LICENSE.zh-CN.md)
+- **配方材料**。独立配方和相机自带配方都要核对 `materialIssues`。在分享副本中移除未引用的文件，清除照片里的敏感元数据，并人工确认画面隐私。报告问题时可附 `g4_check.py --identity` 的结果，无需提供私人原件。
 - **封面与隐私**。封面上限 512 KiB。去掉 EXIF、XMP、IPTC、非空注释、APP11/C2PA、MPF、内嵌缩略图和尾载，可保留 ICC 配置。原始素材组还须用 `exiftool` 核对定位及隐私字段。提交前移出已暂存的 Python 字节码、私人影像、日志、密钥和本机路径。 [封面规则](skills/gugu-creator/references/g4.md#封面与样张) · [原始素材验收](skills/gugu-creator/references/original-guide.md#验收)
 - **真机试拍**。节点和配方正式收录前，最终候选须在手机上通过取景、照片、Live Photo 和视频的必需检查。 [质量复核清单](skills/gugu-creator/workflows/review.md)
 

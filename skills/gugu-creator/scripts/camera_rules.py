@@ -308,6 +308,7 @@ class Declarations:
     capture: set = field(default_factory=set)
     flags: set = field(default_factory=set)
     references: dict = field(default_factory=dict)
+    inactive_focus_controls: set = field(default_factory=set)
 
     def record(self, layer, at, interactive, visible_action):
         for key in ("showWhen", "hideWhen"):
@@ -315,7 +316,13 @@ class Declarations:
                 self.references.setdefault(layer[key], f"{at}.{key}")
         if layer.get("preview") == "capture":
             self.capture.add("capturePreview")
+        if layer.get("repeat") == "timers" or layer.get("action") == "timer":
+            self.capture.add("timer")
+        if any(layer.get(key) in ("flash", "torch") for key in ("action", "longPress", "doubleTap")):
+            self.capture.add("light")
         if not interactive:
+            if layer.keys() & {"action", "drag", "hold", "longPress", "doubleTap", "slide"}:
+                self.inactive_focus_controls.add(layer["id"])
             return
         if layer.get("type") == "finder":
             self.actions.update(("finder", "focus"))
@@ -325,10 +332,6 @@ class Declarations:
             self.capture.add(layer["action"])
         if layer.get("hold") == "record":
             self.capture.add("record")
-        if any(layer.get(key) in ("flash", "torch") for key in ("action", "longPress", "doubleTap")):
-            self.capture.add("light")
-        if layer.get("repeat") == "timers" or layer.get("action") == "timer":
-            self.capture.add("timer")
         if layer.get("repeat") == "modes":
             self.mode_limit = max(self.mode_limit, layer.get("limit", 3))
         for key in ("action", "longPress", "doubleTap"):

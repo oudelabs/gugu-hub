@@ -4,7 +4,7 @@
 """Validate the contents, manifest, and file identities of G4 node, recipe, and original media packages.
 
 Applies the static rules for the G4 package format, node runtime, recipes, and original media.
-This check does not compile node programs, execute them, or decode images.
+This check decodes bundled 3D LUTs. It does not compile or execute node programs.
 
 The app reserves the ai.oude.node. prefix for built-in nodes and rejects external nodes with these IDs.
 Recipes reference built-in nodes by ID and version. The app checks their availability at import.
@@ -179,10 +179,10 @@ def abi_layout_sha256(abi):
 # WASM modules
 
 
-def leb(data, offset):
+def leb(data, offset, end):
     value = shift = 0
     while True:
-        require(offset < len(data) and shift < 35, "Invalid WASM integer encoding")
+        require(offset < end and shift < 35 and (shift < 28 or data[offset] <= 15), "Invalid WASM integer encoding")
         byte = data[offset]
         offset += 1
         value |= (byte & 0x7f) << shift
@@ -195,31 +195,39 @@ def wasm_sections(data, where):
     """Read import count, start presence, exports, and the exported memory limit without validating instructions."""
     require(data[:8] == b"\x00asm\x01\x00\x00\x00", where + " is not a WebAssembly version 1 module")
     offset, imports, start, exports, memories = 8, 0, False, {}, []
+    seen = set()
     while offset < len(data):
         section = data[offset]
-        size, offset = leb(data, offset + 1)
+        size, offset = leb(data, offset + 1, len(data))
         end = offset + size
         require(end <= len(data), where + " section extends beyond the module")
+        if section in (2, 5, 7, 8):
+            require(section not in seen, where + " duplicate WASM section")
+            seen.add(section)
         if section == 2:
-            imports, _ = leb(data, offset)
+            imports, cursor = leb(data, offset, end)
+            require(imports or cursor == end, where + " invalid WASM import section size")
         elif section == 5:
-            count, cursor = leb(data, offset)
-            for _ in range(count):
-                flags, cursor = leb(data, cursor)
-                minimum, cursor = leb(data, cursor)
-                maximum = None
-                if flags & 1:
-                    maximum, cursor = leb(data, cursor)
-                memories.append((flags, minimum, maximum))
+            count, cursor = leb(data, offset, end)
+            require(count == 1, where + " must declare one linear memory")
+            flags, cursor = leb(data, cursor, end)
+            minimum, cursor = leb(data, cursor, end)
+            maximum, cursor = leb(data, cursor, end)
+            require(flags == 1 and cursor == end and minimum <= maximum <= 1024,
+                    where + " requires unshared 32-bit memory with a maximum of at most 1024 pages")
+            memories.append((flags, minimum, maximum))
         elif section == 7:
-            count, cursor = leb(data, offset)
+            count, cursor = leb(data, offset, end)
             for _ in range(count):
-                length, cursor = leb(data, cursor)
+                length, cursor = leb(data, cursor, end)
+                require(cursor + length < end, where + " truncated WASM export")
                 name = data[cursor:cursor + length].decode("utf-8")
+                require(name not in exports, where + " duplicate WASM export")
                 cursor += length
                 kind = data[cursor]
-                index, cursor = leb(data, cursor + 1)
+                index, cursor = leb(data, cursor + 1, end)
                 exports[name] = (kind, index)
+            require(cursor == end, where + " invalid WASM export section size")
         elif section == 8:
             start = True
         offset = end
@@ -232,9 +240,6 @@ def check_wasm(data, required, where):
     require(not start, where + " must have no start function")
     memory = exports.get("memory")
     require(memory is not None and memory[0] == 2 and memory[1] < len(memories), where + " must export memory")
-    flags, _, maximum = memories[memory[1]]
-    require(flags == 1 and maximum is not None and maximum <= 1024,
-            where + " must declare a memory maximum of at most 1024 pages and use neither shared memory nor memory64")
     missing = sorted(name for name in required if exports.get(name, (None,))[0] != 0)
     require(not missing, where + " is missing exports: " + ", ".join(missing))
 
@@ -249,19 +254,44 @@ OFFICIAL_NODES = "official-nodes.json"
 BUILTIN_RULES = "builtin-validation.json"
 
 
+def catalog_path(path=None):
+    if path is not None:
+        return Path(path)
+    here = Path(__file__).resolve().parent
+    if here.name == "scripts":
+        return here.parent / "references" / BUILTIN_RULES
+    return here.parent / "schemas" / OFFICIAL_NODES
+
+
+def creator_identity(official_nodes=None):
+    """Identify the distribution separately from the checker and rules actually in use."""
+    checker = Path(__file__).resolve()
+    identity = {"checkerSHA256": sha(checker.read_bytes())}
+    manifest = checker.parent.parent / "references/source-manifest.json"
+    if checker.parent.name == "scripts" and manifest.is_file():
+        identity["releaseSHA256"] = sha(manifest.read_bytes())
+    rules = catalog_path(official_nodes)
+    if rules.is_file():
+        data = rules.read_bytes()
+        identity["rulesSHA256"] = sha(data)
+        document = read_json(data, rules.name)
+        if isinstance(document, dict) and document.get("format") == "gugu-builtin-validation":
+            identity["iosVersion"] = document.get("iosVersion")
+    return identity
+
+
 def official_node_catalog(path=None):
     """Load a supplied catalog, the bundled validation rules or the authoring catalog."""
-    if path is None:
-        here = Path(__file__).resolve().parent.parent
-        if Path(__file__).resolve().parent.name == "scripts":
-            path = here / "references" / BUILTIN_RULES
-            require(path.is_file(), f"Missing {BUILTIN_RULES}. Reinstall the complete GUGU Creator skill")
-        else:
-            path = here / "schemas" / OFFICIAL_NODES
-            if not path.is_file():
-                return None
-    path = Path(path)
-    document = read_json(path.read_bytes(), path.name)
+    default = path is None
+    path = catalog_path(path)
+    if default and not path.is_file():
+        require(path.name != BUILTIN_RULES, f"Missing {BUILTIN_RULES}. Reinstall the complete GUGU Creator skill")
+        return None
+    return parse_node_catalog(path.read_bytes(), path)
+
+
+def parse_node_catalog(data, path):
+    document = read_json(data, path.name)
     require(isinstance(document, dict), path.name + " must be an object")
     public = document.get("format") == "gugu-builtin-validation"
     if public:
@@ -283,7 +313,8 @@ def official_node_catalog(path=None):
                     f"{path.name} has an invalid version entry for {item['id']}")
             if public:
                 object_fields(entry, {"version", "g4Level", "kind", "instanceParameters", "nodeMaterials"},
-                              {"videoGeometry", "mediaControls", "overlayItemCount", "conversion"}, path.name)
+                              {"videoGeometry", "mediaControls", "overlayItemCount", "audioEntryCount", "conversion"},
+                              path.name)
                 entry["levelSource"] = "GUGU iOS " + document["iosVersion"]
             else:
                 require(isinstance(entry.get("package"), str) and SHA256.fullmatch(entry["package"]),
@@ -299,15 +330,27 @@ def official_node_catalog(path=None):
                 count = entry["overlayItemCount"]
                 require(type(count) is int and 1 <= count <= 64 and entry.get("kind") == "assist",
                         f"{path.name} has an invalid overlay item count")
+            if "audioEntryCount" in entry:
+                count = entry["audioEntryCount"]
+                require(is_int(count) and 0 <= count <= AUDIO_MAX_ENTRIES
+                        and entry.get("kind") in ("processing", "assist") and "conversion" not in entry,
+                        f"{path.name} has an invalid audio entry count")
             if "captureAssist" in entry:
                 require(entry["captureAssist"] == "poseGuide" and "conversion" not in entry,
                         f"{path.name} has an invalid capture assistance declaration")
             if "conversion" in entry:
-                conversion_sources({"g4Level": 2, "conversion": entry["conversion"]}, path.name)
+                for outputs in conversion_sources(entry, path.name).values():
+                    for output in outputs.values():
+                        require(isinstance(output, dict), f"{path.name} has an invalid conversion output")
+                        if "audioTrackCount" in output:
+                            count = output["audioTrackCount"]
+                            require(is_int(count) and 0 <= count <= AUDIO_MAX_ENTRIES and "audioTracks" not in output,
+                                    f"{path.name} has an invalid conversion audio track count")
             if "instanceParameters" in entry:
                 specs = entry["instanceParameters"]
                 require(isinstance(specs, dict) and all(NAME.fullmatch(k) and isinstance(v, dict)
-                        and v.get("type") in CONTROLS for k, v in specs.items())
+                        and v.get("type") in CONTROLS and v.get("quickSetting", False) is False
+                        for k, v in specs.items())
                         and controls.keys() <= specs.keys(), f"{path.name} has invalid instance parameters")
                 materials = entry.get("nodeMaterials")
                 require(isinstance(materials, list) and all(isinstance(p, str) and p.startswith("materials/")
@@ -373,6 +416,14 @@ def directory_record(data):
     disk, directory_disk, disk_entries, entries, directory_bytes, directory_offset = values
     require(disk == directory_disk == 0 and disk_entries == entries, "G4 does not support multi-disk ZIP archives")
     require(directory_offset + directory_bytes == directory_end, "ZIP central directory offset or size does not match")
+    # Bound the actual central directory before ZipFile allocates objects for every entry.
+    require(0 < entries <= MAX_ENTRIES, f"Expected 1 to {MAX_ENTRIES} ZIP entries")
+    offset = directory_offset
+    for _ in range(entries):
+        require(offset + 46 <= directory_end and data[offset:offset + 4] == b"PK\x01\x02",
+                "Invalid ZIP central directory")
+        offset += 46 + sum(struct.unpack_from("<HHH", data, offset + 28))
+    require(offset == directory_end, "ZIP central directory count or size does not match")
     return entries, directory_offset
 
 
@@ -667,7 +718,7 @@ PLACEHOLDER_COVER_HASHES = {
 }
 WGSL_INT_LITERAL_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|[1-9][0-9]*)[ui]?$")
 WGSL_DECL_NAME_RE = re.compile(
-    r"\b(?:fn|struct|alias|const|override)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+    r"\b(?:fn|struct|alias|const)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
     r"|\bvar(?:\s*<[^>]+>)?\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 WGSL_OUT_TEX_RE = re.compile(
@@ -678,6 +729,8 @@ WGSL_OUT_TEX_RE = re.compile(
 
 def check_wgsl_extensions(clean, where):
     """Check before constant folding. A user-defined function can shadow a built-in."""
+    require(not re.search(r"\boverride\s+", clean),
+            f"{where} G4 Level 2 does not allow WGSL override constants")
     directive = re.search(r"\b(enable|requires)\s+", clean)
     if directive:
         raise Invalid(f"{where} G4 Level 2 does not allow WGSL {directive[1]} directives")
@@ -687,8 +740,14 @@ def check_wgsl_extensions(clean, where):
                     f"{where} G4 Level 2 does not allow the WGSL extension function {name}")
 
 
+def check_wgsl_entry(entry, where):
+    require(isinstance(entry, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", entry)
+            and not entry.startswith(("G4", "g4_")), where + " entry is invalid or starts with G4 or g4_")
+
+
 def check_wgsl_source(source_bytes, entry, expected_format, dispatch_modes, where):
-    """Run lightweight WGSL structure checks without invoking a compiler."""
+    """Check WGSL structure and return the declared workgroup size without invoking a compiler."""
+    check_wgsl_entry(entry, where)
     try:
         text = source_bytes.decode("utf-8")
     except UnicodeDecodeError:
@@ -730,6 +789,7 @@ def check_wgsl_source(source_bytes, entry, expected_format, dispatch_modes, wher
             for fmt in out_matches:
                 require(fmt == expected_format,
                         f"{where} @group(0) @binding(2) declares {fmt}, but the manifest step requires {expected_format}")
+    return x, y, z
 
 
 def check_cover(files, where, dimensions, warnings):
@@ -1157,6 +1217,15 @@ def check_material_list_selection(selected, count, nullable, where):
                 where + f".selected must be a zero-based index into items (0…{count - 1})")
 
 
+def effective_control_type(parameter):
+    """Resolve a validated control without changing the declaration carried by the package."""
+    control = parameter.get("control")
+    if control is None:
+        return None
+    kind = control["type"]
+    return kind if kind in KNOWN_CONTROLS else CONTROLS[parameter["type"]]
+
+
 def check_material_list_default(parameter, where):
     """Validate a node material list default. Return the node material paths and item title keys."""
     spec = parameter["list"]
@@ -1166,7 +1235,7 @@ def check_material_list_default(parameter, where):
     require(is_int(limit) and MATERIAL_LIST_MIN <= limit <= MATERIAL_LIST_MAX,
             where + f".list.max must be an integer from {MATERIAL_LIST_MIN} to {MATERIAL_LIST_MAX}")
     timeline = is_audio_timeline(parameter)
-    require(parameter.get("control", {}).get("type") == "file",
+    require(effective_control_type(parameter) == "file",
             where + " material list requires a file control")
     if timeline:
         require(limit <= AUDIO_TIMELINE_MAX and "selected" not in parameter["default"],
@@ -1251,8 +1320,9 @@ def check_material_list_value(parameter, value, where, materials):
                         place + ".package must be recipe or node with a path")
                 materials(reference["package"], reference["path"], place)
             identity = (reference["package"], reference["path"])
-        # 音轨时间线的同一文件可以出现在多项中，各项按序号区分。
-        require(timed or timeline or identity not in seen, place + " repeats another entry in the list")
+        # All timing fields are optional. Without a declaration, an unselected audio list may be a timeline.
+        possible_timeline = parameter is None and "selected" not in value and is_audio_file_reference(reference)
+        require(timeline or possible_timeline or identity not in seen, place + " repeats another entry in the list")
         seen.add(identity)
         references.append(reference)
     if parameter is not None:
@@ -1392,7 +1462,7 @@ def check_material_sources(parameter, where):
         require("included" not in parameter, where + ".included requires sources including node")
         return
     sources = parameter["sources"]
-    require(isinstance(parameter.get("control"), dict) and parameter["control"].get("type") == "file"
+    require(effective_control_type(parameter) == "file"
             and isinstance(sources, list) and sources
             and all(isinstance(source, str) and source in ("node", "files", "photos", "frame") for source in sources)
             and len(sources) == len(set(sources)), where + ".sources requires a file control and distinct valid sources")
@@ -1486,7 +1556,7 @@ def check_material_value(parameter, value, where, materials=None):
             where + " image must come from an allowed source")
     check_material_path(parameter, value["path"], where)
     png = is_png_lut and value["path"].endswith(".png")
-    require(("layout" in value) == png and (not png or value["layout"] in LUT_LAYOUTS),
+    require(("layout" in value) == png and (not png or isinstance(value["layout"], str) and value["layout"] in LUT_LAYOUTS),
             where + " layout is required for PNG LUTs and forbidden for other materials")
     materials(value["package"], value["path"], where)
 
@@ -1550,7 +1620,6 @@ def check_parameter(parameter, where, names):
         accept = parameter["accept"]
         require(isinstance(accept, list) and accept and set(accept) <= MATERIALS[parameter["kind"]]
                 and len(set(accept)) == len(accept), where + " accept does not match the material kind")
-        check_material_sources(parameter, where)
         if "media" in parameter:
             media = parameter["media"]
             require(media in ("image", "motionPhoto", "video") and kind == "material" and parameter.get("kind") == "image"
@@ -1575,6 +1644,11 @@ def check_parameter(parameter, where, names):
             optional.add("gradient")
         object_fields(control, {"type", "title"} | extra, {"description", "group", "visibleWhen"} | optional,
                       where + ".control")
+        declared = control["type"]
+        require(isinstance(declared, str) and declared.strip(), where + ".control.type must be a nonempty string")
+        allowed = {CONTROLS[kind]} | EXTRA_CONTROLS.get(kind, set())
+        require(declared not in KNOWN_CONTROLS or declared in allowed,
+                f"{where} cannot use control {declared} with type {kind}")
         if "presets" in control:
             presets = control["presets"]
             require(isinstance(presets, list) and presets
@@ -1589,6 +1663,8 @@ def check_parameter(parameter, where, names):
                     where + " unselectedPhoto requires a photo control that supports no selection and two localization keys")
         require("group" not in control or (isinstance(control["group"], str) and control["group"]),
                 where + ".control.group must be a localization key")
+    if kind == "material":
+        check_material_sources(parameter, where)
     if material_list(parameter) is not None:
         paths, _titles = check_material_list_default(parameter, where)
         return paths
@@ -1694,7 +1770,7 @@ def check_collage_control(parameter, parameters, where):
             slot_refs.append(source_id)
         require(off is not None and off["type"] == "point"
                 and all(0 <= coord <= 1 for coord in off["default"])
-                and off.get("control", {}).get("type") not in {"layout", "crop"}
+                and effective_control_type(off) not in {"layout", "crop"}
                 and (index == 0 or off.get("control", {}).get("type") != "collage"),
                 f"{place} offset must reference a point parameter with default in 0…1 without nested layout/crop/collage control")
         require(zm is not None and zm["type"] == "number" and zm["min"] >= 1 and zm["max"] >= zm["min"]
@@ -1711,7 +1787,7 @@ def check_collage_control(parameter, parameters, where):
         aspect_id = collage["aspect"]
         chooser = parameters.get(aspect_id) if isinstance(aspect_id, str) else None
         require(chooser is not None and chooser["type"] == "choice" and "control" in chooser
-                and chooser["control"].get("type") == "picker" and "visibleWhen" not in chooser["control"],
+                and effective_control_type(chooser) == "picker" and "visibleWhen" not in chooser["control"],
                 where + " aspect must reference an unconditionally visible choice parameter with a picker")
         aspects = collage["aspects"]
         require(isinstance(aspects, dict) and set(aspects) == {option["value"] for option in chooser["options"]}
@@ -1796,7 +1872,7 @@ def check_collage_control(parameter, parameters, where):
         for ref_id in extra_settings:
             item = parameters.get(ref_id)
             require(item is not None and "control" in item
-                    and item["control"].get("type") not in {"layout", "crop", "collage"},
+                    and effective_control_type(item) not in {"layout", "crop", "collage"},
                     f"{where} settings entry {ref_id} must reference a visible parameter without layout/crop/collage control")
             style_refs.append(ref_id)
 
@@ -1872,6 +1948,228 @@ def check_static_png_chunks(data, label):
             label + " incomplete PNG")
 
 
+# PNG decoder from preview_g4.py, used under the following license.
+# Copyright (c) 2026 杭州偶得网络科技有限公司
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in
+# all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+# THE SOFTWARE.
+def decode_png_raw(data: bytes, *, forbid_transparency_chunk: bool = False) -> dict:
+    """Decode static 8/16-bit gray, RGB, and RGBA PNG losslessly for numericImage and PNG LUT materials."""
+    if len(data) < 33 or len(data) > LIMITS["node"] or data[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR":
+        raise ValueError("Not a valid PNG file")
+    check_static_png_chunks(data, "Material")
+    pos = 8
+    width = height = bit_depth = color_type = interlace = None
+    compressed = bytearray()
+    ended = False
+    while pos + 8 <= len(data):
+        length = struct.unpack_from(">I", data, pos)[0]
+        if pos + 12 + length > len(data):
+            raise ValueError("Invalid PNG chunk length or truncated file")
+        ctype = data[pos + 4:pos + 8]
+        body = memoryview(data)[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            if width is not None or length != 13:
+                raise ValueError("Invalid PNG IHDR length")
+            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", body)
+            if not 1 <= width <= 16384 or not 1 <= height <= 16384:
+                raise ValueError("PNG dimensions must be 1…16384 pixels per edge")
+            if comp != 0 or filt != 0 or interlace not in (0, 1):
+                raise ValueError("Unsupported PNG interlacing or compression")
+            max_pixels = 65 ** 3 if forbid_transparency_chunk else 50_000_000
+            if width * height > max_pixels:
+                raise ValueError(f"PNG exceeds the {max_pixels}-pixel limit")
+        elif ctype == b"tRNS" and forbid_transparency_chunk:
+            raise ValueError("PNG 3D LUTs must not contain a tRNS transparency key")
+        elif ctype == b"IDAT":
+            compressed.extend(body)
+        elif ctype == b"IEND":
+            ended = length == 0 and pos == len(data)
+            break
+    if not ended or not compressed or color_type not in (0, 2, 4, 6) or bit_depth not in (8, 16):
+        raise ValueError(f"Unsupported PNG format (bit_depth={bit_depth}, color_type={color_type})")
+    channels = {0: 1, 2: 3, 4: 2, 6: 4}[color_type]
+    bpp = channels * (bit_depth // 8)
+    stride = width * bpp
+    # Adam7 rows have independent filters in each pass. Empty passes have no filter bytes.
+    passes = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+              (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)) if interlace else ((0, 0, 1, 1),)
+    regions = [(range(x, width, dx), range(y, height, dy)) for x, y, dx, dy in passes if x < width and y < height]
+    expected = sum(len(rows) * (1 + bpp * len(cols)) for cols, rows in regions)
+    decoder = zlib.decompressobj()
+    raw = decoder.decompress(compressed, expected + 1)
+    if len(raw) != expected or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+        raise ValueError("Decompressed PNG data does not match the declared dimensions")
+    del compressed
+    out = bytearray(height * stride)
+
+    def paeth(a: int, b: int, c: int) -> int:
+        p = a + b - c
+        pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+        if pa <= pb and pa <= pc:
+            return a
+        return b if pb <= pc else c
+
+    def unfilter(ftype, row, prev):
+        if ftype == 1:
+            for i in range(bpp, len(row)):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(len(row)):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(len(row)):
+                a = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((a + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(len(row)):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + paeth(a, b, c)) & 0xFF
+        elif ftype != 0:
+            raise ValueError(f"Unrecognized PNG filter type: {ftype}")
+
+    pos = 0
+    for cols, rows in regions:
+        row_bytes = len(cols) * bpp
+        prev = bytearray(row_bytes)
+        for y in rows:
+            row = bytearray(raw[pos + 1:pos + 1 + row_bytes])
+            unfilter(raw[pos], row, prev)
+            pos += row_bytes + 1
+            if cols.step == 1:
+                out[y * stride:(y + 1) * stride] = row
+            else:
+                for i, x in enumerate(cols):
+                    dest = y * stride + x * bpp
+                    out[dest:dest + bpp] = row[i * bpp:(i + 1) * bpp]
+            prev = row
+    return {
+        "width": width,
+        "height": height,
+        "bitDepth": bit_depth,
+        "colorType": color_type,
+        "channels": channels,
+        "pixels": out,
+    }
+
+
+def decode_png_lut_f32(data: bytes, layout: str) -> tuple[int, bytes]:
+    """Decode a PNG 3D LUT to N³ little-endian RGBA f32 samples, with r varying fastest."""
+    img = decode_png_raw(data, forbid_transparency_chunk=True)
+    w, h, bd, ct, ch = img["width"], img["height"], img["bitDepth"], img["colorType"], img["channels"]
+    if ct not in (2, 6):
+        raise ValueError("PNG 3D LUT must use RGB or RGBA")
+    if layout == "horizontalStrip":
+        n = h
+        if w != n * n or not (2 <= n <= 65):
+            raise ValueError(f"Invalid horizontalStrip dimensions: {w}×{h}")
+    elif layout == "verticalStrip":
+        n = w
+        if h != n * n or not (2 <= n <= 65):
+            raise ValueError(f"Invalid verticalStrip dimensions: {w}×{h}")
+    elif layout in ("hald", "squareTiles"):
+        level = round(w ** (1 / 3))
+        if w != h or level ** 3 != w or not (2 <= level <= 8):
+            raise ValueError(f"Invalid {layout} dimensions: {w}×{h}")
+        n = level * level
+    else:
+        raise ValueError(f"Unrecognized PNG LUT layout: {layout}")
+
+    pix = img["pixels"]
+    max_val = (1 << bd) - 1
+    scale = 1.0 / max_val
+    fmt = ">" + ("H" if bd == 16 else "B") * ch
+    step = ch * (bd // 8)
+    floats = bytearray(n * n * n * 16)
+    out_off = 0
+    for b in range(n):
+        for g in range(n):
+            for r in range(n):
+                if layout == "horizontalStrip":
+                    x, y = b * n + r, g
+                elif layout == "verticalStrip":
+                    x, y = r, b * n + g
+                elif layout == "hald":
+                    idx = r + n * g + n * n * b
+                    x, y = idx % w, idx // w
+                else:
+                    cols = round(n ** 0.5)
+                    x, y = (b % cols) * n + r, (b // cols) * n + g
+                off = (y * w + x) * step
+                vals = struct.unpack_from(fmt, pix, off)
+                if ch == 4 and vals[3] != max_val:
+                    raise ValueError("RGBA PNG LUT samples must be fully opaque")
+                struct.pack_into("<ffff", floats, out_off, vals[0] * scale, vals[1] * scale, vals[2] * scale, 1.0)
+                out_off += 16
+    return n, bytes(floats)
+
+
+def decode_lut_f32(data, layout=None):
+    """Decode the complete source table before any use-specific resampling."""
+    if layout is not None:
+        return decode_png_lut_f32(data, layout)
+    size = 0
+    pixels = bytearray()
+    with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8-sig") as source:
+        for line_number, raw in enumerate(source, 1):
+            fields = raw.partition("#")[0].split(None, 4)
+            if not fields:
+                continue
+            command = fields[0].upper()
+            if command == "TITLE":
+                continue
+            if command == "LUT_3D_SIZE":
+                require(not size and len(fields) == 2 and re.fullmatch(r"[+]?[0-9]+", fields[1]),
+                        f".cube line {line_number}: expected one LUT_3D_SIZE")
+                size = int(fields[1])
+                require(2 <= size <= 65 and len(pixels) <= size ** 3 * 16,
+                        f".cube line {line_number}: invalid 3D size or too many samples")
+                continue
+            if command in ("LUT_1D_SIZE", "LUT_1D_INPUT_RANGE", "LUT_3D_INPUT_RANGE"):
+                raise Invalid(".cube requires a 3D LUT with the default domain")
+            domain = command in ("DOMAIN_MIN", "DOMAIN_MAX")
+            components = fields[1:] if domain else fields
+            require(len(components) == 3 and all(s.isascii() and "_" not in s for s in components),
+                    f".cube line {line_number}: expected three RGB values")
+            try:
+                rgb = struct.pack("<3f", *map(float, components))
+                values = struct.unpack("<3f", rgb)
+                if domain:
+                    expected = 0 if command == "DOMAIN_MIN" else 1
+                    require(values == (expected,) * 3, f".cube line {line_number}: non-default {command}")
+                    continue
+                require(all(map(math.isfinite, values)), f".cube line {line_number}: non-finite sample")
+                struct.pack("<3e", *values)  # Reject overflow after rounding the original Float32 samples to Float16.
+            except Invalid:
+                raise
+            except (ValueError, OverflowError, struct.error) as error:
+                raise Invalid(f".cube line {line_number}: expected finite RGB values within Float16 range") from error
+            require(len(pixels) < (size or 65) ** 3 * 16, f".cube line {line_number}: too many samples")
+            pixels.extend(rgb)
+            pixels.extend(b"\x00\x00\x80\x3f")
+    require(size and len(pixels) == size ** 3 * 16,
+            f".cube requires LUT_3D_SIZE and N³ samples (size {size}, found {len(pixels) // 16})")
+    return size, bytes(pixels)
+
+
 def check_option_thumbnails(parameters, abi, common, label):
     paths = set()
     for parameter in parameters.values():
@@ -1879,7 +2177,7 @@ def check_option_thumbnails(parameters, abi, common, label):
         if not any("thumbnail" in option for option in options):
             continue
         control = parameter.get("control", {})
-        require(abi == 2 and control.get("type") == "picker" and "adjustment" not in control
+        require(abi == 2 and effective_control_type(parameter) == "picker" and "adjustment" not in control
                 and len(options) <= 64, label + " thumbnails require a G4 Level 2 picker with up to 64 options")
         for option in options:
             path = option.get("thumbnail")
@@ -1928,10 +2226,10 @@ def check_adjustment_controls(parameters, abi, label):
         condition = {"parameter": selector["id"], "values": [option["value"]]}
         group = [p for p in parameters.values() if p.get("control", {}).get("visibleWhen") == condition]
         if kind == "rgbCurve":
-            require(len(group) == 1 and group[0]["type"] == group[0]["control"]["type"] == "curve",
+            require(len(group) == 1 and group[0]["type"] == effective_control_type(group[0]) == "curve",
                     label + " each RGB channel must own one curve")
         else:
-            require(len(group) == 3 and all(p["type"] == "number" and p["control"]["type"] == "slider"
+            require(len(group) == 3 and all(p["type"] == "number" and effective_control_type(p) == "slider"
                     and p["min"] == -limit and p["max"] == limit and p.get("step") == 1
                     for p, limit in zip(group, (180, 100, 100))), label + " invalid HSL axis controls")
 
@@ -2074,6 +2372,9 @@ def check_lut_encodings(parameter, parameters, where):
 def check_layout_control(parameter, parameters, where, abi):
     """Validate shared geometry and parameter references for layouts and masks."""
     control = parameter["control"]
+    if control["type"] not in KNOWN_CONTROLS:
+        # An unrecognized point control displays as a single-point layout with no other bindings.
+        return {parameter["id"]}
     layout = control[control["type"]]
     require(isinstance(layout, dict), where + " must be an object")
     kind = "mask" if control["type"] == "mask" else layout.get("kind")
@@ -2101,7 +2402,7 @@ def check_layout_control(parameter, parameters, where, abi):
                 where + " must be on a point and reference a choice with an optional unconditional picker")
         codes = {option["code"] for option in shape["options"]}
         require(bool(codes) and codes <= {0, 1, 2}, where + " shape codes must be 0 (band), 1 (radial), or 2 (linear)")
-        require(len(shape["options"]) == 1 or shape_control.get("type") == "picker",
+        require(len(shape["options"]) == 1 or effective_control_type(shape) == "picker",
                 where + " shape with several options must have an unconditional picker")
         require(("range" in layout) == bool(codes & {0, 1}), where + " range is required for band or radial only")
         require("angle" not in layout or bool(codes & {0, 2}), where + " angle is available for band or linear only")
@@ -2249,8 +2550,7 @@ def check_programs(manifest, files, parameters, names, where, *, allow_empty=Fal
         require(isinstance(program, dict) and program.get("type") in ("wgsl", "wasm"), place + " type must be wgsl or wasm")
         if program["type"] == "wgsl":
             object_fields(program, {"type", "parameters", "entry", "source"}, set(), place)
-            require(isinstance(program["entry"], str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", program["entry"])
-                    and not program["entry"].startswith(("G4", "g4_")), place + " entry is invalid or starts with G4 or g4_")
+            check_wgsl_entry(program["entry"], place)
             require(declared_file(program["source"]) and program["source"]["bytes"] > 0, place + " source must specify bytes and sha256")
             outputs[name] = []
         else:
@@ -2611,6 +2911,34 @@ def check_audio_gain(gain, parameters, where):
         raise Invalid(where + " must be a number in 0…1 or a parameter binding object")
 
 
+def check_temp_flow(plan, place):
+    """Share the static producer/consumer checks with the draft preview. Dynamic skips depend on frame outputs."""
+    written, read, skipped = set(), set(), set()
+    for index, step in enumerate(plan["steps"]):
+        here = f"{place}.steps[{index}]"
+        repeat = step.get("repeat", 1)
+        inputs = step.get("inputs")
+        require(isinstance(inputs, list) and all(isinstance(item, str) for item in inputs),
+                here + ".inputs must be a list of resource names")
+        for item in inputs:
+            if item.startswith("temp."):
+                require(item in written, here + f" reads {item} before it is written")
+                # A dynamic reader may be skipped too. Check that case at execution time.
+                require(item not in skipped or not is_int(repeat) or repeat == 0,
+                        here + f" reads {item} but its only writer has repeat 0")
+                read.add(item)
+        output = step.get("output", "")
+        require(isinstance(output, str), here + ".output must be a resource name")
+        if output.startswith("temp."):
+            require(output not in written, here + f" writes {output} again. A temp resource has one writer")
+            written.add(output)
+            if repeat == 0:
+                skipped.add(output)
+    declared = {"temp." + key for key in plan.get("temp", {})}
+    require(not declared - written, place + " declares temp resources with no writer: " + ", ".join(sorted(declared - written)))
+    require(not written - read, place + " writes temp resources with no later reader: " + ", ".join(sorted(written - read)))
+
+
 def check_unused(manifest, parameters, capabilities, outputs, common, material_paths, label, warnings, *, variants):
     """Check manifest-level reachability of programs, plans, intermediate resources, outputs, parameters, and inputs."""
     programs, execution = manifest["programs"], manifest["execution"]
@@ -2629,15 +2957,11 @@ def check_unused(manifest, parameters, capabilities, outputs, common, material_p
                          + [plan.get("rotation"), plan.get("mirror")] if isinstance(value, str)}
         for value in plan.get("temp", {}).values():
             numeric_uses |= {item for item in value.get("size", []) if isinstance(item, str)}
-        written, read = set(), set()
-        for index, step in enumerate(plan["steps"]):
-            here = f"{place}.steps[{index}]"
+        check_temp_flow(plan, place)
+        for step in plan["steps"]:
             used_programs.add(step["program"])
             for item in step["inputs"]:
-                if item.startswith("temp."):
-                    require(item in written, here + f" reads {item} before it is written")
-                    read.add(item)
-                elif item.startswith("history."):
+                if item.startswith("history."):
                     history_read.add(item)
                     plan_history_read.add(item)
                 elif item.startswith("advance."):
@@ -2645,10 +2969,7 @@ def check_unused(manifest, parameters, capabilities, outputs, common, material_p
                 elif item.startswith("analyze."):
                     buffer_reads.add(item[8:])
             output = step.get("output", "")
-            if output.startswith("temp."):
-                require(output not in written, here + f" writes {output} again. A temp resource has one writer")
-                written.add(output)
-            elif output.startswith("history."):
+            if output.startswith("history."):
                 history_written.add(output)
                 plan_history_written.add(output)
             radius = step.get("reads", {}).get("radius") if isinstance(step.get("reads"), dict) else None
@@ -2657,9 +2978,6 @@ def check_unused(manifest, parameters, capabilities, outputs, common, material_p
                     numeric_uses.add(value)
             if isinstance(step.get("repeat"), str):
                 numeric_uses.add(step["repeat"])
-        declared = {"temp." + key for key in plan.get("temp", {})}
-        require(not declared - written, place + " declares temp resources with no writer: " + ", ".join(sorted(declared - written)))
-        require(not written - read, place + " writes temp resources with no later reader: " + ", ".join(sorted(written - read)))
         if "conversion" in manifest:
             plan_histories = {"history." + key for key in plan.get("history", {})}
             require(not plan_histories - plan_history_written,
@@ -2997,6 +3315,8 @@ def check_node(files, where="Node", label="manifest.json", *, official=False, th
 
         External nodes use their own IDs and ship WGSL under shaders/. Warn that the app ignores their builds/.
         The built-in node workflow validates the platform builds."""
+    for path in files:
+        check_path(path, PATH_LIMITS["node"])
     require(MANIFEST in files, where + " is missing manifest.json")
     raw_manifest = files[MANIFEST]
     manifest = read_json(raw_manifest, label)
@@ -3061,11 +3381,15 @@ def check_node(files, where="Node", label="manifest.json", *, official=False, th
             label + ".parameters must be an array of at most 64 entries")
     parameters = {}
     material_paths = set()
+    references = MaterialReferences()
     for index, parameter in enumerate(manifest["parameters"]):
         paths = check_parameter(parameter, f"{label}.parameters[{index}]", names)
         missing = paths - common.keys()
         require(not missing, f"{label}.parameters[{index}] references materials absent from the package: " + ", ".join(sorted(missing)[:5]))
         material_paths.update(paths)
+        if parameter["type"] == "material" and parameter["kind"] == "lut3d":
+            for value in (parameter["default"], *parameter.get("included", ())):
+                references.add("lut3d", value, node_default=True)
         parameters[parameter["id"]] = parameter
         require(not is_system_font(parameter.get("default")) or manifest["g4Level"] >= 2,
                 f"{label}.parameters[{index}] system font default requires G4 Level 2")
@@ -3077,6 +3401,7 @@ def check_node(files, where="Node", label="manifest.json", *, official=False, th
         require(media is None or manifest["g4Level"] == 2, f"{label}.parameters[{index}] media requires G4 Level 2")
         require(role == "processing" or media not in ("motionPhoto", "video"),
                 f"{label}.parameters[{index}] dynamic materials require an imaging node")
+    references.check_luts(common)
     keys = {manifest["title"], manifest["description"]}
     for item in manifest.get("cards", {}).get("items", {}).values():
         keys.update(item.values())
@@ -3123,17 +3448,14 @@ def check_node(files, where="Node", label="manifest.json", *, official=False, th
         keys.update(item["title"] for item in parameter.get("included", []))
         if material_list(parameter) is not None:
             keys.update(item["title"] for item in parameter["default"]["items"])
-        allowed = {CONTROLS[parameter["type"]]} | EXTRA_CONTROLS.get(parameter["type"], set())
-        if "control" in parameter and control["type"] not in allowed:
-            require(control["type"] not in KNOWN_CONTROLS,
-                    f"{label} parameter {parameter['id']} cannot use control {control['type']} with type {parameter['type']}")
+        if "control" in parameter and control["type"] not in KNOWN_CONTROLS:
             warnings.append(f"{label} parameter {parameter['id']} uses an unrecognized control {control['type']}. The app uses the default control for its type")
         if control.get("type") == "crop":
             own = check_crop_control(parameter, parameters, f"{label} crop control for {parameter['id']}")
             require(crop_managed.isdisjoint(own) and layout_managed.isdisjoint(own),
                     f"{label} crop and layout controls cannot share parameters")
             crop_managed |= own
-        if control.get("type") in ("layout", "mask"):
+        if effective_control_type(parameter) in ("layout", "mask"):
             own = check_layout_control(parameter, parameters, f"{label} {control['type']} control for {parameter['id']}", manifest["g4Level"])
             require(crop_managed.isdisjoint(own) and layout_managed.isdisjoint(own),
                     f"{label} crop and layout controls cannot share parameters")
@@ -3509,9 +3831,11 @@ def check_capture_backdrop(backdrop, files, where):
 
 def check_host_capture(manifest, acquisition, files):
     modes = manifest.keys() & {"segmentedCapture", "dualCamera"}
+    if acquisition is not None and acquisition["mode"] == "focus-bracket":
+        modes.add("focus-bracket")
     if not modes:
         return None
-    require(len(modes) == 1, "segmentedCapture and dualCamera are mutually exclusive")
+    require(len(modes) == 1, "focus-bracket, segmentedCapture and dualCamera are mutually exclusive")
     mode = next(iter(modes))
     require(manifest["g4Level"] >= 2, mode + " requires G4 Level 2")
     photo = manifest["uses"]["photo"]
@@ -3520,8 +3844,8 @@ def check_host_capture(manifest, acquisition, files):
             and not {"rawDevelopment", "rawDevelopmentEnabled"} & photo.keys()
             and all("bySource" not in route for route in manifest["routes"]),
             mode + " requires only the system source and disallows RAW development and source-specific routes")
-    require(acquisition is None or acquisition["mode"] == "single",
-            mode + " requires single photo acquisition")
+    if mode == "focus-bracket":
+        return None
 
     config = manifest[mode]
     if mode == "segmentedCapture":
@@ -3609,10 +3933,75 @@ def check_instance_keys(values, expected, where):
                       + "). Include defaults and omit node-selected indexed materials")
 
 
+class MaterialReferences:
+    """Collect validated references, including alternatives not currently selected."""
+    def __init__(self):
+        self.used = set()
+        self.photos = set()
+        self.audio = set()
+        self.luts = set()
+
+    def add(self, kind, value, *, node_root=None, node_default=False):
+        items = value.get("items", [value]) if isinstance(value, dict) else [value]
+        for ref in items:
+            if node_default and isinstance(ref, str):
+                ref = {"path": ref}
+            if not isinstance(ref, dict) or "path" not in ref:
+                continue
+            path = ref["path"]
+            if not node_default and ref.get("package") == "node":
+                if node_root is None:  # The built-in asset lives in the app.
+                    continue
+                path = f"{node_root}/{path}"
+            self.used.add(path)
+            if kind == "lut3d" or (kind is None and ("layout" in ref or path.endswith(".cube"))):
+                if "layout" in ref:
+                    require(path.endswith(".png") and isinstance(ref["layout"], str) and ref["layout"] in LUT_LAYOUTS,
+                            f"{path}: expected a supported PNG LUT layout")
+                self.luts.add((path, ref.get("layout")))
+            if not node_default and ref.get("package") == "recipe":
+                if is_audio_file_reference(ref):
+                    self.audio.add(path)
+                if kind == "image" or (kind is None and "layout" not in ref and Path(path).suffix in MATERIALS["image"]):
+                    self.photos.add(path)
+                if "clip" in ref:
+                    # check_collage_clip already checked the MOV, including location metadata.
+                    self.used.add(ref["clip"]["path"])
+
+    def check_luts(self, files):
+        for path, layout in sorted(self.luts):
+            try:
+                decode_lut_f32(files[path], layout)
+            except (ValueError, zlib.error, OverflowError, struct.error) as error:
+                raise Invalid(f"{path}: {error}") from error
+
+    def recipe_issues(self, manifest, files):
+        issues = []
+        for config in (manifest.get("segmentedCapture", {}), manifest.get("dualCamera", {}).get("split", {})):
+            self.add("image", config.get("backdrop", {}).get("image"))
+        self.check_luts(files)
+        for path in sorted(self.audio):
+            inspect_audio_bytes(path, files[path], path)
+        unused = sorted(path for path in files if path.startswith("materials/") and path not in self.used)
+        if unused:
+            issues.append(f"Remove {len(unused)} unreferenced recipe material(s) before sharing: "
+                          + ", ".join(unused[:10]))
+        for path in sorted(self.photos):
+            issues.extend(scan_original_privacy(path, files[path], kind="image"))
+        return issues
+
+
+def require_shareable_materials(report):
+    issues = report.get("materialIssues", ())
+    require(not issues, "Check recipe materials before sharing: " + "; ".join(issues))
+
+
 def check_recipe(files, *, official=False, catalog=None):
     """Resolve references to built-in nodes by ID and compatible major/minor series in the app.
         When a catalog is available, also check that it contains a compatible version.
         External recipes may embed third-party nodes only."""
+    for path in files:
+        check_path(path, PATH_LIMITS["recipe"])
     third_party = not official
     manifest_raw = files[MANIFEST]
     manifest = read_json(manifest_raw, MANIFEST)
@@ -3685,6 +4074,7 @@ def check_recipe(files, *, official=False, catalog=None):
         require(not bundled, "The app rejects packages that embed a node with a reserved ID. Reference built-in nodes in "
                 "nodes[].node by id and version only, with no digest or embedded definition: " + ", ".join(bundled[:5]))
     embedded, reports, node_digests, builtin = {}, [], {}, {}
+    references = MaterialReferences()
 
     def builtin_material(package, path, place):
         require(package in ("recipe", "node") and isinstance(path, str), place + " requires a material reference")
@@ -3771,9 +4161,9 @@ def check_recipe(files, *, official=False, catalog=None):
                         playback = value["clip"]["playback"]
                 elif is_material_list_value(value):
                     require(manifest["g4Level"] >= 2, place + " material list requires G4 Level 2")
-                    for item in check_material_list_value(None, value, place, builtin_material):
-                        if item.get("package") == "recipe" and is_audio_file_reference(item):
-                            inspect_audio_bytes(item["path"], common[item["path"]], place)
+                    # Declared lists were already validated with their timeline and selection rules.
+                    if specs is None:
+                        check_material_list_value(None, value, place, builtin_material)
                 elif is_system_font(value):
                     object_fields(value, {"system"}, set(), place)
                     require(isinstance(value["system"], str) and value["system"] in SYSTEM_FONT_WEIGHTS,
@@ -3788,8 +4178,7 @@ def check_recipe(files, *, official=False, catalog=None):
                                 place + " layout requires a PNG LUT")
                     if is_audio_file_reference(value):
                         require(manifest["g4Level"] >= 2, place + " audio material value requires G4 Level 2")
-                        if value["package"] == "recipe":
-                            inspect_audio_bytes(path, common[path], place)
+                references.add(specs[key].get("kind") if specs is not None else None, value)
             continue
         require("digest" in reference, where + ".node requires digest for an embedded node")
         require(isinstance(reference["digest"], str) and SHA256.fullmatch(reference["digest"]),
@@ -3806,9 +4195,8 @@ def check_recipe(files, *, official=False, catalog=None):
         report, _definition, parameters = embedded[root]
         require((report["id"], report["version"]) == (reference["id"], reference["version"]),
                 where + " references a node ID or version that differs from the embedded manifest")
-        require(third_party or not report.get("hasGpuPrograms", True)
-                or (len(report["builds"]) <= 1 and (report["builds"] or report["shaders"])),
-                root + " requires shaders/ or one build for the export platform")
+        require(third_party or not report.get("hasGpuPrograms", True) or report["builds"] or report["shaders"],
+                root + " requires shaders/ or a platform build")
         require(report["digest"] == reference["digest"], where + " digest does not match the embedded node's package identity")
         require(manifest["g4Level"] >= report["g4Level"], f"{where} references node ABI {report['g4Level']}, higher than the recipe ABI")
         require(type(instance.get("enabled", True)) is bool, where + ".enabled must be a boolean")
@@ -3837,48 +4225,41 @@ def check_recipe(files, *, official=False, catalog=None):
                     mode = value["clip"]["playback"]
                     require(playback_by_layout.setdefault(layout, mode) == mode, place + " inconsistent collage playback")
             check_parameter_value(parameters[key], value, f"{where}.parameters.{key}", material)
+            if parameters[key]["type"] == "material":
+                references.add(parameters[key]["kind"], value, node_root=root)
             require(not is_system_font(value) or manifest["g4Level"] >= 2, f"{where}.parameters.{key} system font requires G4 Level 2")
             listed = material_list(parameters[key]) is not None
             require(not listed or manifest["g4Level"] >= 2, f"{where}.parameters.{key} material list requires G4 Level 2")
             if parameters[key]["type"] == "material" and parameters[key]["kind"] == "audio":
                 require(manifest["g4Level"] >= 2, f"{where}.parameters.{key} audio material requires G4 Level 2")
-                for reference in (value["items"] if listed else [value]):
-                    if isinstance(reference, dict) and reference.get("package") == "recipe":
-                        path = reference["path"]
-                        inspect_audio_bytes(path, common[path], f"{where}.parameters.{key}")
     require(node_dirs == set(embedded), "nodes/ contains unreferenced nodes: " + ", ".join(sorted(node_dirs - set(embedded))))
-    targets = {target for report in reports for target in report["builds"]}
-    require(len(targets) <= 1, "Embedded nodes must use the same build target: " + ", ".join(sorted(targets)))
 
+    unchecked_parallel_geometry, unchecked_tail = check_recipe_graph(manifest, common, embedded, builtin, catalog, warnings)
+    material_issues = references.recipe_issues(manifest, common)
+    warnings.extend(material_issues)
+    for report in reports:
+        warnings.extend(report.pop("warnings"))
+    return {"kind": "recipe", "id": manifest["id"], "version": manifest["version"], "g4Level": manifest["g4Level"],
+            "digest": sha(manifest_raw),
+            "nodes": reports, "officialNodes": list(builtin.values()), "warnings": warnings,
+            "materialIssues": material_issues,
+            "uncheckedParallelGeometry": unchecked_parallel_geometry,
+            "uncheckedConversionTailRuntime": unchecked_tail}
+
+
+def check_recipe_uses(manifest, common, warnings):
+    """Check use declarations and route references before following any source-specific paths."""
     routes = manifest["routes"]
     require(isinstance(routes, list), "routes must be an array")
     require(1 <= len(routes) <= 8, f"routes must contain 1 to 8 routes, found {len(routes)}")
-    route_ids = set()
-    instance_ids = {instance["id"] for instance in instances}
-    instance_by_id = {instance["id"]: instance for instance in instances}
+    routes_by_id = {}
     for index, route in enumerate(routes):
         where = f"routes[{index}]"
         object_fields(route, {"id", "nodes"}, {"bySource", "assist"}, where)
-        require(isinstance(route["id"], str) and RECIPE_NAME.fullmatch(route["id"]) and route["id"] not in route_ids,
+        require(isinstance(route["id"], str) and RECIPE_NAME.fullmatch(route["id"]) and route["id"] not in routes_by_id,
                 where + " id is invalid or duplicated")
-        route_ids.add(route["id"])
+        routes_by_id[route["id"]] = route
         require(isinstance(route.get("bySource", {}), dict), where + ".bySource must be an object")
-        assist = route_assist(route)
-        require(not assist or (manifest["g4Level"] >= 2 and isinstance(route["assist"], str) and route["assist"] in instance_ids),
-                where + ".assist must name one instance and requires G4 Level 2")
-        for sequence in [route["nodes"], *route.get("bySource", {}).values()]:
-            require(isinstance(sequence, list) and set(sequence) <= instance_ids and len(set(sequence)) == len(sequence),
-                    where + " node sequence references an unknown or duplicate instance")
-            require(len(sequence) <= MAX_RECIPE_ROUTE_NODES,
-                    f"{where} allows up to {MAX_RECIPE_ROUTE_NODES} node instances, excluding input and output")
-            route_audio_count = 0
-            for inst_id in [*sequence, *assist]:
-                ref = instance_by_id[inst_id]["node"]
-                root = f"nodes/{ref['id']}/{ref['version']}"
-                if root in embedded:
-                    route_audio_count += len(embedded[root][1].get("audio", []))
-            require(route_audio_count <= AUDIO_MAX_ROUTE_ENTRIES,
-                    f"{where} declares {route_audio_count} audio entries, exceeding the static limit of {AUDIO_MAX_ROUTE_ENTRIES}")
     declared_uses = manifest["uses"]
     require(isinstance(declared_uses, dict), "uses must be an object")
     shapes = {"photo": ({"route"}, {"preview", "acquisition", "conversion", "sources", "rawDevelopment", "rawDevelopmentEnabled"}),
@@ -3890,7 +4271,7 @@ def check_recipe(files, *, official=False, catalog=None):
         entry = declared_uses[use]
         object_fields(entry, {"route", "enabled"}, {"preview", "conversion", "sources"}, f"uses.{use}")
         require(isinstance(entry["enabled"], bool)
-                and all(isinstance(entry[k], str) and entry[k] in route_ids for k in ("route", "preview") if k in entry)
+                and all(isinstance(entry[k], str) and entry[k] in routes_by_id for k in ("route", "preview") if k in entry)
                 and isinstance(entry.get("sources", []), list)
                 and all(isinstance(item, str) for item in entry.get("sources", [])),
                 f"uses.{use} must preserve the known reference structure")
@@ -3899,7 +4280,7 @@ def check_recipe(files, *, official=False, catalog=None):
         object_fields(uses[use], needed | {"enabled"}, optional, f"uses.{use}")
         require(isinstance(uses[use]["enabled"], bool),
                 f"uses.{use} requires boolean enabled")
-        require(all(isinstance(value, str) and value in route_ids
+        require(all(isinstance(value, str) and value in routes_by_id
                     for key, value in uses[use].items() if key in {"route", "preview"}),
                 f"uses.{use} references an unknown route")
         if "sources" in uses[use]:
@@ -3920,92 +4301,112 @@ def check_recipe(files, *, official=False, catalog=None):
         check_video_acquisition(uses["video"]["acquisition"], "uses.video.acquisition")
     require(any(use["enabled"] for use in uses.values()),
             "At least one output route must be enabled")
-    for route in routes:
-        if route["id"] not in (uses["motionPhoto"]["route"], uses["video"]["route"]):
-            continue
-        for sequence in [route["nodes"], *route.get("bySource", {}).values()]:
-            held = {value["clip"]["path"] for name in sequence if instance_by_id[name].get("enabled", True)
-                    for value in instance_by_id[name]["parameters"].values()
-                    if isinstance(value, dict) and isinstance(value.get("clip"), dict)
-                    and value["clip"].get("playback") == "hold"}
-            require(len(held) <= 8, "a motion route may use at most eight distinct hold clips")
     acquisition = uses["photo"].get("acquisition")
     if "acquisition" in uses["photo"]:
         check_photo_acquisition(acquisition)
     check_host_capture(manifest, acquisition, common)
-    routed_instances = {
-        inst_id
-        for route in routes
-        for sequence in [route["nodes"], *route.get("bySource", {}).values(), route_assist(route)]
-        for inst_id in sequence
-    }
     used_routes = {entry[key] for entry in declared_uses.values() for key in ("route", "preview") if key in entry}
-    require(used_routes == route_ids, "Recipe contains unreferenced routes")
-    tail_instances = set()
+    require(used_routes == routes_by_id.keys(), "Recipe contains unreferenced routes")
+    return routes_by_id, uses, unknown_uses
 
-    def builtin_metadata(ref):
-        root = f"nodes/{ref['id']}/{ref['version']}"
-        if catalog is None:
-            return {}
-        resolved = builtin[root]["builtin"]
-        return catalog.get(ref["id"], {}).get(resolved, {})
 
-    def node_kind(inst_id):
-        """Return the node kind, or None for a built-in node when no catalog is available."""
-        ref = instance_by_id[inst_id]["node"]
-        root = f"nodes/{ref['id']}/{ref['version']}"
-        return embedded[root][0]["nodeKind"] if root in embedded else builtin_metadata(ref).get("kind")
-
-    # 拍摄辅助只挂在用途的取景路线上，不进入任何节点序列或转换产物线。
-    preview_routes = {use.get("preview", use["route"]) for use in declared_uses.values()}
-    for index, route in enumerate(routes):
-        where = f"routes[{index}]"
-        for inst_id in route_assist(route):
-            require(route["id"] in preview_routes, where + ".assist requires a preview route")
-            require(node_kind(inst_id) in ("assist", None), where + ".assist must name a capture assistance instance")
-        for sequence in [route["nodes"], *route.get("bySource", {}).values()]:
-            require(all(node_kind(inst_id) != "assist" for inst_id in sequence),
-                    where + " capture assistance belongs in assist, not in the node sequence")
-
-    conversions = {}
-    builtin_conversion_candidates = set()
-    for instance in instances:
+def recipe_graph_nodes(instances, embedded, builtin, catalog, warnings):
+    """Resolve each instance once. Embedded nodes and built-ins share the same routing fields."""
+    nodes, packages = {}, {}
+    missing_counts = set()
+    for item, instance in instances.items():
         ref = instance["node"]
         root = f"nodes/{ref['id']}/{ref['version']}"
-        package = embedded.get(root)
-        if package is not None:
-            node_manifest = package[1]
-        elif root in builtin:
-            meta = builtin_metadata(ref)
-            if "conversion" not in meta:
-                if not meta:
-                    builtin_conversion_candidates.add(instance["id"])
-                continue
-            node_manifest = {"g4Level": 2, "conversion": meta["conversion"]}
+        if root in embedded:
+            report, node, _ = embedded[root]
+            packages[item] = node
+            rule = {"kind": report["nodeKind"]}
+            if "conversion" in node:
+                rule["conversion"] = node["conversion"]
+            else:
+                rule["audioEntryCount"] = len(node.get("audio", []))
         else:
-            continue
-        if "conversion" in node_manifest:
-            conversions[instance["id"]] = conversion_sources(node_manifest, "node conversion")
+            resolved = builtin[root]["builtin"]
+            rule = (catalog or {}).get(ref["id"], {}).get(resolved, {})
+            if rule and "conversion" not in rule and "audioEntryCount" not in rule:
+                missing_counts.add(f"{ref['id']} {resolved}")
+        nodes[item] = rule
+    if missing_counts:
+        warnings.append("The built-in catalog lacks audio declaration counts for " + ", ".join(sorted(missing_counts))
+                        + ". Update the built-in validation rules to verify route limits")
+    return nodes, packages
+
+
+def check_recipe_graph(manifest, common, embedded, builtin, catalog, warnings):
+    """Check routes, conversions and shortcuts after validating individual instance values."""
+    routes, uses, unknown_uses = check_recipe_uses(manifest, common, warnings)
+    declared_uses = manifest["uses"]
+    instance_by_id = {instance["id"]: instance for instance in manifest["nodes"]}
+    nodes, packages = recipe_graph_nodes(instance_by_id, embedded, builtin, catalog, warnings)
+    conversions = {item: conversion_sources(rule, "node conversion") for item, rule in nodes.items()
+                   if "conversion" in rule}
+    builtin_conversion_candidates = {item for item, rule in nodes.items() if not rule}
+
+    def check_route_path(path, place, *, assist=(), conversion_tracks=0):
+        require(len(path) <= MAX_RECIPE_ROUTE_NODES,
+                f"{place} allows up to {MAX_RECIPE_ROUTE_NODES} node instances, excluding input and output")
+        require(len(path) == len(set(path)),
+                place + " node sequence references an unknown or duplicate instance")
+        # Disabled instances still count. Assistance is preview-only, and each conversion adds only its port's tracks.
+        count = conversion_tracks + sum(nodes[item].get("audioEntryCount", 0) for item in (*path, *assist))
+        require(count <= AUDIO_MAX_ROUTE_ENTRIES,
+                f"{place} declares {count} audio entries, exceeding the static limit of {AUDIO_MAX_ROUTE_ENTRIES}")
+
+    preview_routes = {use.get("preview", use["route"]) for use in declared_uses.values()}
+    motion_routes = {uses["motionPhoto"]["route"], uses["video"]["route"]}
+    frame_routes = motion_routes | {use.get("preview", use["route"]) for use in uses.values()}
+    photo_route = uses["photo"]["route"]
+    routed_instances, assist_instances = set(), set()
+    for index, (route_id, route) in enumerate(routes.items()):
+        where = f"routes[{index}]"
+        assist = route_assist(route)
+        for item in assist:
+            require(manifest["g4Level"] >= 2 and isinstance(item, str) and item in nodes,
+                    where + ".assist must name one instance and requires G4 Level 2")
+            require(route_id in preview_routes, where + ".assist requires a preview route")
+            require(nodes[item].get("kind") in ("assist", None), where + ".assist must name a capture assistance instance")
+            assist_instances.add(item)
+        branches = route.get("bySource", {})
+        for source, sequence in [(None, route["nodes"]), *branches.items()]:
+            place = f"{where}.nodes" if source is None else f"{where}.bySource.{source}"
+            # iOS applies source support to the union of known uses, even when a source is disabled.
+            if route_id == photo_route or route_id in frame_routes:
+                if source in ("raw", "linear-raw") and route_id != photo_route:
+                    warnings.append(f"GUGU iOS supports {place} only on the photo output route")
+                if source == "log" and route_id not in frame_routes:
+                    warnings.append(f"GUGU iOS supports {place} only on preview, video or motionPhoto routes")
+            require(isinstance(sequence, list) and all(isinstance(item, str) and item in nodes for item in sequence),
+                    place + " must be an array of known node instances")
+            require(all(nodes[item].get("kind") != "assist" for item in sequence),
+                    place + " capture assistance belongs in assist, not in the node sequence")
+            # check_binding counts conversions separately for each use and its valid sources.
+            check_route_path(sequence, place, assist=assist)
+            routed_instances.update(sequence)
+            if route_id in motion_routes:
+                held = {value["clip"]["path"] for name in sequence if instance_by_id[name].get("enabled", True)
+                        for value in instance_by_id[name]["parameters"].values()
+                        if isinstance(value, dict) and isinstance(value.get("clip"), dict)
+                        and value["clip"].get("playback") == "hold"}
+                require(len(held) <= 8, place + " may use at most eight distinct hold clips")
+
+    routed_instances.update(assist_instances)
+    tail_instances = set()
     bound_conversions = set()
     unchecked_parallel_geometry = False
-
-    def package_for(item):
-        ref = instance_by_id[item]["node"]
-        package = embedded.get(f"nodes/{ref['id']}/{ref['version']}")
-        return package[1] if package is not None else None
-
-    def audio_count(sequence):
-        # A standalone catalog may omit audio declarations. The host always checks the resolved packages.
-        return sum(len((package_for(item) or {}).get("audio", [])) for item in sequence)
 
     def check_segment(sequence, media, place, *, tail=False, preserve=False):
         nonlocal unchecked_parallel_geometry
         purpose = "photo" if media == "photo" else "video"
         for item in sequence:
             effect = instance_by_id[item]
-            node = package_for(item)
+            node = packages.get(item)
             if tail:
-                require(node_kind(item) not in ("assist", "conversion") and item not in conversions,
+                require(nodes[item].get("kind") not in ("assist", "conversion") and item not in conversions,
                         place + f" requires an ordinary processing instance ({item})")
                 if media is not None and purpose == "video" and effect.get("enabled", True):
                     require(not any(isinstance(v, dict) and "clip" in v for v in effect["parameters"].values()),
@@ -4022,14 +4423,14 @@ def check_recipe(files, *, official=False, catalog=None):
                             place + f" requires a stateless {purpose} effect ({item})")
                 geometry = plan.get("geometry", "preserve") if plan else None
             else:
-                geometry = builtin_metadata(effect["node"]).get(purpose + "Geometry")
+                geometry = nodes[item].get(purpose + "Geometry")
             if preserve and effect.get("enabled", True):
                 if geometry is None and node is None:
                     unchecked_parallel_geometry = True
                 else:
                     require(geometry == "preserve", place + f" requires matching upstream geometry ({item})")
 
-    def check_binding(binding, source, prefix, upstream, audio, active, place, counts):
+    def check_binding(binding, source, prefix, upstream, conversion_tracks, active, place, counts):
         require(isinstance(binding, dict), place + " must be an object")
         object_fields(binding, {"instance", "outputs"}, {"after", "next"}, place)
         instance = binding["instance"]
@@ -4059,40 +4460,33 @@ def check_recipe(files, *, official=False, catalog=None):
                     and all(isinstance(item, str) and item in instance_by_id for item in tail),
                     f"{place}.after.{port} requires a nonempty processing sequence")
             path = [*prefix, instance, *tail]
-            require(len(path) <= MAX_RECIPE_ROUTE_NODES and len(path) == len(set(path)),
-                    here + " exceeds 16 instances or repeats an instance")
+            track_count = conversion_tracks + output.get("audioTrackCount", len(output.get("audioTracks", [])))
+            check_route_path(path, here, conversion_tracks=track_count)
             tail_instances.update(tail)
             check_segment(tail, media, f"{place}.after.{port}", tail=True)
-            track_count = output.get("audioTrackCount", len(output.get("audioTracks", [])))
-            used_audio = audio + track_count + audio_count(tail)
-            require(used_audio <= 4, here + " exceeds four audio declarations")
             selected = active and port in targets
             if port in children:
-                check_binding(children[port], media, path, tail, used_audio, selected, f"{place}.next.{port}", counts)
+                check_binding(children[port], media, path, tail, track_count, selected, f"{place}.next.{port}", counts)
             else:
                 counts[0] += 1
                 counts[1] += int(selected)
                 require(counts[0] <= 32 and counts[1] <= 8, here + " exceeds 32 paths or eight selected products")
 
     pending = set()
-    for source in ("photo", "video", "motionPhoto"):
-        use = uses[source]
+    for name in (*uses, *sorted(unknown_uses)):
+        use = declared_uses[name]
         if "conversion" not in use:
             continue
-        route = next(route for route in routes if route["id"] == use["route"])
+        route = routes[use["route"]]
         by_source = route.get("bySource", {})
-        use_sources = ("system", "raw", "linear-raw") if source == "photo" else ("system", "log")
-        for key in use_sources:
-            sequence = by_source.get(key, route["nodes"])
-            check_binding(use["conversion"], source, sequence, sequence, audio_count(sequence), True,
-                          f"uses.{source}.conversion", [0, 0])
-    for use in sorted(unknown_uses):
-        entry = declared_uses[use]
-        if "conversion" in entry:
-            route = next(route for route in routes if route["id"] == entry["route"])
-            for sequence in [route["nodes"], *route.get("bySource", {}).values()]:
-                check_binding(entry["conversion"], None, sequence, sequence, audio_count(sequence), True,
-                              f"uses.{use}.conversion", [0, 0])
+        if name in unknown_uses:
+            sequences = [route["nodes"], *by_source.values()]
+        else:
+            sources = ("system", "raw", "linear-raw") if name == "photo" else ("system", "log")
+            sequences = [by_source.get(key, route["nodes"]) for key in sources]
+        for sequence in sequences:
+            check_binding(use["conversion"], name if name in uses else None, sequence, sequence, 0, True,
+                          f"uses.{name}.conversion", [0, 0])
     for item in sorted(pending):
         warnings.append(f"Conversion input and outputs for {item} require resolution by the host")
     require(set(conversions) <= bound_conversions and bound_conversions.isdisjoint(routed_instances | tail_instances),
@@ -4100,26 +4494,22 @@ def check_recipe(files, *, official=False, catalog=None):
     require(not (bound_conversions and {"segmentedCapture", "dualCamera"} & manifest.keys()),
             "Conversion node bindings cannot use segmented or dual-camera capture")
     referenced = routed_instances | bound_conversions | tail_instances
-    require(instance_ids == referenced, "Recipe contains unreferenced node instances")
-    check_quick_settings(quick_settings, instances, embedded, routed_instances=referenced,
+    require(nodes.keys() == referenced, "Recipe contains unreferenced node instances")
+
+    def declared_metadata(ref):
+        # Validate shortcuts before adapting a compatible replacement. A later version can remove a control.
+        return (catalog or {}).get(ref["id"], {}).get(ref["version"], {})
+
+    check_quick_settings(manifest.get("quickSettings", []), manifest["nodes"], embedded, routed_instances=referenced,
                          timed_video="acquisition" in uses["video"],
                          layout_property=("dualCameraLayout" if "dualCamera" in manifest
                                           else "segmentTemplate" if "segmentedCapture" in manifest else None),
-                         builtin_metadata=builtin_metadata, conversion_instances=bound_conversions,
-                         assist_instances={inst for route in routes for inst in route_assist(route)})
+                         builtin_metadata=declared_metadata, conversion_instances=bound_conversions,
+                         assist_instances=assist_instances)
     for use in sorted(unknown_uses):
         warnings.append(f"The app ignores unrecognized use {use}")
 
-    # The host bridges reference domains according to colorDomain, so cross-domain connections are valid.
-
-    for report in reports:
-        warnings.extend(report.pop("warnings"))
-    return {"kind": "recipe", "id": manifest["id"], "version": manifest["version"], "g4Level": manifest["g4Level"],
-            "digest": sha(manifest_raw),
-            "nodes": reports, "officialNodes": list(builtin.values()), "warnings": warnings,
-            "uncheckedParallelGeometry": unchecked_parallel_geometry,
-            "uncheckedConversionTailRuntime": bool(tail_instances)}
-
+    return unchecked_parallel_geometry, bool(tail_instances)
 
 
 def _quick_setting_managed_params(node_params, where):
@@ -4159,6 +4549,20 @@ def _quick_setting_managed_params(node_params, where):
                          if (condition := p.get("control", {}).get("visibleWhen"))
                          and node_params[condition["parameter"]].get("control", {}).get("adjustment")}
     return layout_hidden | crop_hidden | collage_hidden | backdrop_hidden | adjustment_hidden
+
+
+def quick_setting_restrictions(node_params, where):
+    """Apply the same binding rules to embedded nodes and exact built-in declarations."""
+    managed = _quick_setting_managed_params(node_params, where)
+    restrictions = {}
+    for key, spec in node_params.items():
+        if key in managed:
+            restrictions[key] = "parameter is managed by a composite control and cannot be bound directly as a quick setting"
+        elif spec.get("media") in ("motionPhoto", "video"):
+            restrictions[key] = "motion selection requires node settings"
+        elif effective_control_type(spec) not in KNOWN_CONTROLS - {"crop"}:
+            restrictions[key] = "parameter has no corresponding viewfinder control"
+    return restrictions
 
 
 def check_quick_settings(settings, instances, embedded, routed_instances=None, *, timed_video=False,
@@ -4226,18 +4630,17 @@ def check_quick_settings(settings, instances, embedded, routed_instances=None, *
                     where + " references an unknown parameter on a per-use instance")
             root = f"nodes/{reference['id']}/{reference['version']}"
             if root in embedded:
-                node_params = embedded[root][2]
-                require(parameter not in _quick_setting_managed_params(node_params, where),
-                        where + " parameter is managed by a composite control and cannot be bound directly as a quick setting")
-                spec = node_params[parameter]
-                control = spec.get("control", {})
-                require(spec.get("media") not in ("motionPhoto", "video"), where + " motion selection requires node settings")
-                require(control.get("type") in {"slider", "toggle", "picker", "color", "curve", "textField", "file", "layout", "mask", "collage", "backdrop"},
-                        where + " parameter has no corresponding viewfinder control")
+                reason = quick_setting_restrictions(embedded[root][2], where).get(parameter)
+                if reason:
+                    raise Invalid(f"{where} {reason}")
             elif builtin_metadata is not None:
                 metadata = builtin_metadata(reference) or {}
                 require(metadata.get("mediaControls", {}).get(parameter) not in ("motionPhoto", "video"),
                         where + " motion selection requires node settings")
+                # Older catalogs omit control details. Only an explicit restriction rules out a binding.
+                spec = metadata.get("instanceParameters", {}).get(parameter, {})
+                require(spec.get("quickSetting") is not False,
+                        f"{where} cannot bind {parameter} directly on {reference['id']} {reference['version']}")
             binding = ("parameter", parameter)
         else:
             prop = setting.get("property")
@@ -4523,6 +4926,29 @@ def _check_iso_original(data, start, *, photo):
             "Missing video track or media data")
 
 
+def _check_webp_privacy(data):
+    require(data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+            and int.from_bytes(data[4:8], "little") + 8 == len(data), "Invalid WebP container")
+
+    def check_chunks(cursor, limit, *, frame=False):
+        while cursor < limit:
+            require(cursor + 8 <= limit, "Truncated WebP metadata")
+            tag, size = struct.unpack_from("<4sI", data, cursor)
+            start = cursor + 8
+            cursor = start + size + (size & 1)
+            require(cursor <= limit, "Invalid WebP chunk size")
+            require(tag not in (b"EXIF", b"XMP "), "Remove WebP EXIF and XMP before sharing")
+            if not frame and tag == b"ANMF":
+                # Frame payloads can contain private chunks after the image.
+                require(size >= 16, "Truncated WebP frame header")
+                check_chunks(start + 16, start + size, frame=True)
+            else:
+                require(tag in (b"VP8 ", b"VP8L", b"ALPH") or (not frame and tag in (b"VP8X", b"ICCP", b"ANIM")),
+                        f"Remove unverified WebP metadata {tag!r} before sharing")
+
+    check_chunks(12, len(data))
+
+
 def scan_original_privacy(name, data, *, kind=None):
     """Check known binary and textual location markers across the whole original, including motion tails."""
     try:
@@ -4540,17 +4966,26 @@ def _scan_original(name, data, kind):
     iso = data[4:8] == b"ftyp"
     if kind == "embeddedMotionPhoto" and not jpeg:
         return [f"{name}: cannot verify the embedded movie"]
-    if jpeg and suffix in (".jpg", ".jpeg") and kind != "video":
+    if jpeg and suffix in (".jpg", ".jpeg") and kind == "image":
+        _, metadata = inspect_jpeg_cover(data, repository=True)
+        if metadata:
+            return [f"{name}: {item}" for item in metadata]
+    elif jpeg and suffix in (".jpg", ".jpeg") and kind != "video":
         _check_jpeg_privacy(data, motion=kind == "embeddedMotionPhoto")
     elif tiff and suffix in (".dng", ".tif", ".tiff") and kind != "video":
         _check_tiff_privacy(data, 0)
+    elif kind == "image" and suffix == ".webp":
+        _check_webp_privacy(data)
     elif png and suffix == ".png" and kind != "video":
         check_static_png_chunks(data, name)
         cursor = 8
         while cursor < len(data):
             size, chunk = struct.unpack_from(">I4s", data, cursor)
             if chunk == b"eXIf":
+                require(kind != "image", "Remove PNG EXIF before sharing")
                 _check_tiff_privacy(data[cursor + 8:cursor + 8 + size], 0)
+            elif kind == "image" and chunk == b"iCCP":
+                pass  # Preserve the color profile of an imported image.
             elif chunk not in (b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM",
                                b"sRGB", b"sBIT", b"pHYs", b"bKGD", b"cICP", b"mDCV", b"cLLI"):
                 return [f"{name}: remove unverified PNG metadata {chunk!r} before release"]
@@ -4632,13 +5067,16 @@ def check_release_notices(files, prefix="", *, nodes=(), cover=True):
 COMMON_NOT_CHECKED = (
     "Program compilation and execution (including WGSL source and bindings, WASM signatures and instructions)",
     "Image and media decoding",
-    "PNG LUT and font contents",
+    "Font contents and the device memory budget for materials",
     "Image quality, performance, and delivery for all four uses",
+    "HDR rendering: SDR base versus control at fixed input, and source highlight gain at fixed headroom",
 )
 
 
 def recipe_not_checked(report):
     not_checked = list(COMMON_NOT_CHECKED)
+    not_checked.append("Full metadata review and visible private details in recipe photos and movies")
+    not_checked.append("Live Photo source alignment, mapped key frame, and state at that frame")
     if report["uncheckedParallelGeometry"]:
         not_checked.append("Main video route geometry for built-in nodes without geometry in the catalog. The app checks at import")
     if report["uncheckedConversionTailRuntime"]:
@@ -4675,6 +5113,11 @@ def inspect_package(path, *, official=False, official_nodes=None, release=False)
         report.pop("uncheckedConversionTailRuntime")
     else:
         report = check_original(files)
+        not_checked = [
+            "Decoding originals and verifying their actual input sources, orientation, and timing",
+            "Live Photo pairing metadata and key time, including embedded motion",
+            "Import and recipe support on the target device",
+        ]
     report["warnings"] = notes + report["warnings"]
     if release:
         require(not report["warnings"], "Release requires zero warnings: " + "; ".join(report["warnings"]))
@@ -4694,6 +5137,7 @@ def inspect_package(path, *, official=False, official_nodes=None, release=False)
             require(not privacy_issues, "Original media privacy scan failed: " + "; ".join(privacy_issues))
         report["releaseGate"] = "passed"
     report.update({"bytes": len(data), "sha256": sha(data), "files": len(files),
+                   "creator": creator_identity(official_nodes),
                    "scope": "g4-structure-manifest-and-file-identity",
                    "notChecked": not_checked})
     return report
@@ -4701,15 +5145,23 @@ def inspect_package(path, *, official=False, official_nodes=None, release=False)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("package", help="G4 package to check (.g4n, .g4r, or .g4o)")
+    parser.add_argument("package", nargs="?", help="G4 package to check (.g4n, .g4r, or .g4o)")
+    parser.add_argument("--identity", action="store_true", help="Print the Creator release, checker and rules identity")
     parser.add_argument("--release", action="store_true",
-                        help="Require nonempty license and cover notices, no warnings and a single cover JPEG without embedded thumbnails, trailing data, APP11 (including C2PA), EXIF, XMP, or nonempty IPTC or COM. Scan originals in .g4o for location and serial numbers")
+                        help="Require notices, clean covers and no warnings. Check recipe materials and originals for privacy risks")
     parser.add_argument("--official", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--official-nodes", type=Path, metavar="JSON", help=argparse.SUPPRESS)
     options = parser.parse_args()
     try:
-        report = check_package(options.package, official=options.official,
-                               official_nodes=options.official_nodes, release=options.release)
+        if options.identity:
+            if options.package or options.release or options.official:
+                parser.error("--identity does not accept a package or release options")
+            report = creator_identity(options.official_nodes)
+        else:
+            if not options.package:
+                parser.error("provide a package or use --identity")
+            report = check_package(options.package, official=options.official,
+                                   official_nodes=options.official_nodes, release=options.release)
     except Invalid as error:
         print("Invalid package: " + str(error), file=sys.stderr)
         sys.exit(1)
