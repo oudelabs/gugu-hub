@@ -69,20 +69,21 @@ def create(destination, example, title):
     return {"source": str(destination), "id": manifest["id"], "version": manifest["version"]}
 
 
-def draft(source, index, recipes):
+def draft(source, index, recipes, *, official_nodes=None):
     files = source_files(source)
     if not index:
         require(not recipes, "--recipe requires --index-files")
         return files
     manifest = g4.read_json(files["manifest.json"], "manifest.json")
     require(isinstance(manifest, dict) and "files" not in manifest, "Use --index-files only with an unindexed draft")
+    catalog = g4.official_node_catalog(official_nodes) if recipes else None
     remaining = LIMIT - sum(map(len, files.values()))
     for path in recipes:
         require(path.suffix.lower() == ".g4r" and path.stat().st_size <= 320 << 20, "Expected a .g4r file")
         content = g4.read_entries(path.read_bytes(), "recipe")
         remaining -= sum(map(len, content.values()))
         require(remaining >= 0 and len(files) + len(content) <= g4.MAX_ENTRIES, "Camera exceeds file budget")
-        report = g4.check_recipe(content)
+        report = g4.check_recipe(content, catalog=catalog)
         prefix = "recipes/" + report["id"] + "/"
         require(not any(name.startswith(prefix) for name in files), "Recipe already present")
         files.update({prefix + name: value for name, value in content.items()})
@@ -177,7 +178,7 @@ def main():
                 if args.command == "build":
                     candidate = work / "camera.g4c"
                     require(args.trial is None or not args.release, "--trial and --release are mutually exclusive")
-                    files = draft(args.source, args.index_files, args.recipe)
+                    files = draft(args.source, args.index_files, args.recipe, official_nodes=args.official_nodes)
                     if args.trial is not None:
                         camera.apply_trial(files, args.trial)
                     camera.archive(files, candidate)

@@ -11,7 +11,7 @@ English · [简体中文](SKILL.zh-CN.md)
 
 | Target app | Nodes and recipes | Cameras |
 | --- | --- | --- |
-| GUGU iOS 1.1.0 | G4 Level 2 | Camera level 1 |
+| GUGU iOS version in [bundled rules](references/builtin-validation.json) (`iosVersion`) | G4 Level 2 | Camera level 1 |
 | GUGU iOS 1.0.0 | First-release format, use the original examples | Unsupported |
 
 These are authoring targets. Verify import, capture and saving in the target app. Check Android version support separately.
@@ -25,6 +25,8 @@ Create a camera body for the shooting experience or a recipe for the resulting i
 - **Develop a node.** Follow the [node quick start](workflows/node.en.md#quick-start) when the user asks for a node or the available nodes cannot provide a required effect or interaction. Wrap a single-node candidate as a `.g4r` to shoot a test quickly. Deliver a `.g4n` when the user wants a node.
 - **Review nodes, recipes or original media.** For package structure, run `g4_check.py` and report `warnings` and `notChecked`. For image quality, real capture results, or performance, follow the [review checklist](workflows/review.en.md).
 - **Collect original media.** Capture and export a `.g4o` in GUGU. Follow the [original media guide](references/original-guide.en.md#capture-and-export).
+
+For standalone and camera recipes, [check the complete instance](workflows/recipe.en.md#complete-instance-parameters) against the exact referenced version. Include default values and material references. Omit materials selected by a node index. Report parameter coverage, app import and actual capture separately.
 
 When making a recipe, offer [optional choices](workflows/recipe.en.md#optional-choices) for the cover, name, language, category, controls and shooting hint. Honor choices already made. If the user delegates these details, choose sensible defaults and continue.
 
@@ -47,7 +49,7 @@ Run commands from the skill directory with Python 3.11+. WebGPU preview listens 
 | Task | Tool |
 | --- | --- |
 | Camera | [Build and import a camera](workflows/camera.en.md) |
-| Check a node, recipe or original media | `python3 scripts/g4_check.py <package>`. Review unverified items. Check exact [example versions](workflows/recipe.en.md#start-on-a-computer) offline. Other built-in references need a publisher check. Verify parameters and availability in the app. |
+| Check a node, recipe or original media | `python3 scripts/g4_check.py <package>`. [Check offline](workflows/recipe.en.md#complete-instance-parameters) for the level, instance parameters, material paths and conversion bindings of all built-in nodes in the target release. Review warnings and unchecked items. Verify availability in the target app. |
 | Start a recipe with built-ins | `python3 scripts/pack_g4.py --init-recipe last-train ../my-look`. Also accepts `mms` or `silver`. See [desktop creation](workflows/recipe.en.md#start-on-a-computer). |
 | Pack draft files | `python3 scripts/pack_g4.py --prepare package out.g4n`. Use `out.g4r` when packing a recipe draft. See the [node source layout](workflows/node.en.md#source-layout) or [recipe package layout](workflows/recipe.en.md#packing-and-identity). |
 | Preview or try a single node | Use the [node quick start](workflows/node.en.md#quick-start) for commands and tuning steps. |

@@ -31,7 +31,7 @@ Git holds source and small assets, with a limit of 1 MiB per file. Binary files 
 
 ## Check locally
 
-Run the repository audit from the root and check finished packages with `--release`. [Example references](skills/gugu-creator/workflows/recipe.en.md#start-on-a-computer) can be checked offline for G4 Level. Verify built-ins in GUGU. Include IDs, versions, warnings and unchecked items in your PR. Maintainers recheck with the matching private catalog. Publication requires zero warnings.
+Run the repository audit from the root and check finished packages with `--release`. Creator uses the [bundled rules](skills/gugu-creator/references/builtin-validation.json) to check G4 levels, instance parameters, material paths and conversion bindings offline for every built-in node in the specified GUGU iOS version. Release checks stop if the exact version of a referenced node is missing. Verify availability in the target app. Include node IDs, versions, warnings and unchecked items in your PR. Maintainers recheck with the matching private catalog. Publication requires zero warnings.
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .

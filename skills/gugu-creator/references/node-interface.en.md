@@ -1,4 +1,4 @@
-<!-- Generated reference from docs/node-interface.en.md. Reference set version 2026-12-18. Run commands from the skill directory. -->
+<!-- Generated reference from docs/node-interface.en.md. Reference set version 2026-12-19. Run commands from the skill directory. -->
 
 # Node runtime interface
 

@@ -66,7 +66,19 @@ To add exposure to Last Train, append this instance to `nodes`, set `routes[0].n
 {"id":"grade","node":{"id":"ai.oude.node.lut","version":"1.0.1"},"parameters":{"lookup_table":{"package":"recipe","path":"materials/look.cube"},"amount":80,"input_encoding":"srgb","output_encoding":"srgb","interpolation":"tetrahedral"}}
 ```
 
-**Offline scope.** For GUGU iOS 1.1.0, exact G4 Level 2 processing references with the prefix `ai.oude.node.` are checked against published examples. Version 1.0.1 covers `tone`, `curve`, `grain`, `rgb-split`, `lut` and `auto-exposure`. Version 1.1.0 covers `soft-glow` and `fotufilm`. For still RAW photos the auto-exposure example uses `{"metering":"overall"}`. The offline report names the level evidence in `levelSource`. A null `builtin` means no device lookup. Confirm availability, settings, shortcuts and results in the app. Other IDs or versions raise warnings and block release checking. Submit those references and the report for maintainer review. Never invent a version or supply a fabricated catalog.
+**Offline scope.** The [built-in validation rules](../references/builtin-validation.json) cover all built-in nodes for the GUGU iOS release named by `iosVersion`. Recipes and cameras use the same rules to check the level, instance parameters, material paths and conversion bindings for each exact reference. The report shows the target app in `levelSource` and the resolved compatible version in `builtin`. An unknown exact version triggers a warning and blocks `--release` even if a compatible version exists. Check the target app and installed Creator versions. Offline checks do not query devices.
+
+### Complete instance parameters
+
+Write [every instance parameter](../references/recipe-guide.en.md#node-instances) for the referenced version in `nodes[].parameters`, including unchanged defaults. A list of adjustments can omit unchanged values. Start from a complete instance exported by the matching app version and edit the desired values. Reference built-in materials with `package: "node"` and the exact path. Retain the selector and omit the material chosen by its index. `--prepare` updates file tables and digests without filling in omitted parameters.
+
+For example, Levitan uses `ai.oude.node.oil-painting` 1.1.1. Supplying only the music choice `score` leaves out the lettering and brush images. Include all three entries below. The node selects `score_file` from `score`, so omit it from the recipe.
+
+```json
+{"letters":{"package":"node","path":"materials/lettering.png"},"brushes":{"package":"node","path":"materials/brushes.png"},"score":"shore"}
+```
+
+Read `officialNodes[].parameterCheck` for each reference. The value `values` indicates static checks of parameter keys, values and material paths. The value `unverified` means the exact declaration was unavailable. Fix the reported instance and parameter names in the draft, then repack. Review `notChecked` and verify shortcuts and runtime behavior in the target app.
 
 ### Adapt an existing LUT recipe
 

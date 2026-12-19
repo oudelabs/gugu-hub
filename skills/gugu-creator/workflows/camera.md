@@ -11,6 +11,8 @@
 3. 为新作品生成独立 ID。试装与公开发布各用独立 ID，各从修订 1 开始。安装或分发后，根清单有变化就提高对应身份的修订。补齐自己的无标题、无水印 1280 × 960 JPEG 封面 `media/cover.jpg`（最多 512 KiB）、来源和使用许可 `licenses/cover.txt`、作品许可 `licenses/license.txt`。标明复用内容的来源、许可与改动。去除不应公开的元数据。
 4. 机身外层用 `cameraLevel: 1`。保留空的 `recipes` 即可使用公共配方。若需要专属风格，先单独验证 G4R，再按 `recipes/<id>/` 展开完整配方，保留清单原始字节，在相机的有序列表登记配方 ID、修订和清单 SHA-256。内嵌配方按自身 `g4Level` 判断兼容性。
 
+自带配方与独立配方都要[写全实例参数](recipe.md#完整实例参数)。先逐份检查 `.g4r`，再检查最终 `.g4c` 的 `recipeChecks[].officialNodes[].parameterCheck` 与 `notChecked`。生成导入码前确认提供的是最后一次检查过的包。
+
 ## 按操作增加个性
 
 | 想要的体验 | 制作与检查重点 |
@@ -39,7 +41,7 @@ python3 scripts/camera_package.py preview blue-trial.g4c blue.html
 
 本地打开 HTML，可切换查看触区。预览按设计坐标绘制，用封面代替取景画面，实际状态、手势和动效在设备上确认。原样复建可直接用 `assets/cameras/field-m`、`assets/cameras/mms-03` 或 `assets/cameras/after-school` 作为源目录。另做新作品用 init 分配新相机 ID，保留署名并记录改动。修改内嵌配方时需另行处理配方身份和文件表。
 
-仅根清单没有 `files` 时加 `--index-files`。在这条制包命令中追加 `--recipe look.g4r` 可将校验过的配方加入输出，允许重复，不改源目录。保留输入配方供复建。查看警告、未验项和两种摘要。发布方的 `--release` 要求零警告并核对许可。按配方 ID 查看 `recipeChecks` 的内置引用和未验项。零警告时仍须在 App 确认参数和快捷项。自带配方按[示例版本](recipe.md#电脑上从示例开始)核对，其他内置引用请维护者核实。试装需在目标 App 确认实际支持情况。
+仅根清单没有 `files` 时加 `--index-files`。在这条制包命令中追加 `--recipe look.g4r` 可将校验过的配方加入输出，允许重复，不改源目录。保留输入配方供复建。查看警告、未验项和两种摘要。发布方的 `--release` 要求零警告并核对许可。按配方 ID 查看 `recipeChecks` 的内置引用和未验项。零警告时仍须在 App 确认参数和快捷项。自带配方使用相同的[内置节点离线规则](recipe.md#电脑上从示例开始)。试装需在目标 App 确认实际支持情况。
 
 在支持相机导入的 iOS 版 GUGU 中，可从「文件」或 AirDrop 打开 `.g4c`，也可在「设置 → 切换相机」点导入并选择文件。经授权后，在可信局域网运行 `python3 scripts/serve_import_qr.py blue-trial.g4c --qr blue.png --port 0`，用 GUGU 取景器或系统相机扫码即可导入。需要额外的文件下载码时加 `--download-qr download.png`。传完按 Ctrl+C 停止共享。
 

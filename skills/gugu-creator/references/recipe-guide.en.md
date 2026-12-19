@@ -1,8 +1,8 @@
-<!-- Generated reference from docs/recipes.en.md. Reference set version 2026-12-18. Run commands from the skill directory. -->
+<!-- Generated reference from docs/recipes.en.md. Reference set version 2026-12-19. Run commands from the skill directory. -->
 
 # Recipe specification
 
-Version: 2026-12-17. English · [简体中文](recipe-guide.md)
+Version: 2026-12-19. English · [简体中文](recipe-guide.md)
 
 **G4 Level 2 is not yet released.** Check the [level table](g4.en.md#level-table) and verify that your tools and target app support the features you use.
 
@@ -466,7 +466,7 @@ Save the manifest as `package/manifest.json` and the text below as `package/loca
     {"id": "tone-photo", "node": {"id": "ai.oude.node.tone", "version": "1.0.1"}, "parameters": {"ev": 0.3, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}},
     {"id": "tone-live", "node": {"id": "ai.oude.node.tone", "version": "1.0.1"}, "parameters": {"ev": 0.1, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}},
     {"id": "tone-movie", "node": {"id": "ai.oude.node.tone", "version": "1.0.1"}, "parameters": {"ev": 0.2, "contrast": 0, "highlights": 0, "shadows": 0, "whites": 0, "blacks": 0}},
-    {"id": "halation", "node": {"id": "ai.oude.node.halation", "version": "1.1.0"}, "parameters": {"amount": 0.7, "size": 1}}
+    {"id": "halation", "node": {"id": "ai.oude.node.halation", "version": "1.1.0"}, "parameters": {"amount": 0.7, "size": 1, "threshold": 0.45}}
   ],
   "routes": [
     {"id": "photo", "nodes": ["tone-photo"]},

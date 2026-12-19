@@ -1,0 +1,3704 @@
+{
+  "format": "gugu-builtin-validation",
+  "iosVersion": "1.1.1",
+  "rules": [
+    {
+      "id": "ai.oude.node.ascii",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "palette": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "original"
+                },
+                {
+                  "value": "white"
+                },
+                {
+                  "value": "paper"
+                },
+                {
+                  "value": "green"
+                }
+              ]
+            },
+            "density": {
+              "type": "integer",
+              "min": 24,
+              "max": 150
+            },
+            "contrast": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2.5
+            },
+            "subject_only": {
+              "type": "boolean"
+            },
+            "contour": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.auto-exposure",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "metering": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "overall"
+                },
+                {
+                  "value": "center"
+                },
+                {
+                  "value": "highlight"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.border",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "affine",
+          "instanceParameters": {
+            "style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "classic"
+                },
+                {
+                  "value": "instant"
+                },
+                {
+                  "value": "xpan"
+                },
+                {
+                  "value": "floating"
+                },
+                {
+                  "value": "watermark"
+                },
+                {
+                  "value": "darkroom"
+                },
+                {
+                  "value": "framed"
+                },
+                {
+                  "value": "film"
+                }
+              ]
+            },
+            "aspect": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "original"
+                },
+                {
+                  "value": "1-1"
+                },
+                {
+                  "value": "3-4"
+                },
+                {
+                  "value": "4-5"
+                },
+                {
+                  "value": "2-3"
+                },
+                {
+                  "value": "9-16"
+                },
+                {
+                  "value": "4-3"
+                },
+                {
+                  "value": "5-4"
+                },
+                {
+                  "value": "3-2"
+                },
+                {
+                  "value": "16-9"
+                }
+              ]
+            },
+            "finish": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "black"
+                },
+                {
+                  "value": "white"
+                },
+                {
+                  "value": "walnut"
+                }
+              ]
+            },
+            "wall_size": {
+              "type": "number",
+              "min": 0,
+              "max": 25
+            },
+            "film_format": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "135"
+                },
+                {
+                  "value": "120"
+                }
+              ]
+            },
+            "scale": {
+              "type": "number",
+              "min": 28,
+              "max": 94
+            },
+            "width": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "backdrop_kind": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "solid"
+                },
+                {
+                  "value": "pattern"
+                },
+                {
+                  "value": "image"
+                },
+                {
+                  "value": "blur"
+                }
+              ]
+            },
+            "backdrop_pattern": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "cotton"
+                },
+                {
+                  "value": "watercolor"
+                },
+                {
+                  "value": "linen"
+                },
+                {
+                  "value": "grid"
+                },
+                {
+                  "value": "dots"
+                },
+                {
+                  "value": "pinstripe"
+                },
+                {
+                  "value": "gingham"
+                },
+                {
+                  "value": "checker"
+                },
+                {
+                  "value": "herringbone"
+                },
+                {
+                  "value": "diamond"
+                },
+                {
+                  "value": "terrazzo"
+                },
+                {
+                  "value": "polka"
+                },
+                {
+                  "value": "dalmatian"
+                },
+                {
+                  "value": "daisy"
+                },
+                {
+                  "value": "blossom"
+                },
+                {
+                  "value": "botanical"
+                }
+              ]
+            },
+            "color": {
+              "type": "color"
+            },
+            "backdrop_color_mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "fixed"
+                },
+                {
+                  "value": "adaptive-light"
+                },
+                {
+                  "value": "adaptive-dark"
+                }
+              ]
+            },
+            "backdrop_mood": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "natural"
+                },
+                {
+                  "value": "spotlight"
+                },
+                {
+                  "value": "airy"
+                }
+              ]
+            },
+            "backdrop_image": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "corner_radius": {
+              "type": "number",
+              "min": 0,
+              "max": 25
+            },
+            "shadow": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "capture_info": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "off"
+                },
+                {
+                  "value": "split"
+                },
+                {
+                  "value": "minimal"
+                },
+                {
+                  "value": "full"
+                },
+                {
+                  "value": "date"
+                }
+              ]
+            },
+            "show_location": {
+              "type": "boolean"
+            },
+            "custom_text": {
+              "type": "text",
+              "maxLength": 32
+            },
+            "font_bold": {
+              "type": "material",
+              "kind": "font",
+              "accept": [
+                ".ttf",
+                ".otf"
+              ],
+              "control": {
+                "type": "file"
+              }
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.burn-reveal",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "bottom": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "duration": {
+              "type": "number",
+              "min": 0.5,
+              "max": 8.0
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.cat-meow",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "assist",
+          "instanceParameters": {
+            "meow": {
+              "type": "material",
+              "kind": "audio",
+              "accept": [
+                ".wav",
+                ".m4a"
+              ],
+              "list": {
+                "max": 8
+              },
+              "control": {
+                "type": "file"
+              }
+            },
+            "volume": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            }
+          },
+          "nodeMaterials": [
+            "materials/cat_meow.m4a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.collage",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "affine",
+          "instanceParameters": {
+            "aspect": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "3-4"
+                },
+                {
+                  "value": "4-5"
+                },
+                {
+                  "value": "2-3"
+                },
+                {
+                  "value": "9-16"
+                },
+                {
+                  "value": "1-1"
+                },
+                {
+                  "value": "4-3"
+                },
+                {
+                  "value": "3-2"
+                },
+                {
+                  "value": "16-9"
+                }
+              ]
+            },
+            "template": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "duo-h"
+                },
+                {
+                  "value": "duo-v"
+                },
+                {
+                  "value": "trio-hero-left"
+                },
+                {
+                  "value": "trio-hero-top"
+                },
+                {
+                  "value": "trio-strip-v"
+                },
+                {
+                  "value": "quad-grid"
+                },
+                {
+                  "value": "quad-hero-top"
+                },
+                {
+                  "value": "six-grid"
+                },
+                {
+                  "value": "nine-grid"
+                },
+                {
+                  "value": "slant-duo"
+                },
+                {
+                  "value": "slant-v-trio"
+                },
+                {
+                  "value": "slant-strip-trio"
+                },
+                {
+                  "value": "slant-manga-quad"
+                },
+                {
+                  "value": "slant-cross-quad"
+                }
+              ]
+            },
+            "slot_0_offset": {
+              "type": "point",
+              "control": {
+                "type": "collage"
+              }
+            },
+            "margin": {
+              "type": "number",
+              "min": 0.0,
+              "max": 16.0
+            },
+            "gap": {
+              "type": "number",
+              "min": 0.0,
+              "max": 16.0
+            },
+            "corner_radius": {
+              "type": "number",
+              "min": 0.0,
+              "max": 25.0
+            },
+            "inner_shadow": {
+              "type": "number",
+              "min": 0.0,
+              "max": 100.0
+            },
+            "slant_angle": {
+              "type": "number",
+              "min": -60.0,
+              "max": 60.0
+            },
+            "backdrop_kind": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "solid"
+                },
+                {
+                  "value": "pattern"
+                },
+                {
+                  "value": "image"
+                },
+                {
+                  "value": "blur"
+                }
+              ]
+            },
+            "backdrop_pattern": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "cotton"
+                },
+                {
+                  "value": "watercolor"
+                },
+                {
+                  "value": "linen"
+                },
+                {
+                  "value": "grid"
+                },
+                {
+                  "value": "dots"
+                },
+                {
+                  "value": "pinstripe"
+                },
+                {
+                  "value": "gingham"
+                },
+                {
+                  "value": "checker"
+                },
+                {
+                  "value": "herringbone"
+                },
+                {
+                  "value": "diamond"
+                },
+                {
+                  "value": "terrazzo"
+                },
+                {
+                  "value": "polka"
+                },
+                {
+                  "value": "dalmatian"
+                },
+                {
+                  "value": "daisy"
+                },
+                {
+                  "value": "blossom"
+                },
+                {
+                  "value": "botanical"
+                }
+              ]
+            },
+            "background": {
+              "type": "color"
+            },
+            "backdrop_color_mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "fixed"
+                },
+                {
+                  "value": "adaptive-light"
+                },
+                {
+                  "value": "adaptive-dark"
+                }
+              ]
+            },
+            "backdrop_mood": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "natural"
+                },
+                {
+                  "value": "spotlight"
+                },
+                {
+                  "value": "airy"
+                }
+              ]
+            },
+            "backdrop_image": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_2": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_3": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_4": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_5": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_6": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_7": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_8": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "photo_9": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "slot_0_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_0_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_1_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_1_offset": {
+              "type": "point"
+            },
+            "slot_1_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_2_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_2_offset": {
+              "type": "point"
+            },
+            "slot_2_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_3_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_3_offset": {
+              "type": "point"
+            },
+            "slot_3_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_4_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_4_offset": {
+              "type": "point"
+            },
+            "slot_4_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_5_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_5_offset": {
+              "type": "point"
+            },
+            "slot_5_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_6_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_6_offset": {
+              "type": "point"
+            },
+            "slot_6_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_7_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_7_offset": {
+              "type": "point"
+            },
+            "slot_7_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_8_source": {
+              "type": "integer",
+              "min": -1,
+              "max": 8
+            },
+            "slot_8_offset": {
+              "type": "point"
+            },
+            "slot_8_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.compare",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "affine",
+          "instanceParameters": {
+            "mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "split"
+                },
+                {
+                  "value": "pair"
+                }
+              ]
+            },
+            "layout": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "auto"
+                },
+                {
+                  "value": "side-by-side"
+                },
+                {
+                  "value": "stacked"
+                }
+              ]
+            },
+            "direction": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "vertical"
+                },
+                {
+                  "value": "horizontal"
+                },
+                {
+                  "value": "diagonal"
+                }
+              ]
+            },
+            "position": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "angle": {
+              "type": "number",
+              "min": -90,
+              "max": 90
+            },
+            "swap": {
+              "type": "boolean"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.crop-rotate",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "affine",
+          "instanceParameters": {
+            "aspect": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "free"
+                },
+                {
+                  "value": "original"
+                },
+                {
+                  "value": "1-1"
+                },
+                {
+                  "value": "4-3"
+                },
+                {
+                  "value": "3-4"
+                },
+                {
+                  "value": "3-2"
+                },
+                {
+                  "value": "2-3"
+                },
+                {
+                  "value": "16-9"
+                },
+                {
+                  "value": "9-16"
+                }
+              ]
+            },
+            "center": {
+              "type": "point",
+              "control": {
+                "type": "crop"
+              }
+            },
+            "width": {
+              "type": "number",
+              "min": 1,
+              "max": 100
+            },
+            "height": {
+              "type": "number",
+              "min": 1,
+              "max": 100
+            },
+            "turns": {
+              "type": "integer",
+              "min": 0,
+              "max": 3
+            },
+            "angle": {
+              "type": "number",
+              "min": -45,
+              "max": 45
+            },
+            "flip_h": {
+              "type": "boolean"
+            },
+            "flip_v": {
+              "type": "boolean"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.curve",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "channel": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "rgb"
+                },
+                {
+                  "value": "red"
+                },
+                {
+                  "value": "green"
+                },
+                {
+                  "value": "blue"
+                }
+              ]
+            },
+            "rgb": {
+              "type": "curve"
+            },
+            "red": {
+              "type": "curve"
+            },
+            "green": {
+              "type": "curve"
+            },
+            "blue": {
+              "type": "curve"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.cyanotype",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "exposure": {
+              "type": "number",
+              "min": -2,
+              "max": 2
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.date-stamp",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "format": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "yy-dot"
+                },
+                {
+                  "value": "apostrophe"
+                },
+                {
+                  "value": "yyyy-dot"
+                },
+                {
+                  "value": "yy-slash"
+                },
+                {
+                  "value": "mm-dd-yy"
+                }
+              ]
+            },
+            "color": {
+              "type": "color"
+            },
+            "position": {
+              "type": "point",
+              "control": {
+                "type": "layout"
+              }
+            },
+            "size": {
+              "type": "number",
+              "min": 0.015,
+              "max": 0.1
+            },
+            "rotation": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "opacity": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "digits": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".png"
+              ]
+            }
+          },
+          "nodeMaterials": [
+            "materials/digit-atlas.png"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.double-exposure",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "image": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "screen"
+                },
+                {
+                  "value": "average"
+                },
+                {
+                  "value": "add"
+                },
+                {
+                  "value": "lighten"
+                },
+                {
+                  "value": "darken"
+                }
+              ]
+            },
+            "strength": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "position": {
+              "type": "point",
+              "control": {
+                "type": "layout"
+              }
+            },
+            "scale": {
+              "type": "number",
+              "min": 20,
+              "max": 300
+            },
+            "rotation": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.film-accident",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "leak": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "dust": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "scratch": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "static_marks": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.fotufilm",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "film": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "acros100"
+                },
+                {
+                  "value": "aerochrome1443"
+                },
+                {
+                  "value": "aerocolor2460"
+                },
+                {
+                  "value": "agfachrome100"
+                },
+                {
+                  "value": "agfachrome200"
+                },
+                {
+                  "value": "agfachrome50"
+                },
+                {
+                  "value": "astia100f"
+                },
+                {
+                  "value": "c200"
+                },
+                {
+                  "value": "cinestill400d"
+                },
+                {
+                  "value": "cinestill800t"
+                },
+                {
+                  "value": "delta3200"
+                },
+                {
+                  "value": "doublex5222"
+                },
+                {
+                  "value": "ektachromee100"
+                },
+                {
+                  "value": "ektar100"
+                },
+                {
+                  "value": "eterna500"
+                },
+                {
+                  "value": "eternavivid500"
+                },
+                {
+                  "value": "f64d"
+                },
+                {
+                  "value": "fp4plus125"
+                },
+                {
+                  "value": "gold200"
+                },
+                {
+                  "value": "hp5plus400"
+                },
+                {
+                  "value": "infraredcolor"
+                },
+                {
+                  "value": "instaxmini"
+                },
+                {
+                  "value": "instaxwide"
+                },
+                {
+                  "value": "kodachrome200"
+                },
+                {
+                  "value": "kodachrome25"
+                },
+                {
+                  "value": "kodachrome64"
+                },
+                {
+                  "value": "kodacolor100"
+                },
+                {
+                  "value": "lomochromemetropolis"
+                },
+                {
+                  "value": "lomochromepurple"
+                },
+                {
+                  "value": "lomochrometurquoise"
+                },
+                {
+                  "value": "lomocolor100"
+                },
+                {
+                  "value": "phoenix200"
+                },
+                {
+                  "value": "portra400"
+                },
+                {
+                  "value": "pro160ns"
+                },
+                {
+                  "value": "pro400h"
+                },
+                {
+                  "value": "provia100f"
+                },
+                {
+                  "value": "reala100"
+                },
+                {
+                  "value": "reala500d"
+                },
+                {
+                  "value": "superia200"
+                },
+                {
+                  "value": "superia400"
+                },
+                {
+                  "value": "tmax100"
+                },
+                {
+                  "value": "trix400"
+                },
+                {
+                  "value": "ultramax400"
+                },
+                {
+                  "value": "velvia50"
+                },
+                {
+                  "value": "verita200d"
+                },
+                {
+                  "value": "vision250d"
+                },
+                {
+                  "value": "vision500t"
+                }
+              ]
+            },
+            "grain": {
+              "type": "number",
+              "min": 0,
+              "max": 2
+            },
+            "halation": {
+              "type": "number",
+              "min": 0,
+              "max": 2
+            },
+            "stocks": {
+              "type": "material",
+              "kind": "buffer",
+              "accept": [
+                ".f32"
+              ]
+            }
+          },
+          "nodeMaterials": [
+            "materials/stocks.f32"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.frame-grid",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "g4Level": 2,
+          "kind": "conversion",
+          "instanceParameters": {
+            "aspect": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "3-4"
+                },
+                {
+                  "value": "4-5"
+                },
+                {
+                  "value": "2-3"
+                },
+                {
+                  "value": "9-16"
+                },
+                {
+                  "value": "1-1"
+                },
+                {
+                  "value": "4-3"
+                },
+                {
+                  "value": "3-2"
+                },
+                {
+                  "value": "16-9"
+                }
+              ]
+            },
+            "template": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "trio-strip-v"
+                },
+                {
+                  "value": "duo-h"
+                },
+                {
+                  "value": "duo-v"
+                },
+                {
+                  "value": "trio-hero-left"
+                },
+                {
+                  "value": "trio-hero-top"
+                },
+                {
+                  "value": "quad-grid"
+                },
+                {
+                  "value": "quad-hero-top"
+                },
+                {
+                  "value": "six-grid"
+                },
+                {
+                  "value": "nine-grid"
+                },
+                {
+                  "value": "slant-duo"
+                },
+                {
+                  "value": "slant-v-trio"
+                },
+                {
+                  "value": "slant-strip-trio"
+                },
+                {
+                  "value": "slant-manga-quad"
+                },
+                {
+                  "value": "slant-cross-quad"
+                }
+              ]
+            },
+            "slot_0_offset": {
+              "type": "point",
+              "control": {
+                "type": "collage"
+              }
+            },
+            "margin": {
+              "type": "number",
+              "min": 0.0,
+              "max": 16.0
+            },
+            "gap": {
+              "type": "number",
+              "min": 0.0,
+              "max": 16.0
+            },
+            "corner_radius": {
+              "type": "number",
+              "min": 0.0,
+              "max": 25.0
+            },
+            "inner_shadow": {
+              "type": "number",
+              "min": 0.0,
+              "max": 100.0
+            },
+            "slant_angle": {
+              "type": "number",
+              "min": -60.0,
+              "max": 60.0
+            },
+            "backdrop_kind": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "solid"
+                },
+                {
+                  "value": "pattern"
+                },
+                {
+                  "value": "image"
+                },
+                {
+                  "value": "blur"
+                }
+              ]
+            },
+            "backdrop_pattern": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "cotton"
+                },
+                {
+                  "value": "watercolor"
+                },
+                {
+                  "value": "linen"
+                },
+                {
+                  "value": "grid"
+                },
+                {
+                  "value": "dots"
+                },
+                {
+                  "value": "pinstripe"
+                },
+                {
+                  "value": "gingham"
+                },
+                {
+                  "value": "checker"
+                },
+                {
+                  "value": "herringbone"
+                },
+                {
+                  "value": "diamond"
+                },
+                {
+                  "value": "terrazzo"
+                },
+                {
+                  "value": "polka"
+                },
+                {
+                  "value": "dalmatian"
+                },
+                {
+                  "value": "daisy"
+                },
+                {
+                  "value": "blossom"
+                },
+                {
+                  "value": "botanical"
+                }
+              ]
+            },
+            "background": {
+              "type": "color"
+            },
+            "backdrop_color_mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "fixed"
+                },
+                {
+                  "value": "adaptive-light"
+                },
+                {
+                  "value": "adaptive-dark"
+                }
+              ]
+            },
+            "backdrop_mood": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "natural"
+                },
+                {
+                  "value": "spotlight"
+                },
+                {
+                  "value": "airy"
+                }
+              ]
+            },
+            "backdrop_image": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "slot_0_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_1_offset": {
+              "type": "point"
+            },
+            "slot_1_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_2_offset": {
+              "type": "point"
+            },
+            "slot_2_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_3_offset": {
+              "type": "point"
+            },
+            "slot_3_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_4_offset": {
+              "type": "point"
+            },
+            "slot_4_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_5_offset": {
+              "type": "point"
+            },
+            "slot_5_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_6_offset": {
+              "type": "point"
+            },
+            "slot_6_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_7_offset": {
+              "type": "point"
+            },
+            "slot_7_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            },
+            "slot_8_offset": {
+              "type": "point"
+            },
+            "slot_8_zoom": {
+              "type": "number",
+              "min": 1.0,
+              "max": 3.0
+            }
+          },
+          "nodeMaterials": [],
+          "conversion": {
+            "inputs": {
+              "motionPhoto": {
+                "outputs": {
+                  "grid": {
+                    "media": "photo"
+                  }
+                }
+              },
+              "video": {
+                "outputs": {
+                  "grid": {
+                    "media": "photo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.glass",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "warp",
+          "instanceParameters": {
+            "style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "fluted"
+                },
+                {
+                  "value": "waves"
+                },
+                {
+                  "value": "folds"
+                }
+              ]
+            },
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "thickness": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "direction": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "vertical"
+                },
+                {
+                  "value": "horizontal"
+                },
+                {
+                  "value": "diagonal"
+                }
+              ]
+            },
+            "reflection": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.glitch",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "hard"
+                },
+                {
+                  "value": "soft"
+                }
+              ]
+            },
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "scale": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2
+            },
+            "split": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "speed": {
+              "type": "number",
+              "min": 0,
+              "max": 3
+            },
+            "variant": {
+              "type": "integer",
+              "min": 1,
+              "max": 999
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.grain",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 2
+            },
+            "size": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2
+            },
+            "color": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.halation",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "size": {
+              "type": "number",
+              "min": 0.25,
+              "max": 4
+            },
+            "threshold": {
+              "type": "number",
+              "min": 0.1,
+              "max": 0.9
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.halftone",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "mono"
+                },
+                {
+                  "value": "cmyk"
+                }
+              ]
+            },
+            "density": {
+              "type": "integer",
+              "min": 24,
+              "max": 160
+            },
+            "contrast": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2.5
+            },
+            "ink": {
+              "type": "color"
+            },
+            "paper": {
+              "type": "color"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.hsl",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "band": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "red"
+                },
+                {
+                  "value": "orange"
+                },
+                {
+                  "value": "yellow"
+                },
+                {
+                  "value": "green"
+                },
+                {
+                  "value": "aqua"
+                },
+                {
+                  "value": "blue"
+                },
+                {
+                  "value": "purple"
+                },
+                {
+                  "value": "magenta"
+                }
+              ]
+            },
+            "red_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "red_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "red_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "orange_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "orange_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "orange_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "yellow_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "yellow_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "yellow_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "green_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "green_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "green_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "aqua_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "aqua_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "aqua_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "blue_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "blue_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "blue_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "purple_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "purple_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "purple_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "magenta_hue": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "magenta_saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "magenta_lightness": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.image-overlay",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "mediaControls": {
+            "image": "image"
+          },
+          "instanceParameters": {
+            "image": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".webp"
+              ],
+              "sources": [
+                "photos",
+                "files"
+              ],
+              "media": "image",
+              "default": "unselected",
+              "control": {
+                "type": "file"
+              }
+            },
+            "position": {
+              "type": "point",
+              "control": {
+                "type": "layout"
+              }
+            },
+            "size": {
+              "type": "number",
+              "min": 4,
+              "max": 200
+            },
+            "rotation": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "opacity": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "blend": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "normal"
+                },
+                {
+                  "value": "screen"
+                },
+                {
+                  "value": "multiply"
+                },
+                {
+                  "value": "overlay"
+                },
+                {
+                  "value": "soft-light"
+                }
+              ]
+            },
+            "placement": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "overlay"
+                },
+                {
+                  "value": "behind"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.long-exposure",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "g4Level": 2,
+          "kind": "conversion",
+          "instanceParameters": {
+            "effect": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "light-trails"
+                },
+                {
+                  "value": "water-mist"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": [],
+          "conversion": {
+            "inputs": {
+              "motionPhoto": {
+                "outputs": {
+                  "result": {
+                    "media": "photo",
+                    "requiresMatchingGeometry": true
+                  }
+                }
+              },
+              "video": {
+                "outputs": {
+                  "result": {
+                    "media": "photo",
+                    "requiresMatchingGeometry": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.lut",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "lookup_table": {
+              "type": "material",
+              "kind": "lut3d",
+              "accept": [
+                ".cube",
+                ".png"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "input_encoding": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "srgb"
+                },
+                {
+                  "value": "display-p3"
+                },
+                {
+                  "value": "linear-rec2020"
+                },
+                {
+                  "value": "bt709-gamma22"
+                },
+                {
+                  "value": "rec2020-apple-log"
+                },
+                {
+                  "value": "f-gamut-flog2"
+                },
+                {
+                  "value": "s-gamut3-cine-slog3"
+                },
+                {
+                  "value": "s-gamut3-slog3"
+                },
+                {
+                  "value": "v-gamut-vlog"
+                },
+                {
+                  "value": "arri-wg3-logc3"
+                },
+                {
+                  "value": "arri-wg4-logc4"
+                },
+                {
+                  "value": "red-wg-log3g10"
+                },
+                {
+                  "value": "rec2020-nlog"
+                },
+                {
+                  "value": "f-gamut-flog"
+                },
+                {
+                  "value": "f-gamut-c-flog2-c"
+                },
+                {
+                  "value": "cinema-gamut-clog2"
+                },
+                {
+                  "value": "cinema-gamut-clog3"
+                },
+                {
+                  "value": "rec2020-llog"
+                },
+                {
+                  "value": "d-gamut-dlog"
+                },
+                {
+                  "value": "bt709-gamma24"
+                },
+                {
+                  "value": "bt709-bt1886"
+                },
+                {
+                  "value": "apple-gamut-apple-log2"
+                },
+                {
+                  "value": "davinci-wide-gamut-intermediate"
+                }
+              ]
+            },
+            "output_encoding": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "srgb"
+                },
+                {
+                  "value": "display-p3"
+                },
+                {
+                  "value": "linear-rec2020"
+                },
+                {
+                  "value": "bt709-gamma22"
+                },
+                {
+                  "value": "rec2020-apple-log"
+                },
+                {
+                  "value": "f-gamut-flog2"
+                },
+                {
+                  "value": "s-gamut3-cine-slog3"
+                },
+                {
+                  "value": "s-gamut3-slog3"
+                },
+                {
+                  "value": "v-gamut-vlog"
+                },
+                {
+                  "value": "arri-wg3-logc3"
+                },
+                {
+                  "value": "arri-wg4-logc4"
+                },
+                {
+                  "value": "red-wg-log3g10"
+                },
+                {
+                  "value": "rec2020-nlog"
+                },
+                {
+                  "value": "f-gamut-flog"
+                },
+                {
+                  "value": "f-gamut-c-flog2-c"
+                },
+                {
+                  "value": "cinema-gamut-clog2"
+                },
+                {
+                  "value": "cinema-gamut-clog3"
+                },
+                {
+                  "value": "rec2020-llog"
+                },
+                {
+                  "value": "d-gamut-dlog"
+                },
+                {
+                  "value": "bt709-gamma24"
+                },
+                {
+                  "value": "bt709-bt1886"
+                },
+                {
+                  "value": "apple-gamut-apple-log2"
+                },
+                {
+                  "value": "davinci-wide-gamut-intermediate"
+                }
+              ]
+            },
+            "interpolation": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "trilinear"
+                },
+                {
+                  "value": "tetrahedral"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": [
+            "materials/neutral.cube"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.makeup",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "warp",
+          "instanceParameters": {
+            "contour": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "slim": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "eye_size": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "smoothing": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "evenness": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "brightening": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "glow": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "eyeshadow_amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "eyeshadow_color": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "taupe"
+                },
+                {
+                  "value": "peach"
+                },
+                {
+                  "value": "rose"
+                },
+                {
+                  "value": "smoky"
+                },
+                {
+                  "value": "tea-brown"
+                }
+              ]
+            },
+            "eyeliner_amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "eyeliner_style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "natural"
+                },
+                {
+                  "value": "winged"
+                },
+                {
+                  "value": "puppy"
+                }
+              ]
+            },
+            "mascara": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "brow_amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "brow_color": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "brown"
+                },
+                {
+                  "value": "ash"
+                },
+                {
+                  "value": "light"
+                },
+                {
+                  "value": "charcoal"
+                }
+              ]
+            },
+            "aegyo": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "iris_amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "iris_color": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "black"
+                },
+                {
+                  "value": "amber"
+                },
+                {
+                  "value": "grey"
+                },
+                {
+                  "value": "blue-grey"
+                }
+              ]
+            },
+            "lip_amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "lip_color": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "rose"
+                },
+                {
+                  "value": "coral"
+                },
+                {
+                  "value": "berry"
+                },
+                {
+                  "value": "nude"
+                },
+                {
+                  "value": "mlbb"
+                },
+                {
+                  "value": "wine"
+                },
+                {
+                  "value": "classic-red"
+                },
+                {
+                  "value": "tea-brown"
+                }
+              ]
+            },
+            "lip_style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "full"
+                },
+                {
+                  "value": "gradient"
+                }
+              ]
+            },
+            "gloss": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "blush_amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "blush_color": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "pink"
+                },
+                {
+                  "value": "peach"
+                },
+                {
+                  "value": "mauve"
+                },
+                {
+                  "value": "apricot"
+                },
+                {
+                  "value": "bronze"
+                }
+              ]
+            },
+            "blush_placement": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "apple"
+                },
+                {
+                  "value": "horizontal"
+                },
+                {
+                  "value": "high"
+                },
+                {
+                  "value": "sunburn"
+                },
+                {
+                  "value": "outer"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.oil-paint",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "brush": {
+              "type": "number",
+              "min": 3,
+              "max": 16
+            },
+            "detail": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "saturation": {
+              "type": "number",
+              "min": 0,
+              "max": 2
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.oil-painting",
+      "versions": [
+        {
+          "version": "1.1.1",
+          "g4Level": 2,
+          "kind": "conversion",
+          "instanceParameters": {
+            "letters": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".png"
+              ]
+            },
+            "brushes": {
+              "type": "material",
+              "kind": "image",
+              "accept": [
+                ".png"
+              ]
+            },
+            "score": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "shore"
+                },
+                {
+                  "value": "none"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": [
+            "materials/brushes.png",
+            "materials/lettering.png"
+          ],
+          "conversion": {
+            "inputs": {
+              "photo": {
+                "outputs": {
+                  "photo": {
+                    "media": "photo"
+                  },
+                  "video": {
+                    "media": "video",
+                    "audioTrackCount": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.one-line",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "paper_color": {
+              "type": "color"
+            },
+            "line_mode": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "custom"
+                },
+                {
+                  "value": "source"
+                }
+              ]
+            },
+            "line_color": {
+              "type": "color"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.person-color",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "outline": {
+              "type": "boolean"
+            },
+            "outline_color": {
+              "type": "color"
+            },
+            "outline_width": {
+              "type": "integer",
+              "min": 1,
+              "max": 10
+            },
+            "inner_border_color": {
+              "type": "color"
+            },
+            "inner_border_width": {
+              "type": "integer",
+              "min": 0,
+              "max": 10
+            },
+            "outer_border_color": {
+              "type": "color"
+            },
+            "outer_border_width": {
+              "type": "integer",
+              "min": 0,
+              "max": 10
+            },
+            "shadow": {
+              "type": "boolean"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.photo-motion",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "g4Level": 2,
+          "kind": "conversion",
+          "instanceParameters": {
+            "style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "fade"
+                },
+                {
+                  "value": "wipe-left"
+                },
+                {
+                  "value": "wipe-right"
+                },
+                {
+                  "value": "wipe-up"
+                },
+                {
+                  "value": "wipe-down"
+                },
+                {
+                  "value": "push-in"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": [],
+          "conversion": {
+            "inputs": {
+              "photo": {
+                "outputs": {
+                  "motionPhoto": {
+                    "media": "motionPhoto",
+                    "requiresMatchingGeometry": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.rain",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "warp",
+          "instanceParameters": {
+            "density": {
+              "type": "number",
+              "min": 0.1,
+              "max": 2
+            },
+            "size": {
+              "type": "number",
+              "min": 0.3,
+              "max": 2
+            },
+            "speed": {
+              "type": "number",
+              "min": 0.25,
+              "max": 2
+            },
+            "glass": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "sound": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "rain_audio": {
+              "type": "material",
+              "kind": "audio",
+              "accept": [
+                ".wav",
+                ".m4a"
+              ]
+            }
+          },
+          "nodeMaterials": [
+            "materials/rain_window.m4a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.rgb-split",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "distance": {
+              "type": "number",
+              "min": 0,
+              "max": 10
+            },
+            "angle": {
+              "type": "number",
+              "min": 0,
+              "max": 360
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.saturation",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "saturation": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "vibrance": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.snow",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "snow_type": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "fine"
+                },
+                {
+                  "value": "flakes"
+                },
+                {
+                  "value": "storm"
+                }
+              ]
+            },
+            "density": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "speed": {
+              "type": "number",
+              "min": 0.1,
+              "max": 4
+            },
+            "accumulation": {
+              "type": "boolean"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.soft-glow",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "filter": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "black-pro-mist"
+                },
+                {
+                  "value": "pro-mist"
+                },
+                {
+                  "value": "glimmerglass"
+                },
+                {
+                  "value": "black-glimmerglass"
+                },
+                {
+                  "value": "fog"
+                },
+                {
+                  "value": "black-fog"
+                }
+              ]
+            },
+            "density": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "eighth"
+                },
+                {
+                  "value": "quarter"
+                },
+                {
+                  "value": "half"
+                },
+                {
+                  "value": "one"
+                },
+                {
+                  "value": "two"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.sound-neon",
+      "versions": [
+        {
+          "version": "1.0.2",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "warp",
+          "instanceParameters": {
+            "strength": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.soundtrack",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "instanceParameters": {
+            "tracks": {
+              "type": "material",
+              "kind": "audio",
+              "accept": [
+                ".m4a",
+                ".wav"
+              ],
+              "list": {
+                "max": 8,
+                "mode": "timeline"
+              },
+              "control": {
+                "type": "file"
+              }
+            },
+            "original": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.starburst",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "anamorphic"
+                },
+                {
+                  "value": "cross4"
+                },
+                {
+                  "value": "star6"
+                },
+                {
+                  "value": "star8"
+                }
+              ]
+            },
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "threshold": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "length": {
+              "type": "number",
+              "min": 2,
+              "max": 25
+            },
+            "angle": {
+              "type": "number",
+              "min": -90,
+              "max": 90
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.stipple",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "dot_size": {
+              "type": "number",
+              "min": 1,
+              "max": 24
+            },
+            "contrast": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2.5
+            },
+            "palette": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "solid"
+                },
+                {
+                  "value": "horizontal"
+                },
+                {
+                  "value": "vertical"
+                }
+              ]
+            },
+            "ink": {
+              "type": "color"
+            },
+            "ink_end": {
+              "type": "color"
+            },
+            "paper": {
+              "type": "color"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.subject-particles",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "size": {
+              "type": "number",
+              "min": 0.5,
+              "max": 1.8
+            },
+            "scatter": {
+              "type": "number",
+              "min": 0.25,
+              "max": 1.5
+            },
+            "return_speed": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2.0
+            },
+            "color": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "original"
+                },
+                {
+                  "value": "white"
+                },
+                {
+                  "value": "gold"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.text",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "caption": {
+              "type": "text",
+              "maxLength": 20
+            },
+            "font": {
+              "type": "material",
+              "kind": "font",
+              "accept": [
+                ".ttf",
+                ".otf"
+              ],
+              "control": {
+                "type": "file"
+              }
+            },
+            "color": {
+              "type": "color"
+            },
+            "position": {
+              "type": "point",
+              "control": {
+                "type": "layout"
+              }
+            },
+            "size": {
+              "type": "number",
+              "min": 5,
+              "max": 42
+            },
+            "rotation": {
+              "type": "number",
+              "min": -180,
+              "max": 180
+            },
+            "opacity": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "blend": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "normal"
+                },
+                {
+                  "value": "screen"
+                },
+                {
+                  "value": "multiply"
+                },
+                {
+                  "value": "overlay"
+                },
+                {
+                  "value": "soft-light"
+                }
+              ]
+            },
+            "shadow": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "stroke": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "placement": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "overlay"
+                },
+                {
+                  "value": "behind"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.tilt-shift",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "style": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "band"
+                },
+                {
+                  "value": "circle"
+                }
+              ]
+            },
+            "blur": {
+              "type": "number",
+              "min": 0,
+              "max": 12
+            },
+            "center": {
+              "type": "point",
+              "control": {
+                "type": "mask"
+              }
+            },
+            "range": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "transition": {
+              "type": "number",
+              "min": 1,
+              "max": 100
+            },
+            "angle": {
+              "type": "number",
+              "min": 0,
+              "max": 360
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.tone",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "ev": {
+              "type": "number",
+              "min": -4,
+              "max": 4
+            },
+            "contrast": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "highlights": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "shadows": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "whites": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            },
+            "blacks": {
+              "type": "number",
+              "min": -100,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.vector-dots",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "density": {
+              "type": "integer",
+              "min": 24,
+              "max": 220
+            },
+            "outline": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "palette": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "original"
+                },
+                {
+                  "value": "paper"
+                },
+                {
+                  "value": "duotone"
+                }
+              ]
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.vhs",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "amount": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            },
+            "saturation": {
+              "type": "number",
+              "min": 0,
+              "max": 2
+            },
+            "wear": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "none"
+                },
+                {
+                  "value": "light"
+                },
+                {
+                  "value": "original"
+                }
+              ]
+            },
+            "dropouts": {
+              "type": "choice",
+              "options": [
+                {
+                  "value": "original"
+                },
+                {
+                  "value": "more"
+                },
+                {
+                  "value": "strong"
+                }
+              ]
+            },
+            "wobble": {
+              "type": "number",
+              "min": 0,
+              "max": 1
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.vignette",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "amount": {
+              "type": "number",
+              "min": -3,
+              "max": 3
+            },
+            "radius": {
+              "type": "number",
+              "min": 0,
+              "max": 150
+            },
+            "feather": {
+              "type": "number",
+              "min": 1,
+              "max": 150
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.water-surface",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "warp",
+          "instanceParameters": {
+            "waves": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "rain": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            },
+            "shake": {
+              "type": "number",
+              "min": 0,
+              "max": 100
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.white-balance",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "temperature": {
+              "type": "number",
+              "min": 2000,
+              "max": 12000
+            },
+            "tint": {
+              "type": "number",
+              "min": -150,
+              "max": 150
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    },
+    {
+      "id": "ai.oude.node.woodcut",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "g4Level": 2,
+          "kind": "processing",
+          "videoGeometry": "preserve",
+          "instanceParameters": {
+            "lines": {
+              "type": "number",
+              "min": 30,
+              "max": 160
+            },
+            "contrast": {
+              "type": "number",
+              "min": 0.5,
+              "max": 2
+            },
+            "angle": {
+              "type": "number",
+              "min": 0,
+              "max": 360
+            },
+            "original_ink": {
+              "type": "boolean"
+            },
+            "original_paper": {
+              "type": "boolean"
+            },
+            "ink": {
+              "type": "color"
+            },
+            "paper": {
+              "type": "color"
+            }
+          },
+          "nodeMaterials": []
+        }
+      ]
+    }
+  ]
+}

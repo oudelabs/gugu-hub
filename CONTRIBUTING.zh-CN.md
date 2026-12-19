@@ -31,7 +31,7 @@ Git 中放源码和小素材，单文件上限 1 MiB，二进制限无 EXIF 封�
 
 ## 本地检查
 
-在仓库根目录运行审计，成品用对应检查器执行 `--release`。[示例中的内置引用](skills/gugu-creator/workflows/recipe.md#电脑上从示例开始)可离线核对级别。内置节点请在 GUGU 中确认，投稿时列出 ID、版本、警告与未验项。内置节点目录不公开，维护者用匹配的目录做最终检查。所有包均须零警告才能发布。
+在仓库根目录运行审计，对成品包执行 `--release`。Creator 按[随附规则](skills/gugu-creator/references/builtin-validation.json)标明的 GUGU iOS 版本，离线核对该版全部内置节点的协议级别、实例参数、材料路径和转换接线。引用的精确版本缺少声明时，发布检查会停止。请在目标 App 确认实际可用性，投稿时列出节点 ID、版本、警告与未验项。维护者会用匹配的内部目录复核。所有包均须零警告才能发布。
 
 ```sh
 python3 .github/scripts/audit_repo.py --repo .

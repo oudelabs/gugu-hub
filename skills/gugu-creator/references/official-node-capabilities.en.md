@@ -2,7 +2,7 @@
 
 English · [简体中文](official-node-capabilities.md)
 
-This guide lists built-in node capabilities and where to connect each node. Use the IDs and versions below in recipe references. The default node package version is `1.0.0` unless noted. For capabilities introduced later, check the node library and exported recipes in your target app version.
+This guide lists built-in node capabilities and where to connect each node. Check the target iOS version, node references and parameter constraints in the [bundled rules](builtin-validation.json) under `iosVersion` and `rules`. The default node package version is `1.0.0` unless noted. For capabilities introduced later, check the node library and exported recipes in your target app version.
 
 ## Start with built-in nodes
 
