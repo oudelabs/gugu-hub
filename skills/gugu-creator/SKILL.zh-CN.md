@@ -18,6 +18,7 @@
 - **做或改相机**。定制取景框、皮肤、快门手势、镜头切换和收片动效，走 [G4C 相机制作](workflows/camera.md)。用随附的 `scripts/camera_package.py` 创建、预览和打包，需要 macOS、Python 3.11+ 和 Swift。检查与交付 `.g4c` 也走相机流程。
 - **做或改配方**。风格有多种会明显影响成片的解读时，先[对齐画面预期](workflows/recipe.md#对齐画面预期)。选节点和路线前[核对目标 App](workflows/recipe.md#核对目标-app)，优先组合目标版本已有的节点、参数和材料。普通 `.cube` 或 PNG 3D LUT 直接用内置 LUT 节点，见[配方快速试拍](workflows/recipe.md#快速试拍内置节点配方)。
 - **开发自制节点**。用户明确要节点，或已有节点缺少必要的处理或交互时，走[节点快速试拍](workflows/node.md#快速试拍自制节点)。想马上拍出效果时封装为 `.g4r`，只要节点时交付 `.g4n`。
+- **设计节点封面**。新节点没有指定风格时，按[节点封面风格](workflows/node.md#节点封面风格)做炭黑底光学示意图。配方另用本版实际成片。
 - **检查节点、配方或原始素材**。只查包结构时跑 `g4_check.py`，说明 `warnings` 和 `notChecked`。要判断画质、用途交付或性能时，走[质量复核](workflows/review.md)。
 - **采集原始素材组**。用 GUGU App 采集和导出 `.g4o`，见[原始素材规范](references/original-guide.md#采集与导出)。
 

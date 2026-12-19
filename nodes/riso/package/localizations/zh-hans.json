@@ -1,0 +1,23 @@
+{
+  "node.title": "Riso 孔版印刷",
+  "node.description": "用单墨或双墨印出照片。按墨色和明暗分版，保留纸面的颗粒与露白。",
+  "inks.title": "印刷模式",
+  "inks.blue": "蓝 × 荧光粉",
+  "inks.teal": "蓝绿 × 橙",
+  "inks.black": "黑 × 黄",
+  "screen.title": "网点占比",
+  "screen.description": "调低呈现散粒，调高可见规则网点。",
+  "density.title": "纹理密度",
+  "density.description": "沿画面短边排列的网格数。数值越大，网点和散粒越细。",
+  "offset.title": "套印错位",
+  "offset.description": "让第二块色版向右上偏移。设为零时两版对齐。",
+  "contrast.title": "反差",
+  "strength.title": "强度",
+  "inks.custom": "自选双墨",
+  "inks.mono": "单墨",
+  "ink_a.title": "第一墨色",
+  "ink_b.title": "第二墨色",
+  "paper.title": "纸色",
+  "balance.title": "分色平衡",
+  "balance.description": "向左偏第一墨，向右偏第二墨。中间保留自动分色。"
+}

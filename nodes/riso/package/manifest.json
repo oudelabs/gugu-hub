@@ -1,0 +1,288 @@
+{
+  "type": "ai.oude.node",
+  "g4Level": 2,
+  "id": "ai.oudelabs.node.riso",
+  "version": "1.0.0",
+  "kind": "processing",
+  "category": "creative",
+  "author": {
+    "name": "OUDE"
+  },
+  "defaultLanguage": "en",
+  "title": "node.title",
+  "description": "node.description",
+  "localizations": {
+    "en": "localizations/en.json",
+    "zh-Hans": "localizations/zh-hans.json"
+  },
+  "parameters": [
+    {
+      "id": "inks",
+      "type": "choice",
+      "default": "custom",
+      "options": [
+        {
+          "value": "blue-pink",
+          "code": 0,
+          "title": "inks.blue"
+        },
+        {
+          "value": "teal-orange",
+          "code": 1,
+          "title": "inks.teal"
+        },
+        {
+          "value": "black-yellow",
+          "code": 2,
+          "title": "inks.black"
+        },
+        {
+          "value": "custom",
+          "code": 3,
+          "title": "inks.custom"
+        },
+        {
+          "value": "mono",
+          "code": 4,
+          "title": "inks.mono"
+        }
+      ],
+      "control": {
+        "type": "picker",
+        "title": "inks.title"
+      }
+    },
+    {
+      "id": "ink_a",
+      "type": "color",
+      "default": [
+        0.049618438,
+        0.059386214,
+        0.48020377,
+        1
+      ],
+      "control": {
+        "type": "color",
+        "title": "ink_a.title",
+        "presets": [
+          "#1d44c1",
+          "#066f79",
+          "#201f29",
+          "#56358e",
+          "#165136",
+          "#a32a46"
+        ],
+        "visibleWhen": {
+          "parameter": "inks",
+          "values": [
+            "custom",
+            "mono"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ink_b",
+      "type": "color",
+      "default": [
+        0.652337094,
+        0.108125242,
+        0.269884308,
+        1
+      ],
+      "control": {
+        "type": "color",
+        "title": "ink_b.title",
+        "presets": [
+          "#ff3890",
+          "#ff651b",
+          "#ffc804",
+          "#54ddba",
+          "#69b3f4",
+          "#ef4333"
+        ],
+        "visibleWhen": {
+          "parameter": "inks",
+          "values": [
+            "custom"
+          ]
+        }
+      }
+    },
+    {
+      "id": "paper",
+      "type": "color",
+      "default": [
+        0.953324303,
+        0.932575902,
+        0.820973074,
+        1
+      ],
+      "control": {
+        "type": "color",
+        "title": "paper.title",
+        "presets": [
+          "#fcf7e8",
+          "#ffffff",
+          "#e4cea6",
+          "#dbe9ef",
+          "#ffd7d1"
+        ]
+      }
+    },
+    {
+      "id": "balance",
+      "type": "integer",
+      "min": -100,
+      "max": 100,
+      "default": 0,
+      "control": {
+        "type": "slider",
+        "title": "balance.title",
+        "description": "balance.description",
+        "visibleWhen": {
+          "parameter": "inks",
+          "values": [
+            "blue-pink",
+            "teal-orange",
+            "black-yellow",
+            "custom"
+          ]
+        }
+      }
+    },
+    {
+      "id": "screen",
+      "type": "integer",
+      "default": 60,
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "control": {
+        "type": "slider",
+        "title": "screen.title",
+        "description": "screen.description"
+      }
+    },
+    {
+      "id": "density",
+      "type": "integer",
+      "min": 48,
+      "max": 240,
+      "default": 128,
+      "control": {
+        "type": "slider",
+        "title": "density.title",
+        "description": "density.description"
+      }
+    },
+    {
+      "id": "offset",
+      "type": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 28,
+      "unit": "%",
+      "control": {
+        "type": "slider",
+        "title": "offset.title",
+        "description": "offset.description",
+        "visibleWhen": {
+          "parameter": "inks",
+          "values": [
+            "blue-pink",
+            "teal-orange",
+            "black-yellow",
+            "custom"
+          ]
+        }
+      }
+    },
+    {
+      "id": "contrast",
+      "type": "number",
+      "min": 0.7,
+      "max": 1.8,
+      "default": 1.2,
+      "step": 0.05,
+      "unit": "×",
+      "control": {
+        "type": "slider",
+        "title": "contrast.title"
+      }
+    },
+    {
+      "id": "strength",
+      "type": "integer",
+      "min": 0,
+      "max": 100,
+      "default": 100,
+      "unit": "%",
+      "control": {
+        "type": "slider",
+        "title": "strength.title"
+      }
+    }
+  ],
+  "bypassWhen": {
+    "strength": 0
+  },
+  "programs": {
+    "riso": {
+      "type": "wgsl",
+      "entry": "print_inks",
+      "parameters": [
+        "inks",
+        "screen",
+        "density",
+        "offset",
+        "contrast",
+        "strength",
+        "ink_a",
+        "ink_b",
+        "paper",
+        "balance"
+      ]
+    }
+  },
+  "execution": {
+    "press": {
+      "geometry": "preserve",
+      "steps": [
+        {
+          "program": "riso",
+          "inputs": [
+            "input"
+          ],
+          "output": "output",
+          "reads": {
+            "radius": 96
+          }
+        }
+      ]
+    }
+  },
+  "definition": {
+    "variants": {
+      "preview": {
+        "plan": "press",
+        "runtimeInputs": []
+      },
+      "photo": {
+        "plan": "press",
+        "runtimeInputs": [],
+        "hdr": "discard"
+      },
+      "video": {
+        "plan": "press",
+        "runtimeInputs": []
+      }
+    }
+  },
+  "colorDomain": {
+    "input": "display",
+    "output": "display"
+  },
+  "cover": "media/cover.jpg",
+  "license": "licenses/license.txt"
+}
